@@ -1,0 +1,17 @@
+# Registre des décisions techniques
+
+| # | Date | Décision | Raison | Alternatives écartées |
+|---|---|---|---|---|
+| D01 | 2026-12-07 | Vite + React + TS, SPA statique | Hors ligne d'abord, pas de rendu serveur utile, portabilité | Next.js (complexité serveur inutile) |
+| D02 | 2026-12-07 | IndexedDB via Dexie, une base par compte | Durable, transactionnel, séparation des comptes | localStorage (interdit), OPFS/SQLite WASM (plus lourd) |
+| D03 | 2026-12-07 | Magasin d'objets générique `objects(data jsonb)` | Un seul pipeline de synchro, évolutivité | Une table SQL par entité (28 tables × synchro) |
+| D04 | 2026-12-07 | Fusion champ par champ côté serveur, révision serveur monotone | Pas de perte silencieuse, indépendance de l'horloge appareil | Dernier écrit gagne (interdit par le mandat), CRDT (surdimensionné) |
+| D05 | 2026-12-07 | Journal `sync_ops` pour l'idempotence | Rejeu sûr après accusé perdu | Déduplication heuristique |
+| D06 | 2026-12-07 | UUID v5 pour les objets métier uniques + index unique `natural_key` | Pas de doublon d'occurrence entre appareils hors ligne | Fusion a posteriori |
+| D07 | 2026-12-07 | Verrou consultatif par compte dans `byk_push` | Curseur de PULL fiable (révisions visibles dans l'ordre) | Horodatage (trous possibles) |
+| D08 | 2026-12-07 | Suppression définitive = marqueur `deleted` + contenu effacé ; corbeille = `trashedAt` | Pas de réapparition, purge réelle, corbeille réversible | Suppression physique (réapparition par copie ancienne) |
+| D09 | 2026-12-07 | Supabase Free + export JSON | Décision du propriétaire (coût) | Pro (25 $/mois) |
+| D10 | 2026-12-07 | Région eu-west-3 (Paris) | Latence la plus proche d'Abidjan parmi les régions proposées | — |
+| D11 | 2026-12-07 | Polices du pack en sous-ensembles WOFF2 | 85 Ko au lieu de 1,6 Mo | TTF/OTF complets |
+| D12 | 2026-12-07 | Libellés renommés, identifiants internes inchangés | Traçabilité avec le cahier des charges | Renommer partout |
+| D13 | 2026-12-07 | Service worker enregistré au démarrage (avant connexion) | Ouverture hors ligne garantie après la première visite | Enregistrement après connexion (défaut détecté en test) |

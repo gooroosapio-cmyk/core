@@ -1,0 +1,94 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useApp } from '../core/AppContext';
+import { FUNCTIONS } from '../core/labels';
+import type { LocalObject } from '../core/types';
+import { fmtDateTime } from '../ui/format';
+import { Icon } from '../ui/Icon';
+
+/** SAS : liste/détail. L'objet sélectionné est dans l'URL (?id=) pour survivre au pliage et au rechargement. */
+export function InboxPage() {
+  const { repo } = useApp();
+  const [params, setParams] = useSearchParams();
+  const selectedId = params.get('id');
+  const [showTrash, setShowTrash] = useState(false);
+  const items = useLiveQuery(
+    () => repo.list('thought', { includeTrashed: true }).then((l) => l.filter((t) => (showTrash ? t.data.trashedAt : !t.data.trashedAt && t.data.status === 'inbox'))),
+    [repo, showTrash],
+  );
+  const selected = items?.find((i) => i.id === selectedId) ?? null;
+
+  return (
+    <div className="byk-stack">
+      <header>
+        <h1 className="byk-heading">{FUNCTIONS.inbox.name}</h1>
+        <p className="byk-muted">{FUNCTIONS.inbox.tagline} · le texte original de chaque pensée est conservé.</p>
+        <div className="byk-tabs" role="group" aria-label="Filtre">
+          <button className="byk-btn" aria-pressed={!showTrash} aria-current={!showTrash ? 'page' : undefined} onClick={() => setShowTrash(false)}>À trier</button>
+          <button className="byk-btn" aria-pressed={showTrash} aria-current={showTrash ? 'page' : undefined} onClick={() => setShowTrash(true)}>Corbeille</button>
+        </div>
+      </header>
+      <div className={`byk-split ${selected ? 'has-detail' : ''}`}>
+        <section aria-label="Liste" className="byk-listpane">
+          {items === undefined ? <p className="byk-muted">Chargement…</p> : items.length === 0 ? (
+            <div className="byk-card"><p>{showTrash ? 'La corbeille est vide.' : 'Rien à trier. Utilise ÉCLAIR pour capturer une pensée.'}</p></div>
+          ) : (
+            <ul className="byk-cards">
+              {items.map((t) => (
+                <li key={t.id}>
+                  <button className={`byk-card byk-item ${t.id === selectedId ? 'is-selected' : ''}`} onClick={() => setParams({ id: t.id })}>
+                    <span className="byk-clamp">{String(t.data.text)}</span>
+                    <span className="byk-muted byk-small">{fmtDateTime(t.createdAt)}{t.pending ? ' · en attente de synchro' : ''}{t.conflict ? ' · conflit' : ''}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        {selected && <ThoughtDetail key={selected.id} item={selected} onClose={() => setParams({})} />}
+      </div>
+    </div>
+  );
+}
+
+function ThoughtDetail({ item, onClose }: { item: LocalObject; onClose: () => void }) {
+  const { repo } = useApp();
+  const [clarified, setClarified] = useState(String(item.data.clarified ?? ''));
+  const [saved, setSaved] = useState(true);
+  useEffect(() => {
+    if (clarified === String(item.data.clarified ?? '')) return;
+    setSaved(false);
+    const t = setTimeout(() => { void repo.update(item.id, { clarified }).then(() => setSaved(true)); }, 600);
+    return () => clearTimeout(t);
+  }, [clarified, item.id, item.data.clarified, repo]);
+
+  return (
+    <aside className="byk-card byk-detail" aria-label="Détail de la pensée">
+      <div className="byk-toolbar byk-toolbar--between">
+        <h2 className="byk-heading byk-heading--sm">Pensée</h2>
+        <button className="byk-btn" onClick={onClose} aria-label="Fermer le détail"><Icon name="close" /></button>
+      </div>
+      <p className="byk-muted byk-small">Texte original · {fmtDateTime(item.createdAt)}</p>
+      <blockquote className="byk-quote">{String(item.data.text)}</blockquote>
+      <label className="byk-field">
+        <span>Clarification (facultative)</span>
+        <textarea className="byk-input" rows={4} value={clarified} onChange={(e) => setClarified(e.target.value)} />
+        <span className="byk-muted byk-small" aria-live="polite">{saved ? 'Enregistré localement' : 'Enregistrement…'}</span>
+      </label>
+      <p className="byk-muted byk-small">Classer, relier et convertir en connaissance, projet ou action : Lots 1 à 3.</p>
+      <div className="byk-toolbar">
+        {item.data.trashedAt ? (
+          <button className="byk-btn" onClick={() => void repo.restore(item.id)}>Restaurer</button>
+        ) : (
+          <button className="byk-btn byk-btn--danger" onClick={() => { void repo.trash(item.id); onClose(); }}><Icon name="trash" /> Mettre à la corbeille</button>
+        )}
+        {Boolean(item.data.trashedAt) && (
+          <button className="byk-btn byk-btn--danger" onClick={() => {
+            if (window.confirm('Supprimer définitivement cette pensée sur tous les appareils ? Cette action est irréversible.')) { void repo.purge(item.id); onClose(); }
+          }}>Supprimer définitivement</button>
+        )}
+      </div>
+    </aside>
+  );
+}

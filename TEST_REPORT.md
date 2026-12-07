@@ -1,6 +1,6 @@
 # Rapport de tests
 
-Dernière exécution : 7 décembre 2026 — Lot 2 (v0.3.0). Environnement : conteneur Linux, Node 22, PostgreSQL 16 local, Chromium (Playwright).
+Dernière exécution : 7 décembre 2026 — Lot 3 (v0.4.0). Environnement : conteneur Linux, Node 22, PostgreSQL 16 local, Chromium (Playwright).
 
 > Un test simulant une largeur de Fold ne remplace pas un test sur l'appareil physique. Les tests marqués « Non testé » n'ont pas été exécutés.
 
@@ -8,12 +8,13 @@ Dernière exécution : 7 décembre 2026 — Lot 2 (v0.3.0). Environnement : cont
 
 | Suite | Commande | Résultat |
 |---|---|---|
-| Unitaires (dépôt local, FOCUS, sessions, HORIZON, AT-REV, relations, fusion) | `npm test` | 51/51 réussis |
+| Unitaires (dépôt local, FOCUS, sessions, HORIZON, AT-REV, relations, fusion, cadences, séries, occurrences, décisions) | `npm test` | 70/70 réussis |
 | Règles SQL SYN + isolation | `npm run test:sql` | 22/22 réussis |
 | Synchronisation bout en bout | `npm run test:e2e` | 8/8 réussis |
 | Fumée navigateur hors ligne | `node tests/browser/offline-smoke.mjs` | 18/18 réussis |
 | Parcours Lot 1 (navigateur, hors ligne) | `node tests/browser/lot1-flow.mjs` | 23/23 réussis |
-| Parcours Lot 2 (navigateur, hors ligne, horloge avancée pour J+1) | `node tests/browser/lot2-flow.mjs` | 20/20 réussis |
+| Parcours Lot 2 (navigateur, hors ligne, horloge avancée au lendemain midi) | `node tests/browser/lot2-flow.mjs` | 20/20 réussis |
+| Parcours Lot 3 (navigateur, hors ligne, horloge fixée au 7 puis au 10 déc. 2026) | `node tests/browser/lot3-flow.mjs` | 18/18 réussis |
 | Vérification des types + build | `npm run build` | Réussi |
 
 ## Scénarios techniques du mandat (§19)
@@ -28,7 +29,7 @@ Dernière exécution : 7 décembre 2026 — Lot 2 (v0.3.0). Environnement : cont
 | Résolution d'un conflit | e2e #4 | Version choisie sur les deux appareils | Conforme | Réussi |
 | Nouvelle tentative sans duplication | e2e #2 : accusé perdu après validation serveur | 1 objet, 1 opération serveur | Conforme | Réussi |
 | Synchro d'une suppression | e2e #5 | Marqueur, contenu effacé, absent du 2e appareil | Conforme | Réussi |
-| Validation unique d'une occurrence | e2e #6 + SQL SYN-07 | Une seule occurrence | Conforme (niveau données) | Réussi (écran PULSE : Lot 3) |
+| Validation unique d'une occurrence | e2e #6 + SQL SYN-07 | Une seule occurrence | Conforme | Réussi (données + `lot3-flows.test.ts` + écran PULSE) |
 | Calcul des dates de révision | `lot2.test.ts` (T25) + navigateur | 8, 10, 14, 21 déc., 6 janv. | Conforme | Réussi |
 | Reprise d'un minuteur | Navigateur : session lancée, page fermée, nouvelle page | Temps écoulé conservé, minuteur actif | Conforme | Réussi |
 | Pliage pendant une saisie | Navigateur : 360→1280 px avec détail ouvert et texte saisi | Texte et sélection conservés | Conforme | Réussi (simulé) |
@@ -83,8 +84,27 @@ Dernière exécution : 7 décembre 2026 — Lot 2 (v0.3.0). Environnement : cont
 | VIS-07 revue après échéance, valeurs antérieures conservées | `lot2.test.ts` + navigateur | Réussi |
 | Rappel : réponse conservée au rechargement, évaluation obligatoire | Navigateur | Réussi |
 
+## Lot 3 — critères vérifiés
+| Critère | Vérification | Statut |
+|---|---|---|
+| T13–T21 cadences (jours, multi, quota, mensuelle 31 et 29 février, tous les N, ponctuelle, conditionnelle) | `lot3.test.ts` | Réussi |
+| T22 correction d'occurrence : motif exigé, historique | `lot3-flows.test.ts` + navigateur | Réussi |
+| T23 changement de règle sans effet rétroactif | `lot3.test.ts` + navigateur (date du jour refusée) | Réussi |
+| T35 jours sans donnée = inconnus, série non confirmée | `lot3.test.ts`, `lot3-flows.test.ts`, navigateur | Réussi |
+| T42 validation unique d'une occurrence (deux saisies → un objet) | `lot3-flows.test.ts` + e2e #6 | Réussi |
+| RC09 taux : dénominateur nul → non applicable | `lot3.test.ts` | Réussi |
+| Quota : séances séparées, jours distincts, retrait puis rajout | `lot3-flows.test.ts` + navigateur | Réussi |
+| Minimum ne comptant pas dans la série | Navigateur (15 pompes = minimum, série 0) | Réussi |
+| Reprise après 2 jours, action de 5 minutes créée sur consentement | Navigateur | Réussi |
+| Décision : consignation bloquée sans choix/justification, raisonnement figé, réexamen séparé, révision liée `REEXAMINE` | `lot3-flows.test.ts` + navigateur | Réussi |
+| Décision à réexaminer affichée dans FOCUS | Navigateur | Réussi |
+| Pensée clarifiée dans FORGE (titre, tags, collection) sans perte du texte original | Navigateur | Réussi |
+| Domaine CORTEX libre, aucune liste prédéfinie | `lot3-flows.test.ts` + navigateur | Réussi |
+| Programme allégé au-delà de 7 jours | Code (libellé conditionnel) | Non automatisé |
+| Protection d'occurrence | Code (bouton si autorisé) | Non automatisé |
+
 ## Recette T01–T55 et UX-01–UX-16
-Pas encore déroulée en entier ; elle est prévue au Lot 5. Les critères des Lots 1 et 2 sont couverts par les tableaux ci-dessus. Une recette sur Fold7 physique reste à faire.
+Pas encore déroulée en entier ; elle est prévue au Lot 5. Les critères des Lots 1 à 3 sont couverts par les tableaux ci-dessus. Une recette sur Fold7 physique reste à faire.
 
 ## Anomalies restantes
 - Pas encore de test sur Fold7 physique ni entre deux appareils réels avec le Supabase de production (nécessite la création du compte par le propriétaire).

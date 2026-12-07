@@ -6,7 +6,10 @@ import { normalize } from '../domain/search';
 export const CONCEPT_STATUS_LABEL: Record<string, string> = {
   captured: 'Capturé', active: 'Révisions actives', archived: 'Archivé', merged: 'Fusionné',
 };
-export const DOMAINS = ['Intelligence artificielle', 'Finance', 'Cognition et psychologie', 'Entrepreneuriat', 'Sciences et culture générale', 'Autres'] as const;
+/** Domaines : texte libre ; seules les valeurs déjà saisies sont proposées (aucune liste préremplie — cadrage). */
+export function usedValues(objs: { data: Record<string, unknown> }[], key: string): string[] {
+  return [...new Set(objs.map((o) => o.data[key]).filter((v): v is string => typeof v === 'string' && v.trim() !== '').map((v) => v.trim()))].sort((a, b) => a.localeCompare(b, 'fr'));
+}
 
 export const toLog = (o: LocalObject): ReviewLog => ({
   id: o.id, conceptId: String(o.data.conceptId), date: String(o.data.date), offset: (o.data.offset as number | null) ?? null,

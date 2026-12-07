@@ -11,6 +11,7 @@ import { convertThoughtToAction } from '../core/triage';
 import { convertThoughtToConcept } from '../core/cortex';
 import { convertThoughtToProject } from '../core/horizon';
 import { hrefOf } from '../core/links';
+import { convertThoughtToDecision } from '../core/forge';
 
 /** SAS : liste/détail. L'objet sélectionné est dans l'URL (?id=) pour survivre au pliage et au rechargement. */
 export function InboxPage() {
@@ -99,7 +100,7 @@ function ThoughtDetail({ item, onClose }: { item: LocalObject; onClose: () => vo
             ))}
           </fieldset>
           {item.data.convertedTo ? (
-            <p>Convertie en {item.data.convertedType === 'knowledge' ? 'concept' : item.data.convertedType === 'project' ? 'projet' : 'action'} : <Link to={hrefOf({ id: String(item.data.convertedTo), type: String(item.data.convertedType ?? 'action') }) ?? '/'}>ouvrir</Link>. Le texte original reste ici.</p>
+            <p>Convertie en {item.data.convertedType === 'knowledge' ? 'concept' : item.data.convertedType === 'project' ? 'projet' : item.data.convertedType === 'decision' ? 'décision' : 'action'} : <Link to={hrefOf({ id: String(item.data.convertedTo), type: String(item.data.convertedType ?? 'action') }) ?? '/'}>ouvrir</Link>. Le texte original reste ici.</p>
           ) : (
             <div>
               <button className="byk-btn" onClick={() => {
@@ -109,6 +110,7 @@ function ThoughtDetail({ item, onClose }: { item: LocalObject; onClose: () => vo
               <div className="byk-toolbar">
                 <button className="byk-btn" onClick={() => { setConvErr(null); void convertThoughtToProject(repo, item).then((id) => nav(`/horizon?sel=project:${id}`)).catch((x) => setConvErr((x as Error).message)); }}>En projet (brouillon)</button>
                 <button className="byk-btn" onClick={() => { setConvErr(null); void convertThoughtToConcept(repo, item).then((id) => nav(`/cortex?c=${id}`)).catch((x) => setConvErr((x as Error).message)); }}>En concept {ORGANS.atlas.name}</button>
+                <button className="byk-btn" onClick={() => { setConvErr(null); void convertThoughtToDecision(repo, item).then((id) => nav(`/forge?onglet=decisions&d=${id}`)).catch((x) => setConvErr((x as Error).message)); }}>En décision</button>
               </div>
               <p className="byk-muted byk-small">La conversion crée un brouillon relié à cette pensée. Rien n'est engagé tant que tu ne l'actives pas.</p>
               {convErr && <p className="byk-error" role="alert">{convErr}</p>}
@@ -116,6 +118,7 @@ function ThoughtDetail({ item, onClose }: { item: LocalObject; onClose: () => vo
           )}
         </>
       )}
+      {!item.data.trashedAt && item.data.status !== 'inbox' && <p className="byk-small"><Link to={`/forge?t=${item.id}`}>Clarifier dans {ORGANS.ideas.name}</Link> (titre, synthèse, tags, collection).</p>}
       <div className="byk-toolbar">
         {item.data.trashedAt ? (
           <button className="byk-btn" onClick={() => void repo.restore(item.id)}>Restaurer</button>

@@ -4,7 +4,7 @@ import { useApp } from '../core/AppContext';
 import { useNatural, useToday } from '../core/hooks';
 import { ORGANS } from '../core/labels';
 import type { Data, LocalObject } from '../core/types';
-import { CONCEPT_STATUS_LABEL, DOMAINS, activateReviews, mergeConcepts, probableDuplicates, validationBlockers } from '../core/cortex';
+import { CONCEPT_STATUS_LABEL, usedValues, activateReviews, mergeConcepts, probableDuplicates, validationBlockers } from '../core/cortex';
 import { useCortex, type ConceptView } from '../core/useCortex';
 import { fmtDay } from '../domain/dates';
 import { LEVELS, RESULT_LABEL, type Schedule } from '../domain/revision';
@@ -18,7 +18,6 @@ const TABS = [
   { id: 'sources', label: 'Sources' },
   { id: 'competences', label: 'Compétences' },
 ] as const;
-const DOMAIN_OPTS = DOMAINS.map((d) => ({ id: d, label: d }));
 const LEVEL_OPTS = LEVELS.map((l, i) => ({ id: String(i), label: l }));
 const SOURCE_KINDS = [
   { id: 'book', label: 'Livre' }, { id: 'article', label: 'Article' }, { id: 'video', label: 'Vidéo' }, { id: 'course', label: 'Cours / formation' },
@@ -26,10 +25,10 @@ const SOURCE_KINDS = [
 ];
 const MS_STATE: Record<string, string> = { done: 'réussi', caught_up: 'rattrapé (regroupé)', due: 'dû', overdue: 'en retard', upcoming: 'à venir', failed_open: 'non acquis' };
 
-const conceptFields = (sources: LocalObject[]): FieldSpec[] => [
+const conceptFields = (sources: LocalObject[], domains: string[] = []): FieldSpec[] => [
   { k: 'title', label: 'Titre', required: true },
   { k: 'definition', label: 'Définition personnelle', type: 'textarea', hint: 'Avec tes mots : c’est la reformulation qui compte.' },
-  { k: 'domain', label: 'Domaine', type: 'select', options: DOMAIN_OPTS },
+  { k: 'domain', label: 'Domaine', suggestions: domains, hint: 'Texte libre ; les domaines déjà utilisés sont proposés.' },
   { k: 'sourceId', label: 'Source', type: 'select', options: sources.map((s) => ({ id: s.id, label: String(s.data.title) })) },
   { k: 'sourceUnverified', label: 'Source non vérifiée (à contrôler)', type: 'checkbox' },
   { k: 'explanation', label: 'Explication', type: 'textarea', advanced: true },
@@ -112,7 +111,7 @@ function Library({ data, today, p, go }: { data: CData; today: string; p: URLSea
         <button className="byk-btn byk-btn--primary" onClick={() => go({ nouveau: 'concept' })}><Icon name="plus" /> Nouveau concept</button>
       </div>
       <div className="byk-row">
-        <label className="byk-field byk-field--inline"><span>Domaine</span><select className="byk-input" value={domain} onChange={(e) => setDomain(e.target.value)}><option value="">Tous</option>{DOMAINS.map((d) => <option key={d}>{d}</option>)}</select></label>
+        <label className="byk-field byk-field--inline"><span>Domaine</span><select className="byk-input" value={domain} onChange={(e) => setDomain(e.target.value)}><option value="">Tous</option>{usedValues(data.views.map((v) => v.c), 'domain').map((d) => <option key={d}>{d}</option>)}</select></label>
         <label className="byk-field byk-field--inline"><span>État</span><select className="byk-input" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Actifs et capturés</option>{Object.entries(CONCEPT_STATUS_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         <label className="byk-field byk-field--inline"><span>Niveau démontré</span><select className="byk-input" value={level} onChange={(e) => setLevel(e.target.value)}><option value="">Tous</option>{LEVEL_OPTS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select></label>
         <label className="byk-field byk-field--inline"><span>Provenance</span><select className="byk-input" value={prov} onChange={(e) => setProv(e.target.value)}><option value="">Toutes</option><option value="source">Avec source</option><option value="unverified">Non vérifiée</option><option value="nosource">Sans source</option></select></label>
@@ -153,7 +152,7 @@ function NewConcept({ data, onDone }: { data: CData; onDone: (id: string | null)
     <>
       <label className="byk-field"><span>Titre (obligatoire)</span><input className="byk-input" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></label>
       {dups.length > 0 && <p className="byk-warning">Doublon probable : {dups.map((d) => <Link key={d.id} to={`/cortex?c=${d.id}`}>{String(d.data.title)}</Link>)}. Tu pourras fusionner depuis la fiche ; rien n'est fusionné automatiquement.</p>}
-      <FieldsForm key={title ? 'x' : 'y'} fields={conceptFields(data.sources).filter((f) => f.k !== 'title')} submitLabel="Enregistrer le concept" onCancel={() => onDone(null)}
+      <FieldsForm key={title ? 'x' : 'y'} fields={conceptFields(data.sources, usedValues(data.views.map((v) => v.c), 'domain')).filter((f) => f.k !== 'title')} submitLabel="Enregistrer le concept" onCancel={() => onDone(null)}
         onSubmit={async (d) => {
           if (!title.trim()) throw new Error('Le titre est obligatoire');
           const tags = typeof d.tags === 'string' ? d.tags.split(',').map((t) => t.trim()).filter(Boolean) : [];
@@ -174,7 +173,7 @@ function ConceptPanel({ v, data, today, onClose }: { v: ConceptView; data: CData
   if (editing) return (
     <aside className="byk-card byk-detail" aria-label="Modifier le concept">
       <h2 className="byk-heading byk-heading--sm">Modifier</h2>
-      <FieldsForm fields={conceptFields(data.sources)} initial={{ ...d, tags: Array.isArray(d.tags) ? (d.tags as string[]).join(', ') : d.tags ?? null }} submitLabel="Enregistrer" onCancel={() => setEditing(false)}
+      <FieldsForm fields={conceptFields(data.sources, usedValues(data.views.map((v) => v.c), 'domain'))} initial={{ ...d, tags: Array.isArray(d.tags) ? (d.tags as string[]).join(', ') : d.tags ?? null }} submitLabel="Enregistrer" onCancel={() => setEditing(false)}
         onSubmit={async (x) => {
           const tags = typeof x.tags === 'string' ? x.tags.split(',').map((t) => t.trim()).filter(Boolean) : [];
           const major = d.j0 && String(x.definition ?? '') !== String(d.definition ?? '');
@@ -318,7 +317,7 @@ function Queue({ data, today }: { data: CData; today: string }) {
     <>
       <section className="byk-card">
         <div className="byk-row">
-          <label className="byk-field byk-field--inline"><span>Domaine</span><select className="byk-input" value={domain} onChange={(e) => setDomain(e.target.value)}><option value="">Tous</option>{DOMAINS.map((d) => <option key={d}>{d}</option>)}</select></label>
+          <label className="byk-field byk-field--inline"><span>Domaine</span><select className="byk-input" value={domain} onChange={(e) => setDomain(e.target.value)}><option value="">Tous</option>{usedValues(data.views.map((v) => v.c), 'domain').map((d) => <option key={d}>{d}</option>)}</select></label>
           <label className="byk-field byk-field--inline"><span>Plafond quotidien (concepts)</span>
             <input className="byk-input" type="number" min={1} max={50} value={cap} onChange={(e) => { const n = Number(e.target.value); if (n >= 1) void repo.upsertNatural('setting', 'cortex', { dailyCap: n }); }} /></label>
         </div>

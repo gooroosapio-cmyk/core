@@ -18,6 +18,8 @@ import { ScanPage } from './pages/ScanPage';
 import { HorizonPage } from './pages/HorizonPage';
 import { CortexPage } from './pages/CortexPage';
 import { RecallPage } from './pages/RecallPage';
+import { ForgePage } from './pages/ForgePage';
+import { PulsePage } from './pages/PulsePage';
 import { UpdateBanner } from './ui/UpdateBanner';
 
 type Gate = { state: 'loading' } | { state: 'login' } | { state: 'recovery' }
@@ -66,8 +68,8 @@ export function App() {
             <Route path="/horizon" element={<HorizonPage />} />
             <Route path="/cortex" element={<CortexPage />} />
             <Route path="/cortex/rappel" element={<RecallPage />} />
-            <Route path="/forge" element={<ComingPage organ="ideas" />} />
-            <Route path="/pulse" element={<ComingPage organ="rhythm" />} />
+            <Route path="/forge" element={<ForgePage />} />
+            <Route path="/pulse" element={<PulsePage />} />
             <Route path="/prisme" element={<ComingPage organ="evolution" />} />
             <Route path="/sync" element={<SyncPage />} />
             <Route path="/reglages" element={<SettingsPage />} />

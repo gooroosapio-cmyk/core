@@ -8,7 +8,7 @@ const BASE = process.env.BASE ?? 'http://localhost:4173';
 const OUT = process.env.OUT ?? '.';
 const results = [];
 const ok = (name, cond, extra = '') => results.push({ name, pass: !!cond, extra });
-const step = async (name, fn) => { try { await fn(); ok(name, true); } catch (e) { ok(name, false, String(e.message).split('\n')[0]); } };
+const step = async (name, fn) => { try { await fn(); ok(name, true); } catch (e) { ok(name, false, String(e.message).split('\n')[0]); await page.screenshot({ path: `${OUT}/fail2-${results.length}.png`, fullPage: true }).catch(() => {}); } };
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -157,7 +157,8 @@ await step('SCAN trouve un concept par son alias', async () => {
 });
 
 await step('J+1 (horloge avancée) : révision due dans FOCUS et CORTEX', async () => {
-  await page.clock.setFixedTime(new Date(Date.now() + 26 * 3600 * 1000));
+  const j1 = new Date(); j1.setDate(j1.getDate() + 1); j1.setHours(12, 0, 0, 0); // lendemain midi, quelle que soit l'heure d'exécution
+  await page.clock.setFixedTime(j1);
   await page.goto(BASE + '/');
   await page.waitForSelector('text=1 révision due');
   await page.goto(BASE + '/cortex?onglet=revisions');

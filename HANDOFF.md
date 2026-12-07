@@ -19,4 +19,6 @@
 - Branche de travail : voir l'historique git.
 
 ## Prochaine étape
-Lot 3 (FORGE : pensées, décisions ; PULSE : routines, occurrences, séries) — voir ROADMAP.md. Logique métier : `src/domain/` (pure, testée : `priority`, `goal`, `revision`) ; flux qui écrivent : `src/core/sessions.ts`, `triage.ts`, `cortex.ts`, `horizon.ts`, `links.ts`. Les occurrences de routine utiliseront `upsertNatural` (clé `routine:<id>:<période>`) pour garantir l'unicité entre appareils.
+Lot 4 (PRISME : six piliers, bilans, Finance/Body P0 ; CODEX R01–R10, R10 prérempli à confirmer ; NEXUS export Markdown + JSON et import de réponse ; ENGRAM essentiel ; notifications push serveur, y compris les rappels de routine déjà saisis dans `routine.reminder`) — voir ROADMAP.md.
+
+Repères : logique pure et testée dans `src/domain/` (`priority`, `goal`, `revision`, `rhythm`) ; flux qui écrivent dans `src/core/` (`sessions`, `triage`, `cortex`, `horizon`, `links`, `pulse`, `forge`). Les occurrences de routine passent par `recordOccurrence` / `logQuotaEvent` (clés métier `occ:…`) ; ne jamais stocker d'état calculé (dû, inconnu, série, taux). Les tests navigateur fixent l'horloge (`page.clock.setFixedTime`) : ne pas utiliser d'avance relative en heures, qui dépend de l'heure d'exécution.

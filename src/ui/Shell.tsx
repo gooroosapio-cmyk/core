@@ -21,7 +21,7 @@ const RAIL = [
 const BOTTOM = [
   { to: '/', label: ORGANS.pilot.name, icon: 'focus', end: true },
   { to: '/cortex', label: ORGANS.atlas.name, icon: 'cortex' },
-  { to: '/sas', label: FUNCTIONS.inbox.name, icon: 'inbox' },
+  { to: '/forge', label: ORGANS.ideas.name, icon: 'forge' },
   { to: '/plus', label: 'Plus', icon: 'more' },
 ];
 

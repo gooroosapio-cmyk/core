@@ -123,3 +123,30 @@ body{overflow-x:hidden}
 .byk-more>summary::before,details.byk-card>summary::before{content:'▸';display:inline-block;width:1.2em;color:var(--byk-accent)}
 .byk-more[open]>summary::before,details.byk-card[open]>summary::before{content:'▾'}
 .byk-more>summary::-webkit-details-marker,details.byk-card>summary::-webkit-details-marker{display:none}
+
+/* Lot 3 — PULSE */
+.byk-gridwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.byk-week{border-collapse:collapse;width:100%;min-width:520px}
+.byk-week th,.byk-week td{border-bottom:1px solid var(--byk-line);padding:6px 4px;text-align:center;vertical-align:middle}
+.byk-week thead th{font-weight:600;font-size:.85rem}
+.byk-week th[scope=row]{text-align:left;font-weight:500;min-width:110px;position:sticky;left:0;background:var(--byk-surface);z-index:1}
+.byk-week .is-today{color:var(--byk-accent)}
+.byk-cell{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--byk-line);background:var(--byk-surface);color:var(--byk-ink);font-size:1.05rem;cursor:pointer}
+.byk-cell--wide{width:100%;font-size:.95rem}
+.byk-cell.is-rest{border-color:transparent;background:transparent;color:var(--byk-muted);cursor:default}
+.byk-cell.is-standard,.byk-cell.is-advanced,.byk-cell.is-done{background:var(--byk-soft);border-color:var(--byk-success);color:var(--byk-success)}
+.byk-cell.is-minimal,.byk-cell.is-partial{border-color:var(--byk-success);border-style:dashed}
+.byk-cell.is-missed{border-color:var(--byk-error);color:var(--byk-error)}
+.byk-cell.is-protected{border-color:var(--byk-info);color:var(--byk-info)}
+.byk-cell.is-due{border:2px solid var(--byk-accent);color:var(--byk-accent)}
+.byk-cell.is-unknown{border-style:dotted;color:var(--byk-muted)}
+.byk-cell.is-upcoming,.byk-cell.is-paused,.byk-cell.is-cancelled{color:var(--byk-muted)}
+.byk-cell.is-selected{outline:3px solid var(--byk-accent);outline-offset:1px}
+.byk-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}
+.byk-card--accent{border-left:4px solid var(--byk-accent)}
+.byk-stack--tight{display:flex;flex-direction:column;gap:6px}
+.byk-row--center{align-items:center;flex-wrap:wrap;gap:8px}
+/* Lot 3 — FORGE */
+.byk-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start;align-content:start}
+.byk-board__col{min-width:0}
+.byk-pre{white-space:pre-wrap}

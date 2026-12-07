@@ -16,6 +16,7 @@ export const RELATION_KINDS = [
   { id: 'CONTREDIT', label: 'Contredit', inverse: 'Est contredit par' },
   { id: 'INSPIRE', label: 'Inspire', inverse: 'Est inspiré par' },
   { id: 'EST_PREUVE_DE', label: 'Est preuve de', inverse: 'A pour preuve' },
+  { id: 'REEXAMINE', label: 'Réexamine', inverse: 'Est réexaminée par' },
 ] as const;
 export type RelationKind = (typeof RELATION_KINDS)[number]['id'];
 export const kindLabel = (k: string, outgoing: boolean) => {
@@ -34,19 +35,23 @@ export const LINKABLE: { type: ObjectType; label: string; title: string }[] = [
   { type: 'milestone', label: 'Jalon', title: 'title' },
   { type: 'action', label: 'Action', title: 'title' },
   { type: 'thought', label: 'Pensée', title: 'text' },
+  { type: 'decision', label: 'Décision', title: 'title' },
+  { type: 'routine', label: 'Routine', title: 'title' },
   { type: 'proof', label: 'Preuve', title: 'description' },
 ];
 export const typeLabel = (t: string) => LINKABLE.find((x) => x.type === t)?.label ?? t;
 export function titleOf(o: LocalObject): string {
   const f = LINKABLE.find((x) => x.type === o.type)?.title ?? 'title';
-  const v = o.data[f] ?? o.data.title ?? o.data.text;
+  const v = (o.type === 'thought' ? o.data.title || o.data.text : o.data[f]) ?? o.data.title ?? o.data.text;
   const s = typeof v === 'string' ? v : '';
   return s.length > 90 ? `${s.slice(0, 87)}…` : s || '(sans titre)';
 }
 export function hrefOf(o: { id: string; type: string }): string | null {
   switch (o.type) {
     case 'action': return `/actions?id=${o.id}`;
-    case 'thought': return `/sas?id=${o.id}`;
+    case 'thought': return `/forge?t=${o.id}`;
+    case 'decision': return `/forge?onglet=decisions&d=${o.id}`;
+    case 'routine': return `/pulse?onglet=routines&r=${o.id}`;
     case 'knowledge': return `/cortex?c=${o.id}`;
     case 'source': return `/cortex?onglet=sources&s=${o.id}`;
     case 'skill': return `/cortex?onglet=competences&k=${o.id}`;

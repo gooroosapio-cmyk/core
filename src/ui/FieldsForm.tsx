@@ -4,6 +4,8 @@ import type { Data } from '../core/types';
 export interface FieldSpec {
   k: string; label: string; type?: 'text' | 'textarea' | 'date' | 'number' | 'select' | 'checkbox';
   options?: readonly { id: string; label: string }[]; required?: boolean; hint?: string; advanced?: boolean; placeholder?: string;
+  /** Texte libre avec suggestions (datalist) : valeurs déjà utilisées, jamais une liste imposée. */
+  suggestions?: readonly string[];
 }
 
 const toStr = (v: unknown) => (v === null || v === undefined ? '' : String(v));
@@ -38,10 +40,11 @@ export function FieldsForm({ fields, initial, submitLabel, onSubmit, onCancel, e
     if (f.type === 'checkbox') return <label key={f.k} className="byk-radio"><input type="checkbox" checked={v[f.k] === true} onChange={(e) => set(e.target.checked)} /> {f.label}</label>;
     const input = f.type === 'textarea' ? <textarea id={id} className="byk-input" rows={3} value={String(v[f.k])} onChange={(e) => set(e.target.value)} placeholder={f.placeholder} />
       : f.type === 'select' ? <select id={id} className="byk-input" value={String(v[f.k])} onChange={(e) => set(e.target.value)}><option value="">Non précisé</option>{f.options!.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
-      : <input id={id} className="byk-input" type={f.type ?? 'text'} inputMode={f.type === 'number' ? 'decimal' : undefined} step={f.type === 'number' ? 'any' : undefined} value={String(v[f.k])} onChange={(e) => set(e.target.value)} placeholder={f.placeholder} />;
+      : <input id={id} className="byk-input" type={f.type ?? 'text'} list={f.suggestions?.length ? `${id}-dl` : undefined} inputMode={f.type === 'number' ? 'decimal' : undefined} step={f.type === 'number' ? 'any' : undefined} value={String(v[f.k])} onChange={(e) => set(e.target.value)} placeholder={f.placeholder} />;
     return (
       <label key={f.k} className="byk-field" htmlFor={id}>
         <span>{f.label}{f.required ? <span className="byk-muted"> (obligatoire)</span> : ''}</span>{input}
+        {f.suggestions?.length ? <datalist id={`${id}-dl`}>{f.suggestions.map((x) => <option key={x} value={x} />)}</datalist> : null}
         {f.hint && <span className="byk-muted byk-small">{f.hint}</span>}
       </label>
     );

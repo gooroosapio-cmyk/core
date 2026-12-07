@@ -1,5 +1,21 @@
 # Journal des versions
 
+## 0.4.0 — 7 décembre 2026 — Lot 3 (pensée et discipline)
+- PULSE : routines en brouillon puis actives (titre et règle d'accomplissement exigés), dix cadences (quotidienne, certains jours, plusieurs fois par jour, quota hebdomadaire avec ou sans jours distincts, hebdomadaire, mensuelle et annuelle avec règle des jours absents — 31, 29 février —, tous les N jours/semaines, ponctuelle, conditionnelle sans pénalité), aperçu des prochaines occurrences.
+- Règle d'accomplissement oui/non ou à niveaux (minimum, standard, avancé, unité) ; option « le minimum compte dans la série ».
+- Occurrences dérivées de la règle, seules les saisies sont stockées (une par créneau, clé métier unique entre appareils) ; fait, quantité, protection (si autorisée), manqué confirmé, annulation motivée ; toute correction exige un motif et reste dans l'historique.
+- Quota hebdomadaire évalué à partir de séances séparées (aucun conflit entre appareils), retrait possible.
+- Semaine : grille routines × jours avec état en texte et symbole (jamais la couleur seule), navigation entre semaines, légende ; un jour sans donnée est « inconnu », jamais réussi ni compté comme zéro.
+- Séries et taux calculés (jamais stockés) : série actuelle, record, série « non confirmée » quand des données manquent, protections, taux réel, standard, part d'inconnues, taux sur données connues, « non applicable » sans occurrence échue.
+- Changer la règle : nouvelle version effective au plus tôt demain, passé et jour même inchangés ; pause/reprise (périodes en pause neutres), fin, archivage.
+- Reprise : au-delà de 2 jours sans engagement essentiel renseigné, point court (obstacle, action de 5 minutes créée seulement si saisie) ; au-delà de 7 jours, programme allégé ; retards conservés, rien n'est replanifié automatiquement.
+- FORGE : tableau des idées par état (à explorer, à agir, différé, archivé), filtres type/tag/collection, ordre manuel ; fiche avec texte original, titre, synthèse, champs propres au type (idée, réflexion, question, hypothèse), tags, collection libre, report ; conversions en action, projet, concept ou décision (brouillons reliés).
+- Décisions : problème, options, critères, faits, hypothèses, confiance, risques, conséquences, choix, justification, résultat attendu, date de réexamen ; « Consigner » fige le raisonnement ; réexamens stockés séparément (jamais de réécriture) ; révision = nouvelle décision liée par la relation `REEXAMINE`, l'ancienne passe « remplacée » à la consignation ; action créée depuis la décision.
+- FOCUS : routines du jour avec validation rapide des routines oui/non, décisions à réexaminer, alerte de reprise.
+- Navigation : barre inférieure FOCUS, CORTEX, FORGE, Plus (SAS et PULSE dans Plus) ; SCAN étendu (décisions, réexamens, routines, notes d'occurrence) ; lien « Clarifier dans FORGE » depuis le SAS.
+- Correction de cadrage : le domaine d'un concept CORTEX est désormais un texte libre avec suggestions des seuls domaines déjà saisis (la liste prédéfinie du Lot 2 a été retirée).
+- Rappel de routine : préférence enregistrée ; l'envoi des notifications arrive au Lot 4.
+
 ## 0.3.0 — 7 décembre 2026 — Lot 2 (direction et apprentissage)
 - HORIZON : arbre vision → objectif → projet → jalon avec inspecteur ; objectif SMART en brouillon (champs partiels), activation conditionnée (critère + première action ou préparation) ; 8 types de cibles (§7.2) avec progression honnête (non mesurable, statut quand départ = cible, aucun pourcentage pour un qualitatif sans preuve, barre bornée, recul/dépassement explicites) ; mesures datées ; résultats validés comptés une fois ; revue (prolonger, réduire, poursuivre, suspendre, abandonner) qui conserve cible et échéance antérieures ; réalisation sur preuve ou validation explicite.
 - Projets : statuts, colonnes À faire/En cours/Terminé, prochaine action, recommandation de 3 projets actifs au plus (dépassement motivé), jalons validés sur preuve ; actions rattachables à un projet et à un objectif.

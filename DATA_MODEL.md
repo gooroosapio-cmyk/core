@@ -72,3 +72,18 @@ Les dates du jour sont calculées dans le fuseau `Africa/Abidjan`.
 | `setting` | clé `cortex` : `dailyCap` |
 
 Aucun objet « révision » n'est stocké : l'échéancier se calcule à partir de `j0` et des `review_log`.
+
+### Livré au Lot 3
+| Type | Clé métier | Champs |
+|---|---|---|
+| `routine` | — | `title`, `expectedResult`, `trigger`, `timeWindow`, `pillar`, `goalId`, `start`, `end` (inclus), `versions[] {from, cadence}` (cadence : `kind` ∈ `daily|weekdays|multi|quota|weekly|monthly|yearly|every|once|conditional` + paramètres), `levels {binary, unit, min, std, adv}`, `countsMinimal`, `essential`, `allowProtection`, `reminder` (préférence ; envoi au Lot 4), `pauses[] {from, to}`, `status` ∈ `draft|active|paused|ended|archived`, `activatedAt`, `history` |
+| `occurrence` (saisie d'un créneau) | `occ:<routineId>:v<n>|D:<date>#<créneau>` ou `…|W:<lundi>` | `routineId`, `slotKey`, `date`, `slot`, `week`, `status` ∈ `standard|advanced|minimal|done|partial|rest|protected|missed|cancelled`, `quantity`, `note`, `recordedAt`, `history` (corrections motivées) |
+| `occurrence` (séance de quota) | `occ:<routineId>:<semaine>:E:<date>#<n>` | `routineId`, `slotKey`, `weekKey`, `date`, `event: true`, `status` (`done`), `trashedAt` |
+| `decision` | — | `title`, `problem`, `context`, `options`, `criteria`, `facts`, `hypotheses`, `confidence` (1–5), `risks`, `consequences`, `choice`, `justification`, `expected`, `reviewDate`, `status` ∈ `to_decide|decided|superseded|abandoned`, `decidedAt`, `frozen` (copie figée du raisonnement), `revises`, `supersededBy`, `actionId`, `lastReviewAt`, `origin`, `sourceThoughtId`, `history` |
+| `review` (réexamen de décision) | — | `targetId`, `targetType` (`decision`), `date`, `actual`, `outcome` ∈ `confirmed|mixed|invalidated|too_early`, `lesson` |
+| `thought` (ajouts) | — | `title`, `synthesis`, champs par type (`problemSolved`, `nextStep`, `insight`, `answer`, `howToAnswer`, `evidenceFor`, `evidenceAgainst`, `test`), `tags[]`, `collection`, `deferredUntil`, `order`, `convertedType` (`decision` en plus) |
+| `journal` (reprise) | — | `kind: recovery`, `date`, `days`, `obstacle`, `nextStep`, `actionId` |
+| `relation` (ajout) | — | `kind: REEXAMINE` (nouvelle décision → décision révisée) |
+| `knowledge` | — | `domain` : texte libre (suggestions = domaines déjà saisis) |
+
+Les états de créneau (`due`, `upcoming`, `unknown`, `paused`), les séries et les taux sont calculés, jamais stockés.

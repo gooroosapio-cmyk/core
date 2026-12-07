@@ -23,6 +23,10 @@ const TYPES = [
   { id: 'goal', label: 'Objectifs', field: 'title' },
   { id: 'project', label: 'Projets', field: 'title' },
   { id: 'milestone', label: 'Jalons', field: 'title' },
+  { id: 'decision', label: 'Décisions', field: 'title' },
+  { id: 'review', label: 'Réexamens', field: 'actual' },
+  { id: 'routine', label: 'Routines', field: 'title' },
+  { id: 'occurrence', label: 'Occurrences (notes)', field: 'note' },
 ] as const;
 
 const META = /(Id|Ids|At|Date)$|^(status|origin|state|kind|captureType|pillar|outcome|date|j0|targetType|parentType|fromType|toType|readingStatus|validation)$/;
@@ -36,7 +40,7 @@ const titleOf = (o: LocalObject) => {
   const v = t ? o.data[t.field] : null;
   return typeof v === 'string' && v ? v : o.type === 'journal' ? `Bilan ${String(o.data.date ?? '')}` : '(sans titre)';
 };
-const hrefOf = (o: LocalObject) => (o.type === 'journal' ? '/bilan' : o.type === 'question' ? `/cortex?c=${String(o.data.conceptId)}` : linkHref(o));
+const hrefOf = (o: LocalObject) => (o.type === 'journal' ? '/bilan' : o.type === 'question' ? `/cortex?c=${String(o.data.conceptId)}` : o.type === 'review' && o.data.targetType === 'decision' ? `/forge?onglet=decisions&d=${String(o.data.targetId)}` : o.type === 'occurrence' ? `/pulse?onglet=routines&r=${String(o.data.routineId)}` : linkHref(o));
 
 /** SCAN — recherche locale sur toutes les données de l'appareil (fonctionne hors ligne). */
 export function ScanPage() {

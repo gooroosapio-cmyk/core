@@ -2,7 +2,10 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../core/AppContext';
-import { useActions, useActiveSession, useNatural, useToday } from '../core/hooks';
+import { useActions, useActiveSession, useNatural, useObjects, usePulse, useToday } from '../core/hooks';
+import { recordOccurrence } from '../core/pulse';
+import { decisionsDue } from '../core/forge';
+import { STATE_LABEL } from '../domain/rhythm';
 import { FUNCTIONS, ORGANS } from '../core/labels';
 import { startSession } from '../core/sessions';
 import { STATUS_LABEL, isOpen, type Action } from '../domain/action';
@@ -161,15 +164,50 @@ function ActView() {
             <h2 id="sas" className="byk-sub">{FUNCTIONS.inbox.name}</h2>
             {inbox === undefined ? <p className="byk-muted">Chargement…</p> : <p><strong>{inbox.length}</strong> pensée{inbox.length > 1 ? 's' : ''} à trier. <Link to="/sas">Trier</Link></p>}
           </section>
+          <RoutinesCard today={today} />
           <ReviewsCard today={today} />
+          <DecisionsCard today={today} />
           <section className="byk-card" aria-labelledby="later">
             <h2 id="later" className="byk-sub">Raccourcis</h2>
-            <p className="byk-muted byk-small">Routines {ORGANS.rhythm.name} : Lot 3, pas encore actives.</p>
-            <div className="byk-toolbar"><Link className="byk-btn" to="/actions">Toutes les actions</Link><Link className="byk-btn" to="/bilan">Bilan du jour</Link></div>
+            <div className="byk-toolbar"><Link className="byk-btn" to="/actions">Toutes les actions</Link><Link className="byk-btn" to="/bilan">Bilan du jour</Link><Link className="byk-btn" to="/pulse">Semaine {ORGANS.rhythm.name}</Link></div>
           </section>
         </div>
       </div>
     </>
+  );
+}
+
+/** Routines du jour (PULSE) : validation rapide des routines oui/non ; rien n'est validé automatiquement. */
+function RoutinesCard({ today }: { today: string }) {
+  const { repo } = useApp();
+  const data = usePulse(today, today);
+  if (!data) return null;
+  const items = data.views.filter((v) => v.o.data.status === 'active').flatMap((v) => v.slots.filter((s) => s.slot.date === today || (s.slot.week && s.slot.date <= today && s.slot.end >= today)).map((s) => ({ v, s })));
+  return (
+    <section className="byk-card" aria-labelledby="rout">
+      <h2 id="rout" className="byk-sub">Routines du jour</h2>
+      {data.dropout >= 2 && <p className="byk-warning">{data.dropout} jours sans engagement essentiel renseigné. <Link to="/pulse">Faire le point en douceur</Link></p>}
+      {items.length === 0 ? <p className="byk-muted">Aucune routine prévue aujourd'hui. <Link to="/pulse">{ORGANS.rhythm.name}</Link></p> : (
+        <ul className="byk-list">{items.map(({ v, s }) => (
+          <li key={s.slot.key + v.o.id} className="byk-row byk-row--center">
+            <Link to={`/pulse?occ=${encodeURIComponent(`${v.o.id}|${s.slot.key}`)}`}>{String(v.o.data.title)}{s.slot.slot > 1 ? ` (${s.slot.slot})` : ''}</Link>
+            <span className="byk-muted byk-small">{s.slot.week ? 'cette semaine' : ''} {STATE_LABEL[s.state]}</span>
+            {s.state === 'due' && !s.slot.week && v.rule.levels.binary && <button className="byk-btn byk-btn--sm" onClick={() => void recordOccurrence(repo, v.o, s.slot, { status: 'done', quantity: 1 })}>Fait</button>}
+          </li>))}</ul>
+      )}
+    </section>
+  );
+}
+
+function DecisionsCard({ today }: { today: string }) {
+  const decisions = useObjects('decision');
+  const due = decisions ? decisionsDue(decisions, today) : [];
+  if (due.length === 0) return null;
+  return (
+    <section className="byk-card" aria-labelledby="dec">
+      <h2 id="dec" className="byk-sub">Décisions à réexaminer</h2>
+      <ul className="byk-list">{due.map((d) => <li key={d.id}><Link to={`/forge?onglet=decisions&d=${d.id}`}>{String(d.data.title)}</Link></li>)}</ul>
+    </section>
   );
 }
 

@@ -5,6 +5,7 @@ import { toAction, type Action } from '../domain/action';
 import { localDate } from '../domain/dates';
 import { naturalId } from '../db/repo';
 import type { LocalObject } from './types';
+import { dropout, evaluate } from './pulse';
 
 /** Date du jour (fuseau Africa/Abidjan), actualisée au passage de minuit. */
 export function useToday(): string {
@@ -42,4 +43,14 @@ export function useNow(ms = 1000): Date {
 export function useObjects(type: import('./types').ObjectType, includeTrashed = false): LocalObject[] | undefined {
   const { repo } = useApp();
   return useLiveQuery(() => repo.list(type, { includeTrashed }), [repo, type, includeTrashed]);
+}
+
+/** PULSE : routines évaluées jusqu'à `until`. */
+export function usePulse(today: string, until: string) {
+  const { repo } = useApp();
+  return useLiveQuery(async () => {
+    const [routines, occ] = await Promise.all([repo.list('routine'), repo.list('occurrence')]);
+    const views = evaluate(routines, occ, today, until);
+    return { routines, views, dropout: dropout(views, today) };
+  }, [repo, today, until]);
 }

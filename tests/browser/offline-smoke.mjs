@@ -35,7 +35,7 @@ await page.reload();
 await page.waitForSelector('h1:has-text("FOCUS")');
 await page.click('.byk-fab');
 ok('Brouillon conservé après fermeture', (await page.inputValue('textarea')) === 'Brouillon à ne pas perdre');
-await page.click('text=Enregistrer dans le SAS');
+await page.click('dialog button[type="submit"]');
 await page.waitForSelector('text=1 pensée à trier');
 ok('Capture enregistrée localement', true);
 ok('File d\'attente visible', await page.locator('.byk-sync', { hasText: '1 en attente' }).count());

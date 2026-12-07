@@ -1,22 +1,26 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../core/AppContext';
-import { FUNCTIONS } from '../core/labels';
+import { FUNCTIONS, ORGANS } from '../core/labels';
 import type { LocalObject } from '../core/types';
 import { fmtDateTime } from '../ui/format';
 import { Icon } from '../ui/Icon';
+import { THOUGHT_STATES, captureTypeLabel, pillarLabel } from '../domain/pillars';
+import { convertThoughtToAction } from '../core/triage';
 
 /** SAS : liste/détail. L'objet sélectionné est dans l'URL (?id=) pour survivre au pliage et au rechargement. */
 export function InboxPage() {
   const { repo } = useApp();
   const [params, setParams] = useSearchParams();
   const selectedId = params.get('id');
-  const [showTrash, setShowTrash] = useState(false);
+  const view = (params.get('vue') ?? 'inbox') as 'inbox' | 'sorted' | 'trash';
+  const showTrash = view === 'trash';
   const items = useLiveQuery(
-    () => repo.list('thought', { includeTrashed: true }).then((l) => l.filter((t) => (showTrash ? t.data.trashedAt : !t.data.trashedAt && t.data.status === 'inbox'))),
-    [repo, showTrash],
+    () => repo.list('thought', { includeTrashed: true }).then((l) => l.filter((t) => (showTrash ? t.data.trashedAt : !t.data.trashedAt && (view === 'inbox') === (t.data.status === 'inbox')))),
+    [repo, view],
   );
+  const setView = (v: string) => setParams(v === 'inbox' ? {} : { vue: v });
   const selected = items?.find((i) => i.id === selectedId) ?? null;
 
   return (
@@ -25,28 +29,29 @@ export function InboxPage() {
         <h1 className="byk-heading">{FUNCTIONS.inbox.name}</h1>
         <p className="byk-muted">{FUNCTIONS.inbox.tagline} · le texte original de chaque pensée est conservé.</p>
         <div className="byk-tabs" role="group" aria-label="Filtre">
-          <button className="byk-btn" aria-pressed={!showTrash} aria-current={!showTrash ? 'page' : undefined} onClick={() => setShowTrash(false)}>À trier</button>
-          <button className="byk-btn" aria-pressed={showTrash} aria-current={showTrash ? 'page' : undefined} onClick={() => setShowTrash(true)}>Corbeille</button>
+          <button className="byk-btn" aria-pressed={view === 'inbox'} onClick={() => setView('inbox')}>À trier</button>
+          <button className="byk-btn" aria-pressed={view === 'sorted'} onClick={() => setView('sorted')}>Classées</button>
+          <button className="byk-btn" aria-pressed={showTrash} onClick={() => setView('trash')}>Corbeille</button>
         </div>
       </header>
       <div className={`byk-split ${selected ? 'has-detail' : ''}`}>
         <section aria-label="Liste" className="byk-listpane">
           {items === undefined ? <p className="byk-muted">Chargement…</p> : items.length === 0 ? (
-            <div className="byk-card"><p>{showTrash ? 'La corbeille est vide.' : 'Rien à trier. Utilise ÉCLAIR pour capturer une pensée.'}</p></div>
+            <div className="byk-card"><p>{showTrash ? 'La corbeille est vide.' : view === 'sorted' ? 'Aucune pensée classée.' : 'Rien à trier. Utilise ÉCLAIR pour capturer une pensée.'}</p></div>
           ) : (
             <ul className="byk-cards">
               {items.map((t) => (
                 <li key={t.id}>
-                  <button className={`byk-card byk-item ${t.id === selectedId ? 'is-selected' : ''}`} onClick={() => setParams({ id: t.id })}>
+                  <button className={`byk-card byk-item ${t.id === selectedId ? 'is-selected' : ''}`} onClick={() => setParams(view === 'inbox' ? { id: t.id } : { vue: view, id: t.id })}>
                     <span className="byk-clamp">{String(t.data.text)}</span>
-                    <span className="byk-muted byk-small">{fmtDateTime(t.createdAt)}{t.pending ? ' · en attente de synchro' : ''}{t.conflict ? ' · conflit' : ''}</span>
+                    <span className="byk-muted byk-small">{fmtDateTime(t.createdAt)}{view === 'sorted' ? ` · ${THOUGHT_STATES.find((x) => x.id === t.data.status)?.label ?? ''}` : ''}{t.pending ? ' · en attente de synchro' : ''}{t.conflict ? ' · conflit' : ''}</span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
         </section>
-        {selected && <ThoughtDetail key={selected.id} item={selected} onClose={() => setParams({})} />}
+        {selected && <ThoughtDetail key={selected.id} item={selected} onClose={() => setView(view)} />}
       </div>
     </div>
   );
@@ -54,6 +59,8 @@ export function InboxPage() {
 
 function ThoughtDetail({ item, onClose }: { item: LocalObject; onClose: () => void }) {
   const { repo } = useApp();
+  const nav = useNavigate();
+  const [convErr, setConvErr] = useState<string | null>(null);
   const [clarified, setClarified] = useState(String(item.data.clarified ?? ''));
   const [saved, setSaved] = useState(true);
   useEffect(() => {
@@ -76,7 +83,33 @@ function ThoughtDetail({ item, onClose }: { item: LocalObject; onClose: () => vo
         <textarea className="byk-input" rows={4} value={clarified} onChange={(e) => setClarified(e.target.value)} />
         <span className="byk-muted byk-small" aria-live="polite">{saved ? 'Enregistré localement' : 'Enregistrement…'}</span>
       </label>
-      <p className="byk-muted byk-small">Classer, relier et convertir en connaissance, projet ou action : Lots 1 à 3.</p>
+      <p className="byk-muted byk-small">
+        {[captureTypeLabel(item.data.captureType), pillarLabel(item.data.pillar as string)].filter(Boolean).join(' · ') || 'Type et pilier non précisés'}
+        {item.data.duringSessionId ? ' · capturée pendant une session' : ''}
+      </p>
+      {!item.data.trashedAt && (
+        <>
+          <fieldset className="byk-fieldset"><legend>Classer</legend>
+            {THOUGHT_STATES.map((st) => (
+              <label key={st.id} className="byk-radio"><input type="radio" name={`st-${item.id}`} checked={item.data.status === st.id}
+                onChange={() => void repo.updateWithHistory(item.id, { status: st.id }, `Classée : ${st.label}`)} /> {st.label}</label>
+            ))}
+          </fieldset>
+          {item.data.convertedTo ? (
+            <p>Convertie en action : <Link to={`/actions?id=${String(item.data.convertedTo)}`}>ouvrir</Link>. Le texte original reste ici.</p>
+          ) : (
+            <div>
+              <button className="byk-btn" onClick={() => {
+                setConvErr(null);
+                void convertThoughtToAction(repo, item).then((id) => nav(`/actions?id=${id}`)).catch((x) => setConvErr((x as Error).message));
+              }}><Icon name="arrow" /> Convertir en action (brouillon)</button>
+              <p className="byk-muted byk-small">Crée une action en brouillon, reliée à cette pensée. Rien n'est engagé tant que tu ne l'actives pas.</p>
+              {convErr && <p className="byk-error" role="alert">{convErr}</p>}
+            </div>
+          )}
+          <p className="byk-muted byk-small">Conversion en connaissance ({ORGANS.atlas.name}) ou en projet ({ORGANS.vision.name}) : Lot 2.</p>
+        </>
+      )}
       <div className="byk-toolbar">
         {item.data.trashedAt ? (
           <button className="byk-btn" onClick={() => void repo.restore(item.id)}>Restaurer</button>

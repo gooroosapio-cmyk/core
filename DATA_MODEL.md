@@ -38,4 +38,17 @@ Tables annexes : `sync_ops` (op_id → résultat, idempotence), `sync_conflicts`
 |---|---|
 | `thought` | `text` (original, jamais réécrit), `clarified`, `origin` (`capture`), `status` (`inbox`), `trashedAt` |
 
-Les schémas des autres types seront décrits ici à leur livraison (Lots 1–4), en suivant le §04 du cahier des charges.
+`thought` reçoit aussi au Lot 1 : `captureType`, `pillar`, `duringSessionId`, `status` ∈ `inbox|explore|act|deferred|archived`, `convertedTo`, `history`.
+
+### Livré au Lot 1
+| Type | Clé naturelle | Champs |
+|---|---|---|
+| `action` | — | `title` (seul obligatoire), `status` ∈ `draft|todo|planned|in_progress|done|blocked|deferred|cancelled`, `impact` ∈ `high|medium|low`, `priority` 1–3, `dueDate`, `dueIsHard`, `plannedDate`, `estimateMin`, `minDurationMin`, `dependsOn[]`, `proofRequired`, `expectedProof`, `nextStep`, `pillar`, `completedAt`, `result`, `proofId`, `origin`, `sourceThoughtId`, `history[] {at, note, changes}` |
+| `mission` | `day:AAAA-MM-JJ` | `date`, `availabilityMin`, `primaryId`, `secondaryIds[]`, `pinned`. Créée seulement quand l'utilisateur agit (disponibilité, épinglage) : la proposition elle-même est recalculée, jamais stockée. |
+| `session` | — | `actionId`, `label`, `plannedMin`, `state` ∈ `running|paused|finished|abandoned`, `startedAt`, `segments[] {start, end}`, `endedAt`, `measuredSec`, `effectiveSec`, `durationCorrected`, `outcome` ∈ `complete|partial|abandoned`, `result`, `manual`, `effectiveDate` |
+| `proof` | — | `description`, `status` (`declared` ; la vérification viendra avec les pièces jointes), `targetIds[]`, `sessionId`, `date` |
+| `journal` | `daily:AAAA-MM-JJ` | `kind` (`daily`), `date`, `result`, `gaps`, `difficulty`, `learning`, `nextAction`, `validatedAt` |
+| `relation` | — | `kind` (`ASSOCIE_A`…), `fromId`, `fromType`, `toId`, `toType`, `origin` |
+| `setting` | `profile` | `name` (facultatif), `onboardedAt` |
+
+Les dates du jour sont calculées dans le fuseau `Africa/Abidjan`.

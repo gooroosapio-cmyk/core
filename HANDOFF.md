@@ -19,4 +19,4 @@
 - Branche de travail : voir l'historique git.
 
 ## Prochaine étape
-Lot 1 — voir ROADMAP.md.
+Lot 2 (HORIZON, CORTEX et révisions) — voir ROADMAP.md. Logique métier : `src/domain/` (pure, testée) ; flux qui écrivent : `src/core/sessions.ts`, `src/core/triage.ts`.

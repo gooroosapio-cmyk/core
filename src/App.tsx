@@ -11,6 +11,10 @@ import { SyncPage } from './pages/SyncPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ComingPage } from './pages/ComingPage';
 import { MorePage } from './pages/MorePage';
+import { ActionsPage } from './pages/ActionsPage';
+import { SessionPage } from './pages/SessionPage';
+import { BilanPage } from './pages/BilanPage';
+import { ScanPage } from './pages/ScanPage';
 import { UpdateBanner } from './ui/UpdateBanner';
 
 type Gate = { state: 'loading' } | { state: 'login' } | { state: 'recovery' }
@@ -52,6 +56,10 @@ export function App() {
           <Routes>
             <Route path="/" element={<FocusPage />} />
             <Route path="/sas" element={<InboxPage />} />
+            <Route path="/actions" element={<ActionsPage />} />
+            <Route path="/plongee" element={<SessionPage />} />
+            <Route path="/bilan" element={<BilanPage />} />
+            <Route path="/scan" element={<ScanPage />} />
             <Route path="/horizon" element={<ComingPage organ="vision" />} />
             <Route path="/cortex" element={<ComingPage organ="atlas" />} />
             <Route path="/forge" element={<ComingPage organ="ideas" />} />

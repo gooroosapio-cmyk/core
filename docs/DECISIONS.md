@@ -15,3 +15,6 @@
 | D11 | 2026-12-07 | Polices du pack en sous-ensembles WOFF2 | 85 Ko au lieu de 1,6 Mo | TTF/OTF complets |
 | D12 | 2026-12-07 | Libellés renommés, identifiants internes inchangés | Traçabilité avec le cahier des charges | Renommer partout |
 | D13 | 2026-12-07 | Service worker enregistré au démarrage (avant connexion) | Ouverture hors ligne garantie après la première visite | Enregistrement après connexion (défaut détecté en test) |
+| D14 | 2026-12-07 | Minuteur = segments horodatés stockés, pas un compteur en mémoire | Reprise après fermeture, pliage ou mise à jour ; durée mesurée vérifiable | Compteur JS (perdu à la fermeture) |
+| D15 | 2026-12-07 | Mission proposée recalculée à chaque affichage ; seul le choix explicite (épinglage, disponibilité) est stocké | Pas d'objet fantôme, pas de conflit de synchro sur une simple proposition | Stocker chaque proposition |
+| D16 | 2026-12-07 | Conversion pensée → action en brouillon + objet `relation` | Une capture ne crée jamais d'obligation ; traçabilité de l'origine | Action active directe |

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../core/AppContext';
 import { FUNCTIONS } from '../core/labels';
+import { CAPTURE_TYPES, PILLARS } from '../domain/pillars';
+import { useActiveSession } from '../core/hooks';
 
 const DRAFT_KEY = 'capture';
 
@@ -17,6 +19,9 @@ export function CaptureDialog({ open, onClose }: { open: boolean; onClose: () =>
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [kind, setKind] = useState('');
+  const [pillar, setPillar] = useState('');
+  const active = useActiveSession();
 
   useEffect(() => {
     void db.drafts.get(DRAFT_KEY).then((d) => { if (d && typeof d.value === 'string') setText(d.value); setLoaded(true); });
@@ -40,9 +45,10 @@ export function CaptureDialog({ open, onClose }: { open: boolean; onClose: () =>
     if (!content) { setError('Écris quelque chose avant d’enregistrer.'); return; }
     setSaving(true); setError(null);
     try {
-      await repo.create('thought', { text: content, origin: 'capture', status: 'inbox' });
+      // Une capture ne crée jamais d'obligation : elle va au SAS, quel que soit le type indiqué.
+      await repo.create('thought', { text: content, origin: 'capture', status: 'inbox', captureType: kind || null, pillar: pillar || null, duringSessionId: active?.id ?? null });
       await db.drafts.delete(DRAFT_KEY);
-      setText('');
+      setText(''); setKind(''); setPillar('');
       onClose();
     } catch (e) {
       // Échec d'enregistrement : le contenu reste affiché et dans le brouillon.
@@ -61,11 +67,24 @@ export function CaptureDialog({ open, onClose }: { open: boolean; onClose: () =>
             onChange={(e) => setText(e.target.value)} aria-invalid={Boolean(error)} aria-describedby="capture-help"
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void save(); } }} />
         </label>
+        <div className="byk-row">
+          <label className="byk-field byk-field--inline"><span>Type (facultatif)</span>
+            <select className="byk-input" value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option value="">Non précisé</option>
+              {CAPTURE_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select></label>
+          <label className="byk-field byk-field--inline"><span>Pilier (facultatif)</span>
+            <select className="byk-input" value={pillar} onChange={(e) => setPillar(e.target.value)}>
+              <option value="">Non précisé</option>
+              {PILLARS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select></label>
+        </div>
+        {active && <p className="byk-muted byk-small">Session {FUNCTIONS.session.name} en cours : elle continue, cette pensée sera proposée au tri après la session.</p>}
         <p id="capture-help" className={error ? 'byk-error' : 'byk-muted'}>
           {error ?? 'Brouillon conservé automatiquement. Ctrl+Entrée pour enregistrer.'}
         </p>
         <div className="byk-toolbar">
-          <button type="submit" className="byk-btn byk-btn--primary" disabled={saving}>Enregistrer dans le SAS</button>
+          <button type="submit" className="byk-btn byk-btn--primary" disabled={saving}>Garder pour trier</button>
           <button type="button" className="byk-btn" onClick={onClose}>Plus tard (garder le brouillon)</button>
         </div>
       </form>

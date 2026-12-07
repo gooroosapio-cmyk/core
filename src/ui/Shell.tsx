@@ -7,18 +7,21 @@ import { CaptureDialog } from './Capture';
 
 const RAIL = [
   { to: '/', label: ORGANS.pilot.name, icon: 'focus', end: true },
+  { to: '/actions', label: 'Actions', icon: 'list' },
+  { to: '/plongee', label: FUNCTIONS.session.name, icon: 'timer' },
   { to: '/horizon', label: ORGANS.vision.name, icon: 'horizon' },
   { to: '/cortex', label: ORGANS.atlas.name, icon: 'cortex' },
   { to: '/forge', label: ORGANS.ideas.name, icon: 'forge' },
   { to: '/pulse', label: ORGANS.rhythm.name, icon: 'pulse' },
   { to: '/prisme', label: ORGANS.evolution.name, icon: 'prisme' },
   { to: '/sas', label: FUNCTIONS.inbox.name, icon: 'inbox' },
+  { to: '/scan', label: FUNCTIONS.search.name, icon: 'search' },
   { to: '/reglages', label: 'Réglages', icon: 'settings' },
 ];
 const BOTTOM = [
   { to: '/', label: ORGANS.pilot.name, icon: 'focus', end: true },
-  { to: '/cortex', label: ORGANS.atlas.name, icon: 'cortex' },
-  { to: '/forge', label: ORGANS.ideas.name, icon: 'forge' },
+  { to: '/actions', label: 'Actions', icon: 'list' },
+  { to: '/sas', label: FUNCTIONS.inbox.name, icon: 'inbox' },
   { to: '/plus', label: 'Plus', icon: 'more' },
 ];
 
@@ -55,6 +58,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="byk-body">
         <header className="byk-top">
           <SyncBadge />
+          <NavLink to="/scan" className="byk-btn byk-btn--ghost byk-top__search" aria-label={`${FUNCTIONS.search.name} : rechercher`}><Icon name="search" /></NavLink>
           <button className="byk-btn byk-btn--primary byk-top__capture" onClick={() => setCapture(true)} aria-keyshortcuts="N">
             <Icon name="bolt" /> <span>{FUNCTIONS.capture.name}</span>
           </button>

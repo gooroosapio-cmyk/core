@@ -71,6 +71,23 @@ export class Repo {
     await this.db.outbox.add(this.op(next, 'upsert', changed, base, obj.server?.rev ?? null));
   }
 
+  /** Objet métier unique (mission du jour, bilan du jour…) : crée ou modifie l'objet de clé donnée. */
+  async upsertNatural(type: ObjectType, naturalKey: string, patch: Data): Promise<string> {
+    const id = naturalId(this.ownerId, type, naturalKey);
+    const existing = await this.db.objects.get(id);
+    if (existing && !existing.deleted) { await this.update(id, patch); return id; }
+    return this.create(type, patch, { naturalKey });
+  }
+
+  /** Ajoute une entrée d'historique (journal de modifications O38) en même temps que le changement. */
+  async updateWithHistory(id: string, patch: Data, note: string): Promise<void> {
+    const obj = await this.db.objects.get(id);
+    if (!obj) throw new Error(`Objet introuvable: ${id}`);
+    const history = Array.isArray(obj.data.history) ? [...(obj.data.history as Data[])] : [];
+    history.push({ at: nowIso(), note, changes: Object.keys(patch) });
+    await this.update(id, { ...patch, history });
+  }
+
   /** Corbeille réversible (opération courante). */
   async trash(id: string) { await this.update(id, { trashedAt: nowIso() }); }
   async restore(id: string) { await this.update(id, { trashedAt: null }); }

@@ -7,7 +7,7 @@ BYAKUGAN est le centre de contrôle personnel du programme CORE : capturer → s
 1. Mandat « MASTER PROMPT » (sécurité, persistance, synchronisation).
 2. Cahier des charges fonctionnel V1 (règles métier, SYN-01…10, PIL, VIS, AT-REV, recette T01–T55).
 3. Instructions de livraison graphique V2 (Drive : tokens, composants, polices, icônes).
-4. Cadrage UI/UX V1 — *non encore lu dans le dépôt* (à intégrer au Lot 1).
+4. Cadrage UI/UX V1 — copie dans `docs/references/`, appliqué à partir du Lot 1.
 5. Contrats de composants, registres. 6. Maquettes (ambiance uniquement).
 
 ## Décisions de cadrage (QCM du 7 décembre 2026)

@@ -4,11 +4,11 @@ import { Icon } from '../ui/Icon';
 
 export function MorePage() {
   const items = [
+    { to: '/actions', icon: 'list', name: 'Actions', tagline: 'Toutes les actions' },
     { to: '/plongee', icon: 'timer', ...FUNCTIONS.session },
     { to: '/bilan', icon: 'journal', name: 'Bilan', tagline: 'Bilan du jour' },
     { to: '/scan', icon: 'search', ...FUNCTIONS.search },
     { to: '/horizon', icon: 'horizon', ...ORGANS.vision },
-    { to: '/cortex', icon: 'cortex', ...ORGANS.atlas },
     { to: '/forge', icon: 'forge', ...ORGANS.ideas },
     { to: '/pulse', icon: 'pulse', ...ORGANS.rhythm },
     { to: '/prisme', icon: 'prisme', ...ORGANS.evolution },

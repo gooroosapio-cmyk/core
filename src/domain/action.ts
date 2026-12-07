@@ -26,6 +26,8 @@ export interface Action {
   expectedProof: string | null;
   nextStep: string | null;
   pillar: string | null;
+  projectId: string | null;   // rattachement principal (0 ou 1 projet)
+  goalId: string | null;      // rattachement principal (0 ou 1 objectif)
   createdAt: string;
   trashed: boolean;
 }
@@ -44,7 +46,7 @@ export function toAction(id: string, d: Data, createdAt: string): Action {
     estimateMin: num(d.estimateMin), minDurationMin: num(d.minDurationMin),
     dependsOn: Array.isArray(d.dependsOn) ? (d.dependsOn as string[]) : [],
     proofRequired: d.proofRequired === true, expectedProof: str(d.expectedProof), nextStep: str(d.nextStep),
-    pillar: str(d.pillar), createdAt, trashed: Boolean(d.trashedAt),
+    pillar: str(d.pillar), projectId: str(d.projectId), goalId: str(d.goalId), createdAt, trashed: Boolean(d.trashedAt),
   };
 }
 

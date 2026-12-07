@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 0.3.0 — 7 décembre 2026 — Lot 2 (direction et apprentissage)
+- HORIZON : arbre vision → objectif → projet → jalon avec inspecteur ; objectif SMART en brouillon (champs partiels), activation conditionnée (critère + première action ou préparation) ; 8 types de cibles (§7.2) avec progression honnête (non mesurable, statut quand départ = cible, aucun pourcentage pour un qualitatif sans preuve, barre bornée, recul/dépassement explicites) ; mesures datées ; résultats validés comptés une fois ; revue (prolonger, réduire, poursuivre, suspendre, abandonner) qui conserve cible et échéance antérieures ; réalisation sur preuve ou validation explicite.
+- Projets : statuts, colonnes À faire/En cours/Terminé, prochaine action, recommandation de 3 projets actifs au plus (dépassement motivé), jalons validés sur preuve ; actions rattachables à un projet et à un objectif.
+- CORTEX : bibliothèque filtrable (domaine, état, niveau démontré, provenance), fiche concept (définition personnelle, exemples, limites, source ou « non vérifiée », alias), détection de doublons sans fusion automatique, fusion de synonymes (alias, sources, questions, liens conservés), questions de rappel, activation des révisions avec J0 distinct de la capture.
+- Moteur AT-REV : jalons J+1/3/7/14/30 ancrés à J0, consolidation le lendemain d'un échec, rattrapage groupé après absence (une seule tentative comptée), « non évalué » jamais compté comme réussite, maintenance J+60/J+90, archivage sans relance ; échéancier calculé à partir des seules tentatives (aucun doublon possible entre appareils).
+- Rappel actif : question, réponse libre conservée en brouillon, aide tracée, correction masquée puis côte à côte, cinq évaluations ; file de révisions (consolidations, retards, dues), plafond quotidien réglable ; révisions dues affichées dans FOCUS.
+- Niveaux de maîtrise N0–N5 : niveau démontré calculé à partir des preuves, distinct du niveau déclaré ; applications et explications critiques invalidables (recalcul).
+- Sources (provenance IA signalée), compétences (critères, déclaré / démontré, applications).
+- Relations typées (§5.1) depuis n'importe quelle fiche, visibles dans les deux sens, sans doublon ; conversion d'une pensée du SAS en projet ou en concept ; SCAN étendu (concepts, sources, questions, compétences, visions, objectifs, projets, jalons, alias, tags).
+- Barre inférieure conforme au cadrage : FOCUS, CORTEX, SAS (FORGE au Lot 3), Plus.
+
 ## 0.2.0 — 7 décembre 2026 — Lot 1 (noyau quotidien)
 - FOCUS : perspectives Action et Orbite ; disponibilité du moment ; mission principale + 2 secondaires classées selon PIL-01…04 avec raisons visibles ; épinglage jamais déplacé, épinglage périmé signalé ; arbitrage quand plusieurs échéances réelles sont urgentes ; actions exclues (bloquées, prérequis non faits) listées avec leur motif ; échéances à 7 jours ; écran de bienvenue sans donnée pré-remplie.
 - Actions : création (titre seul obligatoire), brouillon/activation, impact, priorité, échéance réelle ou indicative, date planifiée distincte, durées estimée et minimale, prérequis sans cycle, preuve exigée, statuts (bloquée, reportée, annulée, réouverture avec motif), historique, sessions manuelles datées.

@@ -52,3 +52,23 @@ Tables annexes : `sync_ops` (op_id → résultat, idempotence), `sync_conflicts`
 | `setting` | `profile` | `name` (facultatif), `onboardedAt` |
 
 Les dates du jour sont calculées dans le fuseau `Africa/Abidjan`.
+
+### Livré au Lot 2
+| Type | Champs |
+|---|---|
+| `vision` | `title`, `why`, `horizon`, `projection`, `status` (`active|archived`), `history` |
+| `goal` | `title`, `why`, `pillar`, `visionId`, `targetType` ∈ `growth|reduction|min|max|range|count|milestones|qualitative`, `baseline`, `baselineDate`, `target`, `targetMax`, `unit`, `criterion`, `criterionValidated`, `criterionProofId`, `dueDate`, `importance`, `obstacle`, `ifThen`, `expectedProof`, `preparation`, `resources`, `reviewEvery`, `status` ∈ `draft|active|suspended|achieved|abandoned|archived`, `revisions[] {date, choice, reason, previousDue, previousTarget, previousStatus}`, `achievedAt`, `achievementProofId`, `achievementValidation`, `history` |
+| `project` | `title`, `outcome`, `problem`, `scope`, `goalId`, `dueDate`, `priority`, `pillar`, `status`, `origin`, `sourceThoughtId`, `history` |
+| `milestone` | `title`, `parentId`, `parentType` (`goal|project`), `dueDate`, `proofRequired`, `expectedProof`, `status` (`todo|done|cancelled`), `doneAt`, `proofId`, `validation` (`proof|explicit`) |
+| `measure` | `goalId`, `value`, `date` (effective), `note`, `method` (`manual`) |
+| `action` (ajouts) | `projectId`, `goalId` (rattachement principal) |
+| `knowledge` (concept) | `title`, `definition`, `explanation`, `example`, `counterExample`, `limits`, `application`, `domain`, `tags[]`, `aliases[]`, `sourceId`, `extraSourceIds[]`, `sourceUnverified`, `status` ∈ `captured|active|archived|merged`, `j0`, `j0History[]`, `validatedAt`, `declaredLevel` (0–5), `versions[]`, `mergedInto`, `mergedFrom[]`, `original`, `origin`, `history` |
+| `question` | `conceptId`, `prompt`, `answer`, `criteria`, `hint`, `kind`, `version`, `status`, `movedFrom` |
+| `review_log` (tentative) | `conceptId`, `questionId`, `date`, `offset` (jalon J+n ou `null` = consolidation seule), `caughtUp[]`, `consolidation`, `result` ∈ `correct|hesitant|partial|incorrect|unrated`, `helpUsed`, `answer`, `durationSec`, `lateDays` |
+| `source` | `title`, `kind` (`book|article|video|course|ai|note|other`), `author`, `url`, `date`, `note`, `readingStatus` |
+| `skill` | `title`, `expectedResult`, `criteria`, `declaredLevel` |
+| `proof` (ajouts) | `kind` ∈ `result|criterion|achievement|milestone|application|transmission`, `situation`, `approach`, `result`, `status` ∈ `declared|rejected` |
+| `relation` | `kind` (§5.1, sans accents : `CONTRIBUE_A`, `A_POUR_SOURCE`…), `fromId`, `fromType`, `toId`, `toType`, `justification`, `origin`, `status` (`validated`) ; retrait = corbeille du lien seul |
+| `setting` | clé `cortex` : `dailyCap` |
+
+Aucun objet « révision » n'est stocké : l'échéancier se calcule à partir de `j0` et des `review_log`.

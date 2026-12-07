@@ -18,3 +18,7 @@
 | D14 | 2026-12-07 | Minuteur = segments horodatés stockés, pas un compteur en mémoire | Reprise après fermeture, pliage ou mise à jour ; durée mesurée vérifiable | Compteur JS (perdu à la fermeture) |
 | D15 | 2026-12-07 | Mission proposée recalculée à chaque affichage ; seul le choix explicite (épinglage, disponibilité) est stocké | Pas d'objet fantôme, pas de conflit de synchro sur une simple proposition | Stocker chaque proposition |
 | D16 | 2026-12-07 | Conversion pensée → action en brouillon + objet `relation` | Une capture ne crée jamais d'obligation ; traçabilité de l'origine | Action active directe |
+| D17 | 2026-12-07 | Échéancier de révision dérivé (J0 + tentatives), sans objet « révision » stocké | Aucun doublon d'échéance entre appareils hors ligne, jalons futurs ancrés à J0 par construction, historique = tentatives | Matérialiser 5 objets par concept (doublons et conflits possibles) |
+| D18 | 2026-12-07 | Mesures et résultats en objets séparés (`measure`, `proof`) plutôt qu'en tableau dans l'objectif | Deux appareils peuvent ajouter une mesure sans conflit de champ | Tableau `measures[]` (conflit à chaque ajout concurrent) |
+| D19 | 2026-12-07 | Niveau démontré calculé, jamais stocké | Recalcul automatique à l'invalidation d'une preuve (T30) | Champ stocké à maintenir |
+| D20 | 2026-12-07 | Barre inférieure : FOCUS, CORTEX, SAS, Plus | Cadrage UI/UX (PILOT, ATLAS, IDEAS, Plus) ; SAS tient la place de FORGE jusqu'au Lot 3 | Actions en barre inférieure (Lot 1) |

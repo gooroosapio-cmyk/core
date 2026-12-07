@@ -13,6 +13,9 @@ import { fmtDuration } from '../domain/session';
 import { ActionForm } from '../ui/ActionForm';
 import { fmtDateTime } from '../ui/format';
 import { Icon } from '../ui/Icon';
+import { LinksPanel } from '../ui/LinksPanel';
+import type { LocalObject } from '../core/types';
+import type { Ref } from '../ui/ActionForm';
 
 const FILTERS: { id: string; label: string; match: (a: Action) => boolean }[] = [
   { id: 'open', label: 'Ouvertes', match: (a) => ['todo', 'planned', 'in_progress', 'blocked', 'deferred'].includes(a.status) },
@@ -32,6 +35,11 @@ export function ActionsPage() {
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   const selected = actions?.find((a) => a.id === selectedId) ?? null;
   const setP = (p: Record<string, string>) => setParams({ filtre: filter, ...p });
+  const refs = useLiveQuery(async () => {
+    const open = (l: LocalObject[]) => l.filter((o) => !['achieved', 'abandoned', 'archived'].includes(String(o.data.status))).map((o) => ({ id: o.id, title: String(o.data.title) }));
+    return { projects: open(await repo.list('project')), goals: open(await repo.list('goal')) };
+  }, [repo]);
+  const prefill = { projectId: params.get('projet') ?? '', goalId: params.get('objectif') ?? '' };
 
   return (
     <div className="byk-stack">
@@ -72,17 +80,17 @@ export function ActionsPage() {
           <aside className="byk-card byk-detail" aria-label="Nouvelle action">
             <div className="byk-toolbar byk-toolbar--between"><h2 className="byk-heading byk-heading--sm">Nouvelle action</h2>
               <button className="byk-btn" onClick={() => setP({})} aria-label="Fermer"><Icon name="close" /></button></div>
-            <ActionForm others={allowedPrerequisites(null, actions ?? [])} submitLabel="Créer l'action" onCancel={() => setP({})}
+            <ActionForm others={allowedPrerequisites(null, actions ?? [])} prefill={prefill} projects={refs?.projects} goals={refs?.goals} submitLabel="Créer l'action" onCancel={() => setP({})}
               onSubmit={async (data) => { const id = await repo.create('action', { ...data, status: 'todo', history: [] }); setP({ id }); }} />
           </aside>
         )}
-        {selected && !creating && <ActionDetail key={selected.id} a={selected} all={actions ?? []} onClose={() => setP({})} />}
+        {selected && !creating && <ActionDetail key={selected.id} a={selected} all={actions ?? []} refs={refs} onClose={() => setP({})} />}
       </div>
     </div>
   );
 }
 
-function ActionDetail({ a, all, onClose }: { a: Action; all: Action[]; onClose: () => void }) {
+function ActionDetail({ a, all, onClose, refs }: { a: Action; all: Action[]; onClose: () => void; refs?: { projects: Ref[]; goals: Ref[] } }) {
   const { repo } = useApp();
   const nav = useNavigate();
   const today = useToday();
@@ -108,7 +116,7 @@ function ActionDetail({ a, all, onClose }: { a: Action; all: Action[]; onClose: 
   if (editing) return (
     <aside className="byk-card byk-detail" aria-label="Modifier l'action">
       <h2 className="byk-heading byk-heading--sm">Modifier</h2>
-      <ActionForm initial={a} others={allowedPrerequisites(a.id, all)} submitLabel="Enregistrer" onCancel={() => setEditing(false)}
+      <ActionForm initial={a} others={allowedPrerequisites(a.id, all)} projects={refs?.projects} goals={refs?.goals} submitLabel="Enregistrer" onCancel={() => setEditing(false)}
         onSubmit={async (data) => { await repo.updateWithHistory(a.id, data, 'Modifiée'); setEditing(false); setMsg('Enregistré localement'); }} />
     </aside>
   );
@@ -127,6 +135,9 @@ function ActionDetail({ a, all, onClose }: { a: Action; all: Action[]; onClose: 
         {a.plannedDate && (<><dt>Planifiée</dt><dd>{fmtDay(a.plannedDate)}</dd></>)}
         <dt>Durée estimée</dt><dd>{a.estimateMin != null ? `${a.estimateMin} min` : 'À renseigner'}</dd>
         {a.minDurationMin != null && (<><dt>Durée minimale utile</dt><dd>{a.minDurationMin} min</dd></>)}
+        {a.projectId && (<><dt>Projet</dt><dd><Link to={`/horizon?sel=project:${a.projectId}`}>{refs?.projects.find((p) => p.id === a.projectId)?.title ?? 'ouvrir'}</Link></dd></>)}
+        {a.goalId && (<><dt>Objectif</dt><dd><Link to={`/horizon?sel=goal:${a.goalId}`}>{refs?.goals.find((g) => g.id === a.goalId)?.title ?? 'ouvrir'}</Link></dd></>)}
+        {raw?.data.proofId ? (<><dt>Preuve</dt><dd>enregistrée (déclarée)</dd></>) : null}
         {a.pillar && (<><dt>Pilier</dt><dd>{pillarLabel(a.pillar)}</dd></>)}
         <dt>Preuve</dt><dd>{a.proofRequired ? `Exigée${a.expectedProof ? ` : ${a.expectedProof}` : ''}` : 'Facultative'}</dd>
         {a.nextStep && (<><dt>Prochaine étape</dt><dd>{a.nextStep}</dd></>)}
@@ -174,6 +185,7 @@ function ActionDetail({ a, all, onClose }: { a: Action; all: Action[]; onClose: 
         )}
       </details>
 
+      {raw && <LinksPanel obj={raw} />}
       <details className="byk-more">
         <summary>Sessions ({sessions?.length ?? 0}) et historique</summary>
         <ul className="byk-list">

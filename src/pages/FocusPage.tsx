@@ -9,6 +9,7 @@ import { STATUS_LABEL, isOpen, type Action } from '../domain/action';
 import { addDays, fmtDay } from '../domain/dates';
 import { buildMission, rankCandidates, sessionOptions, type Ranked } from '../domain/priority';
 import { fmtToday } from '../ui/format';
+import { useCortex } from '../core/useCortex';
 import { Icon } from '../ui/Icon';
 
 const AVAIL = [10, 25, 45, 90] as const;
@@ -160,14 +161,31 @@ function ActView() {
             <h2 id="sas" className="byk-sub">{FUNCTIONS.inbox.name}</h2>
             {inbox === undefined ? <p className="byk-muted">Chargement…</p> : <p><strong>{inbox.length}</strong> pensée{inbox.length > 1 ? 's' : ''} à trier. <Link to="/sas">Trier</Link></p>}
           </section>
+          <ReviewsCard today={today} />
           <section className="byk-card" aria-labelledby="later">
-            <h2 id="later" className="byk-sub">Bientôt ici</h2>
-            <p className="byk-muted byk-small">Révisions {ORGANS.atlas.name} : Lot 2. Routines {ORGANS.rhythm.name} : Lot 3. Elles ne sont pas encore actives.</p>
+            <h2 id="later" className="byk-sub">Raccourcis</h2>
+            <p className="byk-muted byk-small">Routines {ORGANS.rhythm.name} : Lot 3, pas encore actives.</p>
             <div className="byk-toolbar"><Link className="byk-btn" to="/actions">Toutes les actions</Link><Link className="byk-btn" to="/bilan">Bilan du jour</Link></div>
           </section>
         </div>
       </div>
     </>
+  );
+}
+
+/** Révisions CORTEX dues : affichées dans FOCUS sans jamais être validées automatiquement. */
+function ReviewsCard({ today }: { today: string }) {
+  const data = useCortex(today);
+  if (!data) return null;
+  const n = data.queue.length;
+  return (
+    <section className="byk-card" aria-labelledby="rev">
+      <h2 id="rev" className="byk-sub">Révisions {ORGANS.atlas.name}</h2>
+      {n === 0 ? <p className="byk-muted">Aucune révision due.</p> : (
+        <><p><strong>{n}</strong> révision{n > 1 ? 's' : ''} due{n > 1 ? 's' : ''}{data.queue.some((v) => v.sched?.consolidationDue && v.sched.consolidationDue <= today) ? ', dont des consolidations' : ''}.</p>
+          <Link className="byk-btn byk-btn--primary" to="/cortex/rappel">Commencer le rappel</Link></>
+      )}
+    </section>
   );
 }
 

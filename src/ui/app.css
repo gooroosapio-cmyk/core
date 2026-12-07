@@ -91,3 +91,35 @@ body{overflow-x:hidden}
 .byk-toolbar--center{justify-content:center}
 .byk-agenda{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
 .byk-main a:not(.byk-btn):not(.byk-card){color:var(--byk-accent);text-underline-offset:3px}
+/* Lot 2 — HORIZON, CORTEX, liens */
+.byk-tree{list-style:none;margin:0;padding:8px}
+.byk-tree ul{list-style:none;margin:0;padding:0}
+.byk-tree__node{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.byk-tree__node:hover{background:var(--byk-soft)}
+.byk-tree__node.is-selected{background:var(--byk-soft);box-shadow:inset 3px 0 0 var(--byk-accent)}
+.byk-tree__kind{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--byk-muted);min-width:64px}
+.byk-tree__title{overflow-wrap:anywhere}
+.byk-tree__group{padding:12px 12px 4px;font-size:14px;color:var(--byk-muted);font-weight:700}
+.byk-badge{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--byk-soft);font-size:14px}
+.byk-progress{display:grid;gap:6px;margin:8px 0}
+.byk-progress__bar{height:10px;border-radius:999px;background:var(--byk-line);overflow:hidden}
+.byk-progress__bar span{display:block;height:100%;background:var(--byk-accent)}
+.byk-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px;margin:12px 0}
+.byk-column{border:1px solid var(--byk-line);border-radius:10px;padding:10px}
+.byk-list--plain{list-style:none;padding:0;display:grid;gap:6px}
+.byk-links{margin-top:16px;border-top:1px solid var(--byk-line);padding-top:12px}
+.byk-linkrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center}
+.byk-linkrow>span:first-child{grid-column:1/-1}
+.byk-btn--sm{min-height:36px;padding:4px 10px;font-size:14px}
+.byk-picker{display:grid;gap:8px;padding:12px;border:1px dashed var(--byk-control);border-radius:10px;margin:8px 0}
+.byk-milestones{list-style:none;padding:0;display:grid;gap:4px}
+.byk-milestones li{display:grid;grid-template-columns:56px 110px minmax(0,1fr);gap:8px;align-items:baseline;padding:4px 8px;border-radius:8px}
+.byk-milestones li.is-done{background:color-mix(in srgb,var(--byk-success) 12%,transparent)}
+.byk-milestones li.is-due,.byk-milestones li.is-overdue{background:color-mix(in srgb,var(--byk-warning) 14%,transparent);font-weight:700}
+.byk-milestones li.is-failed_open{background:color-mix(in srgb,var(--byk-error) 10%,transparent)}
+.byk-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.byk-warning-inline{color:var(--byk-warning);font-weight:700}
+@media(max-width:699px){.byk-milestones li{grid-template-columns:48px minmax(0,1fr)}.byk-milestones li>span:last-child{grid-column:1/-1}}
+.byk-more>summary::before,details.byk-card>summary::before{content:'▸';display:inline-block;width:1.2em;color:var(--byk-accent)}
+.byk-more[open]>summary::before,details.byk-card[open]>summary::before{content:'▾'}
+.byk-more>summary::-webkit-details-marker,details.byk-card>summary::-webkit-details-marker{display:none}

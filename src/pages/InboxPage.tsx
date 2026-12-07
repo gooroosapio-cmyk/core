@@ -8,6 +8,9 @@ import { fmtDateTime } from '../ui/format';
 import { Icon } from '../ui/Icon';
 import { THOUGHT_STATES, captureTypeLabel, pillarLabel } from '../domain/pillars';
 import { convertThoughtToAction } from '../core/triage';
+import { convertThoughtToConcept } from '../core/cortex';
+import { convertThoughtToProject } from '../core/horizon';
+import { hrefOf } from '../core/links';
 
 /** SAS : liste/détail. L'objet sélectionné est dans l'URL (?id=) pour survivre au pliage et au rechargement. */
 export function InboxPage() {
@@ -96,18 +99,21 @@ function ThoughtDetail({ item, onClose }: { item: LocalObject; onClose: () => vo
             ))}
           </fieldset>
           {item.data.convertedTo ? (
-            <p>Convertie en action : <Link to={`/actions?id=${String(item.data.convertedTo)}`}>ouvrir</Link>. Le texte original reste ici.</p>
+            <p>Convertie en {item.data.convertedType === 'knowledge' ? 'concept' : item.data.convertedType === 'project' ? 'projet' : 'action'} : <Link to={hrefOf({ id: String(item.data.convertedTo), type: String(item.data.convertedType ?? 'action') }) ?? '/'}>ouvrir</Link>. Le texte original reste ici.</p>
           ) : (
             <div>
               <button className="byk-btn" onClick={() => {
                 setConvErr(null);
                 void convertThoughtToAction(repo, item).then((id) => nav(`/actions?id=${id}`)).catch((x) => setConvErr((x as Error).message));
               }}><Icon name="arrow" /> Convertir en action (brouillon)</button>
-              <p className="byk-muted byk-small">Crée une action en brouillon, reliée à cette pensée. Rien n'est engagé tant que tu ne l'actives pas.</p>
+              <div className="byk-toolbar">
+                <button className="byk-btn" onClick={() => { setConvErr(null); void convertThoughtToProject(repo, item).then((id) => nav(`/horizon?sel=project:${id}`)).catch((x) => setConvErr((x as Error).message)); }}>En projet (brouillon)</button>
+                <button className="byk-btn" onClick={() => { setConvErr(null); void convertThoughtToConcept(repo, item).then((id) => nav(`/cortex?c=${id}`)).catch((x) => setConvErr((x as Error).message)); }}>En concept {ORGANS.atlas.name}</button>
+              </div>
+              <p className="byk-muted byk-small">La conversion crée un brouillon relié à cette pensée. Rien n'est engagé tant que tu ne l'actives pas.</p>
               {convErr && <p className="byk-error" role="alert">{convErr}</p>}
             </div>
           )}
-          <p className="byk-muted byk-small">Conversion en connaissance ({ORGANS.atlas.name}) ou en projet ({ORGANS.vision.name}) : Lot 2.</p>
         </>
       )}
       <div className="byk-toolbar">

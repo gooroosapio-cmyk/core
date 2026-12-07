@@ -15,6 +15,9 @@ import { ActionsPage } from './pages/ActionsPage';
 import { SessionPage } from './pages/SessionPage';
 import { BilanPage } from './pages/BilanPage';
 import { ScanPage } from './pages/ScanPage';
+import { HorizonPage } from './pages/HorizonPage';
+import { CortexPage } from './pages/CortexPage';
+import { RecallPage } from './pages/RecallPage';
 import { UpdateBanner } from './ui/UpdateBanner';
 
 type Gate = { state: 'loading' } | { state: 'login' } | { state: 'recovery' }
@@ -60,8 +63,9 @@ export function App() {
             <Route path="/plongee" element={<SessionPage />} />
             <Route path="/bilan" element={<BilanPage />} />
             <Route path="/scan" element={<ScanPage />} />
-            <Route path="/horizon" element={<ComingPage organ="vision" />} />
-            <Route path="/cortex" element={<ComingPage organ="atlas" />} />
+            <Route path="/horizon" element={<HorizonPage />} />
+            <Route path="/cortex" element={<CortexPage />} />
+            <Route path="/cortex/rappel" element={<RecallPage />} />
             <Route path="/forge" element={<ComingPage organ="ideas" />} />
             <Route path="/pulse" element={<ComingPage organ="rhythm" />} />
             <Route path="/prisme" element={<ComingPage organ="evolution" />} />

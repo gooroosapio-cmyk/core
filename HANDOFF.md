@@ -19,4 +19,4 @@
 - Branche de travail : voir l'historique git.
 
 ## Prochaine étape
-Lot 2 (HORIZON, CORTEX et révisions) — voir ROADMAP.md. Logique métier : `src/domain/` (pure, testée) ; flux qui écrivent : `src/core/sessions.ts`, `src/core/triage.ts`.
+Lot 3 (FORGE : pensées, décisions ; PULSE : routines, occurrences, séries) — voir ROADMAP.md. Logique métier : `src/domain/` (pure, testée : `priority`, `goal`, `revision`) ; flux qui écrivent : `src/core/sessions.ts`, `triage.ts`, `cortex.ts`, `horizon.ts`, `links.ts`. Les occurrences de routine utiliseront `upsertNatural` (clé `routine:<id>:<période>`) pour garantir l'unicité entre appareils.

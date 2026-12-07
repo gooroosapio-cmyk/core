@@ -1,6 +1,6 @@
 # Rapport de tests
 
-Dernière exécution : 7 décembre 2026 — Lot 1 (v0.2.0). Environnement : conteneur Linux, Node 22, PostgreSQL 16 local, Chromium (Playwright).
+Dernière exécution : 7 décembre 2026 — Lot 2 (v0.3.0). Environnement : conteneur Linux, Node 22, PostgreSQL 16 local, Chromium (Playwright).
 
 > Un test simulant une largeur de Fold ne remplace pas un test sur l'appareil physique. Les tests marqués « Non testé » n'ont pas été exécutés.
 
@@ -8,11 +8,12 @@ Dernière exécution : 7 décembre 2026 — Lot 1 (v0.2.0). Environnement : cont
 
 | Suite | Commande | Résultat |
 |---|---|---|
-| Unitaires (dépôt local, règles FOCUS, sessions, conversion) | `npm test` | 26/26 réussis |
+| Unitaires (dépôt local, FOCUS, sessions, HORIZON, AT-REV, relations, fusion) | `npm test` | 51/51 réussis |
 | Règles SQL SYN + isolation | `npm run test:sql` | 22/22 réussis |
 | Synchronisation bout en bout | `npm run test:e2e` | 8/8 réussis |
 | Fumée navigateur hors ligne | `node tests/browser/offline-smoke.mjs` | 18/18 réussis |
 | Parcours Lot 1 (navigateur, hors ligne) | `node tests/browser/lot1-flow.mjs` | 23/23 réussis |
+| Parcours Lot 2 (navigateur, hors ligne, horloge avancée pour J+1) | `node tests/browser/lot2-flow.mjs` | 20/20 réussis |
 | Vérification des types + build | `npm run build` | Réussi |
 
 ## Scénarios techniques du mandat (§19)
@@ -28,7 +29,7 @@ Dernière exécution : 7 décembre 2026 — Lot 1 (v0.2.0). Environnement : cont
 | Nouvelle tentative sans duplication | e2e #2 : accusé perdu après validation serveur | 1 objet, 1 opération serveur | Conforme | Réussi |
 | Synchro d'une suppression | e2e #5 | Marqueur, contenu effacé, absent du 2e appareil | Conforme | Réussi |
 | Validation unique d'une occurrence | e2e #6 + SQL SYN-07 | Une seule occurrence | Conforme (niveau données) | Réussi (écran PULSE : Lot 3) |
-| Calcul des dates de révision | — | — | — | Non testé (Lot 2) |
+| Calcul des dates de révision | `lot2.test.ts` (T25) + navigateur | 8, 10, 14, 21 déc., 6 janv. | Conforme | Réussi |
 | Reprise d'un minuteur | Navigateur : session lancée, page fermée, nouvelle page | Temps écoulé conservé, minuteur actif | Conforme | Réussi |
 | Pliage pendant une saisie | Navigateur : 360→1280 px avec détail ouvert et texte saisi | Texte et sélection conservés | Conforme | Réussi (simulé) |
 | Dépliage pendant une session | Session stockée dans IndexedDB, coquille sans démontage au changement de largeur ; parcours 360→1280 px sur /plongee | Session conservée | Aucun débordement ; session intacte | Réussi (simulé ; Fold : non testé) |
@@ -61,8 +62,29 @@ Dernière exécution : 7 décembre 2026 — Lot 1 (v0.2.0). Environnement : cont
 | Bilan validé conservé après rechargement | Navigateur | Réussi |
 | SCAN insensible aux accents, « retirer les filtres » | Navigateur | Réussi |
 
+## Lot 2 — critères vérifiés
+| Critère | Vérification | Statut |
+|---|---|---|
+| T03 idée → projet brouillon, original et relation conservés | `lot2-flows.test.ts` | Réussi |
+| T04 lier concept, objectif ; navigation dans les deux sens, une seule entrée | `lot2-flows.test.ts` + navigateur | Réussi (preuve ↔ objectif : via résultats et liens) |
+| T05 fusion de synonymes : alias, sources, liens, historique ; plus de révision sur l'absorbé | `lot2-flows.test.ts` + navigateur | Réussi |
+| T06 objectif 0→3, un résultat validé = 33,33 % | `lot2.test.ts` | Réussi |
+| T07 réduction 180→60, actuel 120 = 50 % ; absent = non mesurable | `lot2.test.ts` + navigateur | Réussi |
+| T08 départ = cible : statut, pas de division par zéro | `lot2.test.ts` | Réussi |
+| T09 qualitatif sans preuve : aucun pourcentage | `lot2.test.ts` | Réussi |
+| T25 dates de révision depuis J0 = 7 déc. 2026 | `lot2.test.ts` | Réussi |
+| T26 échec J+3 → consolidation J+1, jalon J+7 préservé | `lot2.test.ts`, `lot2-flows.test.ts`, navigateur (échec à J+1) | Réussi |
+| T28 absence → rattrapage groupé, une tentative, retards visibles | `lot2.test.ts`, `lot2-flows.test.ts` | Réussi |
+| T29 concept archivé : plus d'échéance, historique intact | `lot2.test.ts` | Réussi |
+| T30 invalider une preuve recalcule le niveau démontré | `lot2.test.ts` (calcul) ; bouton « Invalider » dans l'écran | Partiel (écran non automatisé) |
+| T55 revue avec objectif suspendu : cible et historique conservés | `lot2.test.ts` (reviewPatch) | Réussi |
+| VIS-05 au plus 3 projets actifs recommandés, dépassement motivé | Code (invite de motif) | Non automatisé |
+| VIS-06 jalon validé sur preuve ou validation explicite | `lot2-flows.test.ts` + navigateur | Réussi |
+| VIS-07 revue après échéance, valeurs antérieures conservées | `lot2.test.ts` + navigateur | Réussi |
+| Rappel : réponse conservée au rechargement, évaluation obligatoire | Navigateur | Réussi |
+
 ## Recette T01–T55 et UX-01–UX-16
-Pas encore déroulée en entier ; elle est prévue au Lot 5. Les critères du Lot 1 sont couverts par le tableau ci-dessus. Une recette sur Fold7 physique reste à faire.
+Pas encore déroulée en entier ; elle est prévue au Lot 5. Les critères des Lots 1 et 2 sont couverts par les tableaux ci-dessus. Une recette sur Fold7 physique reste à faire.
 
 ## Anomalies restantes
 - Pas encore de test sur Fold7 physique ni entre deux appareils réels avec le Supabase de production (nécessite la création du compte par le propriétaire).

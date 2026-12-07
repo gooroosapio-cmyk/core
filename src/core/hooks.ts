@@ -37,3 +37,9 @@ export function useNow(ms = 1000): Date {
   useEffect(() => { const t = setInterval(() => setNow(new Date()), ms); return () => clearInterval(t); }, [ms]);
   return now;
 }
+
+/** Objets actifs (hors corbeille) d'un type, en direct. */
+export function useObjects(type: import('./types').ObjectType, includeTrashed = false): LocalObject[] | undefined {
+  const { repo } = useApp();
+  return useLiveQuery(() => repo.list(type, { includeTrashed }), [repo, type, includeTrashed]);
+}

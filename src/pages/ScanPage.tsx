@@ -7,6 +7,7 @@ import { STATUS_LABEL, type ActionStatus } from '../domain/action';
 import { PILLARS } from '../domain/pillars';
 import { excerpt, matches } from '../domain/search';
 import { fmtDateTime } from '../ui/format';
+import { hrefOf as linkHref } from '../core/links';
 
 const TYPES = [
   { id: 'thought', label: 'Pensées', field: 'text' },
@@ -14,17 +15,28 @@ const TYPES = [
   { id: 'session', label: 'Sessions', field: 'label' },
   { id: 'journal', label: 'Bilans', field: 'result' },
   { id: 'proof', label: 'Preuves', field: 'description' },
+  { id: 'knowledge', label: 'Concepts', field: 'title' },
+  { id: 'source', label: 'Sources', field: 'title' },
+  { id: 'question', label: 'Questions', field: 'prompt' },
+  { id: 'skill', label: 'Compétences', field: 'title' },
+  { id: 'vision', label: 'Visions', field: 'title' },
+  { id: 'goal', label: 'Objectifs', field: 'title' },
+  { id: 'project', label: 'Projets', field: 'title' },
+  { id: 'milestone', label: 'Jalons', field: 'title' },
 ] as const;
 
-const META = /(Id|Ids|At|Date)$|^(status|origin|state|kind|captureType|pillar|outcome|date)$/;
+const META = /(Id|Ids|At|Date)$|^(status|origin|state|kind|captureType|pillar|outcome|date|j0|targetType|parentType|fromType|toType|readingStatus|validation)$/;
 /** Texte recherchable : contenu saisi uniquement (pas les identifiants ni les codes techniques). */
-const textOf = (o: LocalObject) => Object.entries(o.data).filter(([k, v]) => typeof v === 'string' && !META.test(k)).map(([, v]) => v as string).join(' \n ');
+const textOf = (o: LocalObject) => [
+  ...Object.entries(o.data).filter(([k, v]) => typeof v === 'string' && !META.test(k)).map(([, v]) => v as string),
+  ...['aliases', 'tags'].flatMap((k) => (Array.isArray(o.data[k]) ? (o.data[k] as unknown[]).filter((x): x is string => typeof x === 'string') : [])),
+].join(' \n ');
 const titleOf = (o: LocalObject) => {
   const t = TYPES.find((x) => x.id === o.type);
   const v = t ? o.data[t.field] : null;
   return typeof v === 'string' && v ? v : o.type === 'journal' ? `Bilan ${String(o.data.date ?? '')}` : '(sans titre)';
 };
-const hrefOf = (o: LocalObject) => (o.type === 'action' ? `/actions?id=${o.id}` : o.type === 'thought' ? `/sas?id=${o.id}` : o.type === 'journal' ? '/bilan' : null);
+const hrefOf = (o: LocalObject) => (o.type === 'journal' ? '/bilan' : o.type === 'question' ? `/cortex?c=${String(o.data.conceptId)}` : linkHref(o));
 
 /** SCAN — recherche locale sur toutes les données de l'appareil (fonctionne hors ligne). */
 export function ScanPage() {

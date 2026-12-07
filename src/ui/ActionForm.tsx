@@ -7,6 +7,7 @@ import { PILLARS } from '../domain/pillars';
 export interface ActionDraft {
   title: string; impact: string; priority: string; dueDate: string; dueIsHard: boolean; plannedDate: string;
   estimateMin: string; minDurationMin: string; proofRequired: boolean; expectedProof: string; pillar: string; dependsOn: string[];
+  projectId: string; goalId: string;
 }
 
 export const draftFrom = (a?: Action | null): ActionDraft => ({
@@ -14,6 +15,7 @@ export const draftFrom = (a?: Action | null): ActionDraft => ({
   dueIsHard: a?.dueIsHard ?? false, plannedDate: a?.plannedDate ?? '', estimateMin: a?.estimateMin != null ? String(a.estimateMin) : '',
   minDurationMin: a?.minDurationMin != null ? String(a.minDurationMin) : '', proofRequired: a?.proofRequired ?? false,
   expectedProof: a?.expectedProof ?? '', pillar: a?.pillar ?? '', dependsOn: a?.dependsOn ?? [],
+  projectId: a?.projectId ?? '', goalId: a?.goalId ?? '',
 });
 
 const n = (v: string) => (v.trim() === '' ? null : Math.max(0, Math.round(Number(v))));
@@ -25,15 +27,17 @@ export function draftToData(d: ActionDraft): Data {
     dueDate: d.dueDate || null, dueIsHard: d.dueDate ? d.dueIsHard : false, plannedDate: d.plannedDate || null,
     estimateMin: n(d.estimateMin), minDurationMin: n(d.minDurationMin), proofRequired: d.proofRequired,
     expectedProof: d.expectedProof.trim() || null, pillar: d.pillar || null, dependsOn: d.dependsOn,
+    projectId: d.projectId || null, goalId: d.goalId || null,
   };
 }
 
 /** Formulaire d'action : seul le libellé est obligatoire ; les champs avancés restent au second niveau. */
-export function ActionForm({ initial, others, submitLabel, onSubmit, onCancel }: {
-  initial?: Action | null; others: Action[]; submitLabel: string;
+export interface Ref { id: string; title: string }
+export function ActionForm({ initial, others, submitLabel, onSubmit, onCancel, prefill, projects = [], goals = [] }: {
+  initial?: Action | null; others: Action[]; submitLabel: string; prefill?: Partial<ActionDraft>; projects?: Ref[]; goals?: Ref[];
   onSubmit: (data: Data) => Promise<void>; onCancel?: () => void;
 }) {
-  const [d, setD] = useState<ActionDraft>(draftFrom(initial));
+  const [d, setD] = useState<ActionDraft>(() => ({ ...draftFrom(initial), ...prefill }));
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(Boolean(initial));
@@ -62,9 +66,19 @@ export function ActionForm({ initial, others, submitLabel, onSubmit, onCancel }:
       {d.dueDate && (
         <label className="byk-radio"><input type="checkbox" checked={d.dueIsHard} onChange={(e) => set('dueIsHard', e.target.checked)} /> Échéance réelle (engagement, conséquence si dépassée)</label>
       )}
+      {(projects.length > 0 || goals.length > 0) && (
+        <div className="byk-row">
+          {projects.length > 0 && <label className="byk-field byk-field--inline"><span>Projet</span>
+            <select className="byk-input" value={d.projectId} onChange={(e) => set('projectId', e.target.value)}>
+              <option value="">Aucun</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select></label>}
+          {goals.length > 0 && <label className="byk-field byk-field--inline"><span>Objectif</span>
+            <select className="byk-input" value={d.goalId} onChange={(e) => set('goalId', e.target.value)}>
+              <option value="">Aucun</option>{goals.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}</select></label>}
+        </div>
+      )}
       <button type="button" className="byk-btn byk-btn--ghost" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Masquer les détails' : 'Plus de détails (facultatif)'}</button>
       {more && (
-        <div className="byk-sub">
+        <div>
           <div className="byk-row">
             <label className="byk-field byk-field--inline"><span>Priorité</span>
               <select className="byk-input" value={d.priority} onChange={(e) => set('priority', e.target.value)}>

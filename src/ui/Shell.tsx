@@ -20,7 +20,7 @@ const RAIL = [
 ];
 const BOTTOM = [
   { to: '/', label: ORGANS.pilot.name, icon: 'focus', end: true },
-  { to: '/actions', label: 'Actions', icon: 'list' },
+  { to: '/cortex', label: ORGANS.atlas.name, icon: 'cortex' },
   { to: '/sas', label: FUNCTIONS.inbox.name, icon: 'inbox' },
   { to: '/plus', label: 'Plus', icon: 'more' },
 ];

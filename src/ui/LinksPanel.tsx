@@ -8,6 +8,7 @@ import { matches } from '../domain/search';
 import { fmtDateTime } from './format';
 import { AttachmentsPanel } from './AttachmentsPanel';
 import { CollectionsSection } from './CollectionsSection';
+import { SuggestionsPanel } from './SuggestionsPanel';
 
 /**
  * Vue contextuelle (§5.2) : relations entrantes et sortantes, ajout depuis n'importe quelle extrémité (CON-01),
@@ -40,6 +41,7 @@ export function LinksPanel({ obj, defaultKind = 'ASSOCIE_A' }: { obj: LocalObjec
           );
         })}
       </ul>
+      <SuggestionsPanel obj={obj} />
       <CollectionsSection obj={obj} />
       <AttachmentsPanel obj={obj} />
     </section>

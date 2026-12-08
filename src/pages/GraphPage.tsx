@@ -7,6 +7,8 @@ import { LINKABLE, RELATION_KINDS, hrefOf, kindLabel, titleOf, typeLabel } from 
 import type { LocalObject } from '../core/types';
 import { globalGraph, neighborhood, radialLayout, ringLayout, shortestPath, type Edge } from '../domain/graph';
 import { matches } from '../domain/search';
+import { acceptSuggestion, dismissSuggestion, loadCorpus, topSuggestions } from '../core/semantic';
+import { displayTerm } from '../domain/semantic';
 
 const SIZE = 360;
 const short = (s: string, n = 18) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -57,6 +59,7 @@ export function GraphPage() {
         </section>
         {hubs.length > 0 && <GlobalMap data={data} open={open} />}
         {hubs.length > 0 && <PathFinder data={data} open={open} />}
+        <ToReview />
         </>
       ) : <Ego c={c} data={data} depth={depth} kind={kind} type={type} setKind={setKind} setType={setType} open={open} setDepth={(d) => setP(d === 2 ? { id: c.id, niveau: '2' } : { id: c.id })} />}
     </div>
@@ -179,5 +182,36 @@ function Picker({ label, data, value, onPick }: { label: string; data: GData; va
       <label><span>{label}</span><input className="byk-input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="2 lettres minimum" /></label>
       {hits.length > 0 && <ul className="byk-list byk-list--plain">{hits.map((o) => <li key={o.id}><button className="byk-btn byk-btn--ghost byk-btn--sm" onClick={() => { setQ(''); onPick(o); }}>{titleOf(o)}</button></li>)}</ul>}
     </div>
+  );
+}
+
+/** Connexions à examiner (§9.6 P2) : paires au vocabulaire proche entre concepts, pensées et sources. Validation une par une. */
+function ToReview() {
+  const { repo } = useApp();
+  const [on, setOn] = useState(false);
+  const data = useLiveQuery(async () => { if (!on) return null; const c = await loadCorpus(repo); return { c, pairs: topSuggestions(c) }; }, [repo, on]);
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <section className="byk-card" aria-labelledby="tr-h">
+      <h2 id="tr-h" className="byk-sub">Connexions à examiner</h2>
+      <p className="byk-small byk-muted">Paires de concepts, pensées et sources qui partagent du vocabulaire, calculées sur l'appareil. Rien n'est relié sans ta validation.</p>
+      {!on ? <button className="byk-btn" onClick={() => setOn(true)}>Chercher des connexions</button> : !data ? <p className="byk-muted">Calcul…</p> : data.pairs.length === 0 ? <p className="byk-muted">Aucune suggestion.</p> : (
+        <ul className="byk-list byk-list--plain">{data.pairs.map((p) => {
+          const a = data.c.objs.get(p.a)!, b = data.c.objs.get(p.b)!;
+          const da = data.c.ix.docs.get(p.a)!.doc, db = data.c.ix.docs.get(p.b)!.doc;
+          const words = p.shared.slice(0, 4).map((t) => displayTerm(t, `${da.title} ${da.text}`, `${db.title} ${db.text}`));
+          return (
+            <li key={`${p.a}|${p.b}`} className="byk-linkrow">
+              <span>{titleOf(a)} <span className="byk-muted">({typeLabel(a.type)})</span> ↔ {titleOf(b)} <span className="byk-muted">({typeLabel(b.type)})</span></span>
+              <span className="byk-muted byk-small">proximité {Math.round(p.score * 100)} % · {words.join(', ')}</span>
+              <span className="byk-toolbar">
+                <button className="byk-btn byk-btn--sm" onClick={() => void acceptSuggestion(repo, a, b, 'ASSOCIE_A', words).then(() => setMsg('Lien « Associé à » créé')).catch((x) => setMsg((x as Error).message))}>Relier (associé à)</button>
+                <button className="byk-btn byk-btn--ghost byk-btn--sm" onClick={() => void dismissSuggestion(repo, p.a, p.b).then(() => setMsg('Suggestion écartée'))}>Écarter</button>
+              </span>
+            </li>);
+        })}</ul>
+      )}
+      {msg && <p className="byk-small" role="status">{msg}</p>}
+    </section>
   );
 }

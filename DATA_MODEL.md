@@ -153,4 +153,12 @@ Serveur : type `collection` ajouté à `byk_allowed_types()` (migration `2026121
 
 Serveur : migration `20261211000001` (appliquée).
 
+### P2 (v0.10.0)
+| Élément | Champs |
+|---|---|
+| `setting` clé `suggestions` | `dismissed[]` : paires écartées, clé `idA|idB` (identifiants triés) |
+| `relation` (ajout) | `origin: 'suggestion'` quand la relation vient d'une suggestion validée ; `justification` liste les mots communs |
+
+Aucun index de recherche n'est stocké : il est recalculé en mémoire à la demande. Aucun nouveau type, aucune migration.
+
 Serveur : type `cycle` ajouté à `byk_allowed_types()` (migration `20261209000001`) ; `objects` publiée pour Realtime (`20261209000002`).

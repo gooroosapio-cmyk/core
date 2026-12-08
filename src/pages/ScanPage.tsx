@@ -6,6 +6,7 @@ import type { LocalObject } from '../core/types';
 import { STATUS_LABEL, type ActionStatus } from '../domain/action';
 import { PILLARS } from '../domain/pillars';
 import { excerpt, matches } from '../domain/search';
+import { buildIndex, displayTerm, semanticSearch } from '../domain/semantic';
 import { fmtDateTime } from '../ui/format';
 import { hrefOf as linkHref } from '../core/links';
 
@@ -59,21 +60,27 @@ export function ScanPage() {
   const since = p.get('depuis') ?? '';
   const trash = p.get('corbeille') === '1';
   const fav = p.get('favoris') === '1';
+  const near = p.get('mode') === 'proche';
   const set = (k: string, v: string) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); setP(n, { replace: true }); };
   const filtered = Boolean(type || pillar || since || trash || fav);
 
   const results = useLiveQuery(async () => {
     if (!q.trim() && !fav) return [];
     const lists = await Promise.all(TYPES.filter((t) => !type || t.id === type).map((t) => repo.list(t.id, { includeTrashed: trash })));
-    return lists.flat()
+    type Hit = LocalObject & { _score?: number; _terms?: string[] };
+    const base: Hit[] = lists.flat()
       .filter((o) => (trash ? Boolean(o.data.trashedAt) : true))
       .filter((o) => !pillar || o.data.pillar === pillar)
       .filter((o) => !since || o.updatedAt.slice(0, 10) >= since)
-      .filter((o) => !fav || o.data.favorite === true)
-      .filter((o) => !q.trim() || matches(textOf(o), q))
-      .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
-      .slice(0, 100);
-  }, [repo, q, type, pillar, since, trash, fav]);
+      .filter((o) => !fav || o.data.favorite === true);
+    if (near && q.trim()) {
+      // Recherche par proximité (P2) : formes voisines d'un même mot, termes rares pondérés ; tous les termes ne sont pas exigés.
+      const pool = new Map(base.map((o) => [o.id, o]));
+      const ix = buildIndex([...pool.values()].map((o) => ({ id: o.id, type: o.type, title: titleOf(o), text: textOf(o) })));
+      return semanticSearch(ix, q, { limit: 50 }).map((h): Hit => ({ ...pool.get(h.id)!, _score: h.score, _terms: h.shared.slice(0, 4).map((t) => displayTerm(t, q, textOf(pool.get(h.id)!))) }));
+    }
+    return base.filter((o) => !q.trim() || matches(textOf(o), q)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).slice(0, 100);
+  }, [repo, q, type, pillar, since, trash, fav, near]);
 
   return (
     <div className="byk-stack">
@@ -93,6 +100,9 @@ export function ScanPage() {
               <option value="">Tous</option>{PILLARS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
           <label className="byk-field byk-field--inline"><span>Modifié depuis</span>
             <input className="byk-input" type="date" value={since} onChange={(e) => set('depuis', e.target.value)} /></label>
+          <fieldset className="byk-fieldset"><legend>Correspondance</legend>
+            <label className="byk-radio"><input type="radio" name="mode" checked={!near} onChange={() => set('mode', '')} /> Exacte (tous les mots)</label>
+            <label className="byk-radio"><input type="radio" name="mode" checked={near} onChange={() => set('mode', 'proche')} /> Par proximité</label></fieldset>
           <label className="byk-radio"><input type="checkbox" checked={fav} onChange={(e) => set('favoris', e.target.checked ? '1' : '')} /> Favoris</label>
           <label className="byk-radio"><input type="checkbox" checked={trash} onChange={(e) => set('corbeille', e.target.checked ? '1' : '')} /> Corbeille</label>
         </div>
@@ -104,13 +114,14 @@ export function ScanPage() {
         </div>
       ) : (
         <>
-          <p className="byk-muted" aria-live="polite">{results.length} résultat(s){results.length === 100 ? ' (100 premiers)' : ''}</p>
+          <p className="byk-muted" aria-live="polite">{results.length} résultat(s){results.length === 100 ? ' (100 premiers)' : ''}{near ? ' · classés par proximité de vocabulaire (formes voisines d’un mot, mots rares pondérés), calculée sur l’appareil ; ce n’est pas une compréhension du sens' : ''}</p>
           <ul className="byk-cards">{results.map((o) => {
             const href = hrefOf(o);
             const body = (
               <>
                 <strong>{titleOf(o)}</strong>
                 <span className="byk-small">{excerpt(textOf(o), q)}</span>
+                {o._score != null && <span className="byk-small">Proximité {Math.round(o._score * 100)} % · mots : {(o._terms ?? []).join(', ')}</span>}
                 <span className="byk-muted byk-small">{TYPES.find((t) => t.id === o.type)?.label}{o.type === 'action' && o.data.status ? ` · ${STATUS_LABEL[o.data.status as ActionStatus] ?? ''}` : ''} · {fmtDateTime(o.updatedAt)}</span>
               </>
             );

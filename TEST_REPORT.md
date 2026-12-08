@@ -1,6 +1,6 @@
 # Rapport de tests
 
-Dernière exécution : 8 décembre 2026 — P1 (v0.9.0). Environnement : conteneur Linux, Node 22, PostgreSQL 16 local, Chromium (Playwright).
+Dernière exécution : 8 décembre 2026 — P2 (v0.10.0). Environnement : conteneur Linux, Node 22, PostgreSQL 16 local, Chromium (Playwright).
 
 > Un test simulant une largeur de Fold ne remplace pas un test sur l'appareil physique. Les tests marqués « Non testé » n'ont pas été exécutés.
 
@@ -8,7 +8,7 @@ Dernière exécution : 8 décembre 2026 — P1 (v0.9.0). Environnement : contene
 
 | Suite | Commande | Résultat |
 |---|---|---|
-| Unitaires (dépôt local, FOCUS, sessions, HORIZON, AT-REV, relations, fusion, cadences, séries, occurrences, décisions, PRISME, CODEX, NEXUS, planificateur de rappels, import/restauration, exports CSV/Markdown, pièces jointes, cycles, preuve-fichier, tri par lot, déplacements FORGE, séances Body, T50, T51, KNO04/DIS04, bilans figés, collections, graphe, archive ZIP, règle adaptative, finance P1, variables P1, corrélations, expériences, tableau de pensée, carte globale, chemin, prérequis, import de notes, exercices NEXUS) | `npm test` | 157/157 réussis |
+| Unitaires (dépôt local, FOCUS, sessions, HORIZON, AT-REV, relations, fusion, cadences, séries, occurrences, décisions, PRISME, CODEX, NEXUS, planificateur de rappels, import/restauration, exports CSV/Markdown, pièces jointes, cycles, preuve-fichier, tri par lot, déplacements FORGE, séances Body, T50, T51, KNO04/DIS04, bilans figés, collections, graphe, archive ZIP, règle adaptative, finance P1, variables P1, corrélations, expériences, tableau de pensée, carte globale, chemin, prérequis, import de notes, exercices NEXUS, racinisation et TF-IDF, recherche par proximité, suggestions de connexions et validation) | `npm test` | 161/161 réussis |
 | Règles SQL SYN + isolation + abonnements push + types P1 | `npm run test:sql` | 28/28 réussis |
 | Synchronisation bout en bout (dont restauration puis synchro) | `npm run test:e2e` | 9/9 réussis |
 | Fumée navigateur hors ligne | `node tests/browser/offline-smoke.mjs` | 18/18 réussis |
@@ -19,6 +19,7 @@ Dernière exécution : 8 décembre 2026 — P1 (v0.9.0). Environnement : contene
 | Parcours compléments (navigateur, hors ligne : cycle et bilan, preuve-fichier, favoris, tri par lot, glisser-déposer, séance Body, T50, T24 notifications refusées, axe-core, 360/412 px) | `node tests/browser/complements-flow.mjs` | 17/17 réussis (deux exécutions) |
 | Parcours compléments restants (navigateur, hors ligne : collections, boucle refusée, graphe et recentrage souris/clavier, KNO04/DIS04, bilan hebdomadaire figé, archive ZIP exportée puis relue, règle adaptative, axe-core, 360/412 px) | `node tests/browser/remaining-flow.mjs` | 12/12 réussis |
 | Parcours P1 (navigateur, hors ligne : comptes, transfert neutre, export CSV, conflit totaux/transactions, corrélations ≥ 30 paires et décalage, hypothèse → expérience → conclusion, tableau de pensée glissé puis rechargé, groupe, retrait T54, parcours de prérequis, carte globale, chemin, import de notes, exercices NEXUS, axe-core 7 écrans, 360/412 px) | `node tests/browser/p1-flow.mjs` | 12/12 réussis |
+| Parcours P2 (navigateur, hors ligne : recherche exacte sans résultat puis par proximité avec explication, suggestions sur une fiche sans lien créé avant validation, relier, écarter, proposer de nouveau, connexions à examiner sans paire déjà reliée, axe-core 3 écrans, 360/412 px) | `node tests/browser/p2-flow.mjs` | 7/7 réussis |
 | Parcours Lot 5 (navigateur, hors ligne : restauration de 3 245 objets, temps de chargement, exports, pièce jointe, clavier, axe-core 11 écrans × 6 thèmes, texte agrandi) | `node tests/browser/lot5-flow.mjs` | 12/12 réussis |
 | Migration `p1_types` appliquée au projet (types `account`, `transaction`, `experiment`, `hypothesis`, `board`) | SQL sur le projet : 35 types, les cinq présents | Réussi (aucune modification de la fonction `byk-notify` : pas de redéploiement) |
 | Migration `collection_type` appliquée ; fonction `byk-notify` redéployée (version 2) | Retour de l'outil Supabase : migration réussie, fonction ACTIVE | Réussi (appel de la fonction depuis ce conteneur : **non testé**, hôte Supabase bloqué par le réseau de la session) |
@@ -193,6 +194,17 @@ Dernière exécution : 8 décembre 2026 — P1 (v0.9.0). Environnement : contene
 | Tableau de pensée : cartes-références uniques, positions sauvegardées (glisser puis recharger), groupes, rangement par groupe, retrait sans suppression (T54) | `p1.test.ts` + navigateur | Réussi (glisser au doigt sur le Fold7 : **non testé**) |
 | CORTEX : carte globale filtrée, chemin le plus court, parcours de prérequis et lacunes (boucle signalée), import de notes (doublon décoché, texte hors définition), exercices demandés via NEXUS | `p1.test.ts` + navigateur | Réussi (un défaut trouvé puis corrigé : liens [[…]] contenant des crochets) |
 | Petites largeurs | navigateur 360/412 px | Réussi (un défaut trouvé puis corrigé : texte d'accessibilité des tableaux qui débordait de la page) |
+
+## P2 (v0.10.0) — critères vérifiés
+| Critère | Vérification | Statut |
+|---|---|---|
+| Racinisation française : formes voisines rapprochées (planifier/planification), mots vides et nombres ignorés, accents neutralisés | `p2.test.ts` | Réussi |
+| Recherche par proximité : classement TF-IDF, titre et alias pondérés, filtre par type, mots affichés sous leur forme lue ; la recherche exacte reste le mode par défaut | `p2.test.ts` + navigateur | Réussi |
+| Suggestions : objets déjà reliés, fusionnés, à la corbeille et paires écartées exclus ; seuil de mots communs | `p2.test.ts` | Réussi |
+| Aucune relation créée sans validation ; relier = origine `suggestion` et justification ; écarter masque la paire ; réinitialisation ; doublon refusé | `p2.test.ts` + navigateur | Réussi |
+| Connexions à examiner : paire déjà reliée absente, écarter retire la paire | navigateur | Réussi |
+| Accessibilité et petites largeurs | axe-core 3 écrans ; 360/412 px | Réussi |
+| Qualité des suggestions sur le corpus réel du propriétaire | — | **Non testé** (approximation lexicale, à juger à l'usage) |
 
 ## Recette T01–T55 et UX-01–UX-16
 Statuts : **Réussi** = test automatisé exécuté et passé ; **Partiel** = une partie seulement est automatisée ; **Non automatisé** = implémenté, vérifié par lecture du code seulement ; **Non testé** = rien n'a été exécuté ; **P1** = fonction non livrée (aucun bouton). Tous les tests navigateur tournent dans Chromium sur une largeur simulée : **aucun cas n'a été déroulé sur le Fold7 physique.**

@@ -19,7 +19,9 @@
 - Branche de travail : voir l'historique git.
 
 ## Prochaine étape
-Lots 0 à 5, compléments (v0.7.0), compléments restants (v0.8.0) et P1 (v0.9.0) livrés. Suite : recette sur le Fold7 physique (liste en fin de TEST_REPORT.md) ; P2 reste au backlog.
+Lots 0 à 5, compléments (v0.7.0), compléments restants (v0.8.0), P1 (v0.9.0) et P2 (v0.10.0) livrés. Suite : recette sur le Fold7 physique (liste en fin de TEST_REPORT.md). IA intégrée et imports externes restent au backlog, par choix du propriétaire.
+
+v0.10.0 (P2) : moteur lexical pur dans `src/domain/semantic.ts` (racinisation française, mots vides, TF-IDF, `semanticSearch`, `suggestConnections`) ; corpus, acceptation et refus dans `src/core/semantic.ts` (`loadCorpus`, `suggestionsFor`, `acceptSuggestion`, `dismissSuggestion`, `resetDismissed`, `topSuggestions`) ; rubrique `src/ui/SuggestionsPanel.tsx` (rendue par `LinksPanel`) ; mode `mode=proche` de `src/pages/ScanPage.tsx` ; section « Connexions à examiner » (`ToReview`) dans `src/pages/GraphPage.tsx`. Ne jamais créer de relation sans clic de validation.
 
 v0.9.0 (P1) : finance pure `src/domain/finance.ts`, écritures `src/core/finance.ts`, écran `src/ui/FinanceLedger.tsx` (source qui fait foi : réglage `setting:finance`, `financeViews` dans `src/core/prisme.ts`) ; corrélations `src/domain/correlation.ts` ; hypothèses et expériences `src/core/lab.ts`, écrans `src/ui/Lab.tsx` (onglets PRISME) ; tableau de pensée `src/domain/board.ts` + `src/ui/ThoughtBoard.tsx` (onglet FORGE) ; carte globale, chemin et prérequis dans `src/domain/graph.ts`, `src/pages/GraphPage.tsx`, `src/ui/PrereqPanel.tsx` ; import de notes `src/core/noteImport.ts` + `src/ui/NoteImport.tsx` ; exercices : type de contexte `exercises` dans `src/core/nexus.ts`. Nouveaux champs facultatifs : `action.plannedTime` (COG04), `review_log.confidence` (COG05), `measure.kind` (BUS04).
 

@@ -43,6 +43,7 @@ function Attempt({ v, today, remaining, onSaved }: { v: ConceptView; today: stri
   const [help, setHelp] = useState(false);
   const [reveal, setReveal] = useState(false);
   const [result, setResult] = useState<RecallResult | ''>('');
+  const [conf, setConf] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [startedAt] = useState(Date.now());
   useEffect(() => { void db.drafts.get(key).then((d) => { if (d && typeof d.value === 'string') setAnswer(d.value); setLoaded(true); }); }, [db, key]);
@@ -54,7 +55,7 @@ function Attempt({ v, today, remaining, onSaved }: { v: ConceptView; today: stri
     if (!result) return setErr('Choisis une évaluation.');
     setErr(null);
     try {
-      await recordAttempt(repo, v.c, v.logs, today, { questionId: q.id, answer, result, helpUsed: help, durationSec: Math.round((Date.now() - startedAt) / 1000) });
+      await recordAttempt(repo, v.c, v.logs, today, { questionId: q.id, answer, result, helpUsed: help, confidence: conf, durationSec: Math.round((Date.now() - startedAt) / 1000) });
       await db.drafts.delete(key);
       const next = result === 'partial' || result === 'incorrect' ? addDays(today, 1) : s.milestones.find((m) => m.date > today && m.state === 'upcoming')?.date ?? null;
       onSaved(result, next);
@@ -67,11 +68,15 @@ function Attempt({ v, today, remaining, onSaved }: { v: ConceptView; today: stri
       <h1 id="rq" className="byk-title">{String(q.data.prompt)}</h1>
       <label className="byk-field"><span>Ta réponse (de mémoire)</span>
         <textarea className="byk-input" rows={5} value={answer} onChange={(e) => setAnswer(e.target.value)} readOnly={reveal} /></label>
-      {!reveal ? (
+      {!reveal ? (<>
+        <fieldset className="byk-fieldset"><legend>Confiance avant correction (facultatif, sert au calibrage COG05)</legend>
+          {[25, 50, 75, 100].map((c) => <label key={c} className="byk-radio"><input type="radio" name="conf" checked={conf === c} onChange={() => setConf(c)} /> {c} %</label>)}
+          {conf != null && <button type="button" className="byk-btn byk-btn--ghost" onClick={() => setConf(null)}>Effacer</button>}
+        </fieldset>
         <div className="byk-toolbar">
           <button className="byk-btn byk-btn--primary" onClick={() => setReveal(true)}>Voir la correction</button>
           {(q.data.hint || q.data.criteria) && !help && <button className="byk-btn" onClick={() => setHelp(true)}>Afficher une aide</button>}
-        </div>
+        </div></>
       ) : null}
       {help && <p className="byk-warning">Aide : {String(q.data.hint ?? q.data.criteria)} <span className="byk-small">(la réponse sera notée « avec aide »)</span></p>}
       {reveal && (

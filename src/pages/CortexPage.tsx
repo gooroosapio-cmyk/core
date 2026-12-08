@@ -1,3 +1,5 @@
+import { NoteImport } from '../ui/NoteImport';
+import { PrereqPanel } from '../ui/PrereqPanel';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../core/AppContext';
@@ -18,6 +20,7 @@ const TABS = [
   { id: 'revisions', label: 'Révisions' },
   { id: 'sources', label: 'Sources' },
   { id: 'competences', label: 'Compétences' },
+  { id: 'import', label: 'Import de notes' },
 ] as const;
 const LEVEL_OPTS = LEVELS.map((l, i) => ({ id: String(i), label: l }));
 const SOURCE_KINDS = [
@@ -84,6 +87,7 @@ export function CortexPage() {
       {tab === 'revisions' && <Queue data={data} today={today} />}
       {tab === 'sources' && <Sources data={data} p={p} go={go} />}
       {tab === 'competences' && <Skills data={data} p={p} go={go} />}
+      {tab === 'import' && <NoteImport concepts={data.views.map((v) => v.c)} />}
     </div>
   );
 }
@@ -212,6 +216,7 @@ function ConceptPanel({ v, data, today, onClose }: { v: ConceptView; data: CData
         <dt>Source</dt><dd>{source ? <Link to={`/cortex?onglet=sources&s=${source.id}`}>{String(source.data.title)}</Link> : d.sourceUnverified ? <span className="byk-warning-inline">Non vérifiée</span> : <span className="byk-muted">Aucune</span>}{source?.data.kind === 'ai' ? ' · provenance IA à contrôler' : ''}</dd>
         <dt>Niveau démontré</dt><dd>{LEVELS[v.demonstrated]} <span className="byk-muted byk-small">(calculé à partir des preuves)</span></dd>
         <dt>Niveau déclaré</dt><dd>{declared != null ? LEVELS[declared] : <span className="byk-muted">Non déclaré</span>}{declared != null && declared !== v.demonstrated ? <span className="byk-muted byk-small"> · diffère du démontré</span> : null}</dd>
+        {d.importedText ? (<><dt>Extrait importé</dt><dd className="byk-small byk-prewrap">{String(d.importedText)}</dd></>) : null}
         {d.original ? (<><dt>Texte original</dt><dd className="byk-small">{String(d.original)}</dd></>) : null}
       </dl>
 
@@ -255,6 +260,7 @@ function ConceptPanel({ v, data, today, onClose }: { v: ConceptView; data: CData
         </div>
       )}
 
+      <PrereqPanel target={c} />
       <LinksPanel obj={c} defaultKind="EXPLIQUE" />
       <details className="byk-more"><summary>Plus d'options</summary>
         <div className="byk-toolbar">
@@ -469,6 +475,7 @@ function Skills({ data, p, go }: { data: CData; p: URLSearchParams; go: Go }) {
                 }} /> : <button className="byk-btn byk-btn--primary" onClick={() => setApp({ kind: 'application', situation: '', approach: '', result: '', proof: '' })}>Ajouter une application</button>}
                 <p className="byk-muted byk-small">Une même preuve compte une seule fois, même reliée à plusieurs objets. Invalider une preuve recalcule le niveau démontré sans effacer les autres.</p>
                 <div className="byk-toolbar"><button className="byk-btn" onClick={() => setEditing(true)}>Modifier</button></div>
+                <PrereqPanel target={sel} />
                 <LinksPanel obj={sel} defaultKind="EST_PREREQUIS_DE" />
                 <details className="byk-more"><summary>Historique</summary><History data={sel.data} /></details>
               </>

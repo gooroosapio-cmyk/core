@@ -14,6 +14,8 @@ export interface VarDef { code: string; pillar: Pillar; title: string; unit: str
 export const CATALOG: VarDef[] = [
   { code: 'COG01', pillar: 'cognition', title: 'Focus effectif', unit: 'min', source: 'computed', agg: 'sum', freq: 'day', group: 'capacity', method: 'Somme des durées effectives (hors pauses) des sessions PLONGÉE terminées, par date effective.' },
   { code: 'COG02', pillar: 'cognition', title: 'Performance à un exercice comparable', unit: '%', source: 'manual', agg: 'avg', freq: 'point', group: 'capacity', method: 'Correct / total saisi ; ne comparer que des séries du même exercice (méthode à préciser à chaque mesure).' },
+  { code: 'COG04', pillar: 'cognition', title: 'Délai de démarrage', unit: 'min', source: 'computed', agg: 'median', freq: 'point', group: 'capacity', method: 'Par action ayant une date et une heure de démarrage prévues : début de la première session PLONGÉE − heure prévue (négatif = en avance). Médiane ; actions non planifiées exclues, actions planifiées non démarrées comptées à part.' },
+  { code: 'COG05', pillar: 'cognition', title: 'Calibrage de confiance', unit: 'points', source: 'computed', agg: 'avg', freq: 'day', group: 'capacity', method: 'Rappels où une confiance a été donnée avant la correction : confiance moyenne − taux de réussite (correct ou hésitant), en points. Positif = surconfiance, négatif = sous-confiance ; « non évalué » exclu ; N affiché.' },
   { code: 'COG03', pillar: 'cognition', title: 'Énergie déclarée', unit: '1–5', source: 'manual', agg: 'avg', freq: 'day', scale: [1, 5], group: 'capacity', method: 'Check-in facultatif, moyenne sur les jours renseignés ; indicateur non clinique.' },
   { code: 'KNO01', pillar: 'knowledge', title: 'Rétention sans aide', unit: '%', source: 'computed', agg: 'rate', freq: 'day', group: 'results', method: 'Rappels corrects sans aide / rappels évalués (« non évalué » exclu) ; N affiché.' },
   { code: 'KNO02', pillar: 'knowledge', title: 'Concepts appliqués', unit: 'concepts', source: 'computed', agg: 'count', freq: 'day', group: 'results', method: 'Concepts distincts reliés à une preuve d’application non rejetée, datée dans la période.' },
@@ -27,15 +29,21 @@ export const CATALOG: VarDef[] = [
   { code: 'DIS05', pillar: 'discipline', title: 'Projets prioritaires actifs', unit: 'projets', source: 'computed', agg: 'last', freq: 'point', group: 'regularity', method: 'Nombre de projets au statut actif à la date du jour.' },
   { code: 'BUS01', pillar: 'business', title: 'Livrables validés', unit: 'livrables', source: 'computed', agg: 'count', freq: 'day', group: 'results', method: 'Preuves de résultat, de jalon ou de réalisation non rejetées, identifiants distincts.' },
   { code: 'BUS02', pillar: 'business', title: 'Revenus professionnels encaissés', unit: 'FCFA', source: 'manual', agg: 'sum', freq: 'month', group: 'results', method: 'Somme encaissée saisie (distincte du facturé) ; même flux non additionné aux revenus FIN03.' },
+  { code: 'BUS03', pillar: 'business', title: 'Taux de finalisation', unit: '%', source: 'computed', agg: 'rate', freq: 'day', group: 'results', method: 'Cohorte = actions dont l’échéance (sinon la date planifiée) tombe dans la période et est passée : terminées / cohorte hors annulées. Annulées et non datées comptées à part.' },
+  { code: 'BUS04', pillar: 'business', title: 'Prospects, échanges, offres', unit: 'événements', source: 'manual', agg: 'sum', freq: 'day', group: 'regularity', method: 'Événements distincts saisis (un par saisie, avec son type) ; compte par type et par semaine ; pas de CRM.' },
   { code: 'BUS05', pillar: 'business', title: 'Temps de production', unit: 'min', source: 'computed', agg: 'sum', freq: 'day', group: 'capacity', method: 'Sessions dont l’action a pour pilier Business.' },
   { code: 'FIN01', pillar: 'finance', title: 'Épargne nette', unit: 'FCFA', source: 'finance', agg: 'sum', freq: 'month', group: 'results', method: 'Revenus − dépenses du mois (totaux saisis, hors transferts internes) ; vide si un total manque.' },
   { code: 'FIN02', pillar: 'finance', title: 'Patrimoine net', unit: 'FCFA', source: 'finance', agg: 'last', freq: 'month', group: 'results', method: 'Actifs − passifs au même instantané ; vide si l’un des deux manque.' },
   { code: 'FIN03', pillar: 'finance', title: 'Revenus et dépenses', unit: 'FCFA', source: 'finance', agg: 'sum', freq: 'month', group: 'results', method: 'Totaux mensuels saisis (réel ; les prévisions sont affichées à part).' },
+  { code: 'FIN04', pillar: 'finance', title: 'Dépenses par catégorie', unit: 'FCFA', source: 'finance', agg: 'sum', freq: 'month', group: 'results', method: 'Transactions du mois (comptes FCFA) : somme par catégorie, remboursements identifiés déduits de leur catégorie, transferts internes exclus. Série = dépenses nettes catégorisées ; détail dans le volet Finance.' },
+  { code: 'FIN05', pillar: 'finance', title: 'Taux d’épargne', unit: '%', source: 'finance', agg: 'avg', freq: 'month', group: 'results', method: 'Épargne nette / revenus du mois, selon la source qui fait foi (totaux saisis ou transactions) ; non applicable si les revenus sont nuls ou inconnus.' },
   { code: 'BOD01', pillar: 'body', title: 'Régularité sportive', unit: '%', source: 'computed', agg: 'rate', freq: 'day', group: 'regularity', method: 'Occurrences réussies / échues des routines de pilier Body ; jours de repos exclus.' },
   { code: 'BOD02', pillar: 'body', title: 'Performance physique', unit: 'selon exercice', source: 'workout', agg: 'last', freq: 'point', group: 'capacity', method: 'Comparaison d’un même exercice (même unité) entre séances ; voir le volet Body.' },
   { code: 'BOD03', pillar: 'body', title: 'Poids', unit: 'kg', source: 'manual', agg: 'last', freq: 'point', group: 'results', method: 'Dernière valeur datée ; aucun objectif de poids imposé.' },
   { code: 'BOD04', pillar: 'body', title: 'Sommeil', unit: 'h', source: 'manual', agg: 'avg', freq: 'day', group: 'capacity', method: 'Durée déclarée, attribuée au jour du réveil ; moyenne des jours renseignés.' },
+  { code: 'BOD05', pillar: 'body', title: 'Récupération déclarée', unit: '1–5', source: 'manual', agg: 'avg', freq: 'day', scale: [1, 5], group: 'capacity', method: 'Check-in facultatif (1 = pas récupéré, 5 = pleinement récupéré) ; distribution ordinale affichée ; indicateur non clinique.' },
 ];
+export const BUS04_KINDS = { prospect: 'Prospect', exchange: 'Échange', offer: 'Offre' } as const;
 export const RECOMMENDED = ['COG01', 'COG02', 'KNO01', 'KNO02', 'DIS01', 'DIS02', 'BUS01', 'BUS02', 'FIN01', 'FIN02', 'BOD01', 'BOD02'];
 export const PILLAR_CODES: Record<Pillar, string> = { cognition: 'COG', knowledge: 'KNO', discipline: 'DIS', business: 'BUS', finance: 'FIN', body: 'BOD' };
 export const GROUP_LABEL = { results: 'Résultats', regularity: 'Régularité', capacity: 'Capacités' } as const;
@@ -134,3 +142,52 @@ export function exerciseProgress(workouts: { date: string; sets: SetEntry[] }[],
 }
 
 export const fmtNum = (v: number | null, unit = '') => (v == null ? 'À renseigner' : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(v)}${unit ? ` ${unit}` : ''}`);
+
+/** COG04 — délais de démarrage (min) des actions planifiées avec une heure ; date = date prévue. */
+export function startDelays(actions: { id: string; plannedDate?: string | null; plannedTime?: string | null; status?: string }[], sessions: { actionId?: string | null; startedAt?: string | null }[]): { points: Point[]; notStarted: number } {
+  const points: Point[] = [];
+  let notStarted = 0;
+  for (const a of actions) {
+    if (!a.plannedDate || !a.plannedTime || a.status === 'cancelled') continue;
+    const starts = sessions.filter((s) => s.actionId === a.id && s.startedAt).map((s) => new Date(String(s.startedAt)).getTime()).sort((x, y) => x - y);
+    if (starts.length === 0) { notStarted += 1; continue; }
+    const planned = new Date(`${a.plannedDate}T${a.plannedTime}:00`).getTime();
+    points.push({ date: a.plannedDate, value: Math.round((starts[0] - planned) / 60000) });
+  }
+  return { points, notStarted };
+}
+
+/** COG05 — écart confiance / réussite par jour : value = somme des écarts, n = nombre de rappels (moyenne = value / n). */
+export function calibrationPoints(logs: { date: string; result: string; confidence?: number | null }[]): Point[] {
+  const by = new Map<string, { conf: number; ok: number; n: number }>();
+  for (const l of logs) {
+    if (typeof l.confidence !== 'number' || l.result === 'unrated') continue;
+    const e = by.get(l.date) ?? { conf: 0, ok: 0, n: 0 };
+    e.conf += l.confidence; e.n += 1; if (l.result === 'correct' || l.result === 'hesitant') e.ok += 1;
+    by.set(l.date, e);
+  }
+  return [...by.entries()].map(([date, e]) => ({ date, value: Math.round((e.conf / e.n - (e.ok / e.n) * 100) * 10) / 10, n: e.n }));
+}
+
+/** BUS03 — cohortes de finalisation par date de référence (échéance, sinon date planifiée) passée. */
+export function completionCohort(actions: { dueDate?: string | null; plannedDate?: string | null; status?: string }[], today: string) {
+  const by = new Map<string, { num: number; den: number }>();
+  let cancelled = 0, undated = 0;
+  for (const a of actions) {
+    const ref = a.dueDate || a.plannedDate;
+    if (!ref) { undated += 1; continue; }
+    if (ref > today) continue;
+    if (a.status === 'cancelled') { cancelled += 1; continue; }
+    const e = by.get(ref) ?? { num: 0, den: 0 };
+    e.den += 1; if (a.status === 'done') e.num += 1;
+    by.set(ref, e);
+  }
+  return { points: [...by.entries()].map(([date, e]) => ({ date, value: e.num, n: e.den })) as Point[], cancelled, undated };
+}
+
+/** Dates d'échantillonnage hebdomadaire pour reconstituer une valeur à date (KNO04, DIS04) : de `to` vers `from`. */
+export function weeklySamples(from: string, to: string, max = 60): string[] {
+  const out: string[] = [];
+  for (let d = to; d >= from && out.length < max; d = addDays(d, -7)) out.unshift(d);
+  return out;
+}

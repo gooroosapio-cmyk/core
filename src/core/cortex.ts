@@ -80,7 +80,7 @@ export async function setRevisionRule(repo: Repo, input: { adaptive: boolean; lo
 
 /** Enregistre une tentative de rappel : couvre le jalon échu le plus récent, rattrape les anciens, sert la consolidation. */
 export async function recordAttempt(repo: Repo, c: LocalObject, logs: ReviewLog[], today: string, input: {
-  questionId: string | null; answer: string; result: RecallResult; helpUsed: boolean; durationSec: number | null;
+  questionId: string | null; answer: string; result: RecallResult; helpUsed: boolean; durationSec: number | null; confidence?: number | null;
 }) {
   const s = schedule(String(c.data.j0), logs, today, true, await revisionRule(repo));
   if (!s) throw new Error('Révisions non activées pour ce concept.');
@@ -89,6 +89,7 @@ export async function recordAttempt(repo: Repo, c: LocalObject, logs: ReviewLog[
     conceptId: c.id, questionId: input.questionId, date: today, offset: scope.offset, caughtUp: scope.offset != null ? scope.caughtUp : [],
     consolidation: scope.consolidation, result: input.result, helpUsed: input.helpUsed, answer: input.answer || null,
     durationSec: input.durationSec, lateDays: s.current?.lateDays ?? 0,
+    confidence: typeof input.confidence === 'number' && input.confidence >= 0 && input.confidence <= 100 ? input.confidence : null,
   });
 }
 

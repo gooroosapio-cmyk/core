@@ -66,10 +66,10 @@ await step('Finance : dépenses manquantes → épargne « À renseigner », jam
   const row = page.locator('table.byk-table tbody tr').first();
   await row.waitFor();
   const cells = await row.locator('td').allInnerTexts();
-  if (cells[4] !== 'À renseigner') throw new Error(`épargne = ${cells[4]}`);
+  if (cells[5] !== 'À renseigner') throw new Error(`épargne = ${cells[5]}`);
   await field('Dépenses du mois').fill('350000');
   await page.click('button:has-text("Enregistrer la période")');
-  await page.waitForFunction(() => document.querySelector('table.byk-table tbody tr td:nth-child(5)')?.textContent?.includes('150'));
+  await page.waitForFunction(() => document.querySelector('table.byk-table tbody tr td:nth-child(6)')?.textContent?.includes('150'));
 });
 await step('Body : séance enregistrée, progression par exercice', async () => {
   await page.goto(BASE + '/prisme?onglet=body');

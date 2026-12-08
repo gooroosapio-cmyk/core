@@ -122,3 +122,9 @@ do $$ begin
   raise exception 'ÉCHEC: clés VAPID lisibles par un client';
 exception when insufficient_privilege then raise notice 'OK: PUSH clés serveur inaccessibles au client';
 end $$;
+-- P1 : nouveaux types autorisés (migration 20261211000001), liste toujours fermée.
+do $$ begin
+  if not (public.byk_allowed_types() @> array['account','transaction','experiment','hypothesis','board']) then raise exception 'ÉCHEC: types P1 absents'; end if;
+  if 'bank_login' = any(public.byk_allowed_types()) then raise exception 'ÉCHEC: liste de types non fermée'; end if;
+  raise notice 'OK: P1 types account/transaction/experiment/hypothesis/board autorisés, liste fermée';
+end $$;

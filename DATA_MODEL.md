@@ -25,7 +25,7 @@ Tables annexes : `sync_ops` (op_id → résultat, idempotence), `sync_conflicts`
 | `drafts` | Brouillons (capture) |
 
 ## Types d'objets (identifiants internes)
-`thought, knowledge, source, question, review, skill, vision, goal, project, milestone, action, mission, decision, routine, occurrence, session, review_log, measure, variable, relation, proof, setting, profile_entry, principle, journal, core_exchange, attachment, notification_pref, cycle, collection`.
+`thought, knowledge, source, question, review, skill, vision, goal, project, milestone, action, mission, decision, routine, occurrence, session, review_log, measure, variable, relation, proof, setting, profile_entry, principle, journal, core_exchange, attachment, notification_pref, cycle, collection, account, transaction, experiment, hypothesis, board`.
 
 ## Conventions de contenu (`data`)
 - `createdAt` : date de saisie ; les dates **effectives** (ex. `date` d'une occurrence, `learnedAt`) sont des champs distincts.
@@ -139,5 +139,18 @@ Export `byakugan-export` v1 : champ `attachments {files: "non inclus", count, up
 Archive de sauvegarde : ZIP sans compression, `export.json` (export complet, `attachments.included`, `serverOnlyNotIncluded`, `absentNotIncluded`) et `fichiers/<id d'origine>`.
 
 Serveur : type `collection` ajouté à `byk_allowed_types()` (migration `20261210000001`).
+
+### P1 (v0.9.0)
+| Type | Champs |
+|---|---|
+| `account` (O35) | `label`, `kind` (`current`, `savings`, `mobile`, `cash`, `investment`, `debt`), `currency` (défaut `XOF`), `openingBalance` (négatif pour une dette), `openingDate`, `status`, `history` — aucun identifiant bancaire |
+| `transaction` (O36) | `date`, `kind` (`income`, `expense`, `refund`, `transfer`), `amount` (> 0), `currency` (celle du compte), `accountId`, `toAccountId` (transfert seulement), `category` (null pour un transfert), `note`, `history` |
+| `setting` clé `finance` | `authority` : `{ "AAAA-MM": "totals" \| "transactions" }` — source qui fait foi par mois |
+| `hypothesis` (§12.1) | `xVar`, `yVar`, `lag`, `method`, `from`, `to`, `statement`, `n`, `coefficient` (null sous 30 paires), `status` (`open`, `rejected`, `tested`), `experimentId` |
+| `experiment` (O34) | `question`, `hypothesis`, `baselineFrom/To`, `intervention`, `from`, `to`, `mainVar`, `direction`, `secondaryVars[]`, `conditions`, `stopRule`, `observations[]` (`date`, `text`, `atypical`), `status`, `conclusion`, `decision`, `proposalId`, `hypothesisId` |
+| `board` (O33) | `title`, `cards[]` (`id`, `objectId`, `x`, `y`, `groupId`), `groups[]` (`id`, `label`) — cartes = références |
+| Ajouts facultatifs | `action.plannedTime` (HH:MM, COG04), `review_log.confidence` (0–100, COG05), `measure.kind` (BUS04), `knowledge.importedText` et `origin: import` |
+
+Serveur : migration `20261211000001` (appliquée).
 
 Serveur : type `cycle` ajouté à `byk_allowed_types()` (migration `20261209000001`) ; `objects` publiée pour Realtime (`20261209000002`).

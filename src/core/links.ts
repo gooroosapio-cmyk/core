@@ -59,6 +59,10 @@ export function hrefOf(o: { id: string; type: string }): string | null {
     case 'variable': return `/prisme?v=${o.id}`;
     case 'cycle': return `/cycle?id=${o.id}`;
     case 'collection': return `/collections?id=${o.id}`;
+    case 'board': return `/forge?onglet=tableaux&b=${o.id}`;
+    case 'experiment': return `/prisme?onglet=experiences&exp=${o.id}`;
+    case 'hypothesis': return '/prisme?onglet=correlations';
+    case 'account': case 'transaction': return '/prisme?onglet=finance';
     case 'principle': case 'profile_entry': return '/codex';
     case 'core_exchange': return '/nexus?onglet=historique';
     default: return null;

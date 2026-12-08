@@ -14,12 +14,14 @@
 - `npm run test:all` doit rester vert avant chaque push.
 
 ## Environnements
-- Supabase : projet `byakugan` (`jupdwgskmfpgrffbhctt`), migrations 0001–0008 appliquées (0005 = bucket `attachments` ; 0006 = type `cycle` ; 0007 = publication Realtime de `objects` ; 0008 = type `collection`), fonction `byk-notify` déployée (version 2).
+- Supabase : projet `byakugan` (`jupdwgskmfpgrffbhctt`), migrations 0001–0009 appliquées (0005 = bucket `attachments` ; 0006 = type `cycle` ; 0007 = publication Realtime de `objects` ; 0008 = type `collection` ; 0009 = types P1 `account`, `transaction`, `experiment`, `hypothesis`, `board`), fonction `byk-notify` déployée (version 2).
 - Variables : `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (voir `.env.example`).
 - Branche de travail : voir l'historique git.
 
 ## Prochaine étape
-Lots 0 à 5, compléments (v0.7.0) et compléments restants (v0.8.0) livrés. Suite : recette sur le Fold7 physique (liste en fin de TEST_REPORT.md), puis P1 de ROADMAP.md.
+Lots 0 à 5, compléments (v0.7.0), compléments restants (v0.8.0) et P1 (v0.9.0) livrés. Suite : recette sur le Fold7 physique (liste en fin de TEST_REPORT.md) ; P2 reste au backlog.
+
+v0.9.0 (P1) : finance pure `src/domain/finance.ts`, écritures `src/core/finance.ts`, écran `src/ui/FinanceLedger.tsx` (source qui fait foi : réglage `setting:finance`, `financeViews` dans `src/core/prisme.ts`) ; corrélations `src/domain/correlation.ts` ; hypothèses et expériences `src/core/lab.ts`, écrans `src/ui/Lab.tsx` (onglets PRISME) ; tableau de pensée `src/domain/board.ts` + `src/ui/ThoughtBoard.tsx` (onglet FORGE) ; carte globale, chemin et prérequis dans `src/domain/graph.ts`, `src/pages/GraphPage.tsx`, `src/ui/PrereqPanel.tsx` ; import de notes `src/core/noteImport.ts` + `src/ui/NoteImport.tsx` ; exercices : type de contexte `exercises` dans `src/core/nexus.ts`. Nouveaux champs facultatifs : `action.plannedTime` (COG04), `review_log.confidence` (COG05), `measure.kind` (BUS04).
 
 v0.8.0 : collections `src/core/collections.ts`, `src/pages/CollectionsPage.tsx`, `src/ui/CollectionsSection.tsx` (rubrique ajoutée à `LinksPanel`) ; graphe `src/domain/graph.ts` (pur) et `src/pages/GraphPage.tsx` ; archive `src/core/archive.ts` (ZIP stocké maison) ; faits figés `savePeriodReview`/`reviewFacts` dans `src/core/prisme.ts` ; niveau démontré partagé `conceptEvidence` (`src/core/cortex.ts`) ; règle adaptative `adaptiveRuleOf`/`adapt` dans `src/domain/revision.ts` et `setRevisionRule` dans `src/core/cortex.ts`.
 

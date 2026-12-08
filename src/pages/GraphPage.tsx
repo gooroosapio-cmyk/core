@@ -5,7 +5,7 @@ import { useApp } from '../core/AppContext';
 import { ORGANS } from '../core/labels';
 import { LINKABLE, RELATION_KINDS, hrefOf, kindLabel, titleOf, typeLabel } from '../core/links';
 import type { LocalObject } from '../core/types';
-import { neighborhood, radialLayout, type Edge } from '../domain/graph';
+import { globalGraph, neighborhood, radialLayout, ringLayout, shortestPath, type Edge } from '../domain/graph';
 import { matches } from '../domain/search';
 
 const SIZE = 360;
@@ -50,10 +50,14 @@ export function GraphPage() {
         {q.trim().length >= 2 && search.length === 0 && <p className="byk-muted byk-small">Aucun objet trouvé.</p>}
       </section>
       {!c ? (
+        <>
         <section className="byk-card">
           <h2 className="byk-sub">Objets les plus reliés</h2>
           {hubs.length === 0 ? <p className="byk-muted">Aucune relation pour l'instant.</p> : <ul className="byk-list byk-list--plain">{hubs.map(({ o, d }) => <li key={o.id}><button className="byk-btn byk-btn--ghost" onClick={() => open(o.id)}>{titleOf(o)}</button> <span className="byk-muted byk-small">{typeLabel(o.type)} · {d} lien(s)</span></li>)}</ul>}
         </section>
+        {hubs.length > 0 && <GlobalMap data={data} open={open} />}
+        {hubs.length > 0 && <PathFinder data={data} open={open} />}
+        </>
       ) : <Ego c={c} data={data} depth={depth} kind={kind} type={type} setKind={setKind} setType={setType} open={open} setDepth={(d) => setP(d === 2 ? { id: c.id, niveau: '2' } : { id: c.id })} />}
     </div>
   );
@@ -108,5 +112,72 @@ function Ego({ c, data, depth, kind, type, setKind, setType, open, setDepth }: {
       )}
       <p className="byk-muted byk-small">Toucher un nœud le place au centre ; le bouton Retour du navigateur ramène au centre précédent.</p>
     </section>
+  );
+}
+
+type GData = { objs: Map<string, LocalObject>; edges: Edge[] };
+const GSIZE = 480;
+/** Carte globale filtrée (§9.6 P1) : les objets reliés, les plus connectés au centre ; liste textuelle équivalente. */
+function GlobalMap({ data, open }: { data: GData; open: (id: string) => void }) {
+  const [kind, setKind] = useState('');
+  const [type, setType] = useState('knowledge');
+  const [minDeg, setMinDeg] = useState(1);
+  const g = globalGraph([...data.objs.keys()], data.edges, { edgeOk: (e) => !kind || e.kind === kind, nodeOk: (id) => !type || data.objs.get(id)?.type === type, minDegree: minDeg, max: 60 });
+  const pos = ringLayout(g.nodes.map((n) => n.id), GSIZE);
+  const o = (id: string) => data.objs.get(id)!;
+  return (
+    <section className="byk-card byk-stack" aria-labelledby="gm-h">
+      <h2 id="gm-h" className="byk-sub">Carte globale</h2>
+      <div className="byk-row">
+        <label className="byk-field byk-field--inline"><span>Type d'objet</span><select className="byk-input" value={type} onChange={(e) => setType(e.target.value)}><option value="">Tous</option>{LINKABLE.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}</select></label>
+        <label className="byk-field byk-field--inline"><span>Relation</span><select className="byk-input" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">Toutes</option>{RELATION_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select></label>
+        <label className="byk-field byk-field--inline"><span>Liens minimum</span><select className="byk-input" value={minDeg} onChange={(e) => setMinDeg(Number(e.target.value))}>{[1, 2, 3, 5].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+      </div>
+      {g.nodes.length === 0 ? <p className="byk-muted">Aucun objet relié avec ces filtres (les relations entre types différents n'apparaissent qu'avec « Tous »).</p> : (
+        <svg className="byk-graph" viewBox={`0 0 ${GSIZE} ${GSIZE}`} role="group" aria-label={`Carte globale : ${g.nodes.length} objet(s), ${g.edges.length} relation(s)`}>
+          {g.edges.map((e) => { const a = pos.get(e.from)!, b = pos.get(e.to)!; return <line key={e.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="byk-graph__edge" />; })}
+          {g.nodes.map((n) => { const pt = pos.get(n.id)!; return (
+            <g key={n.id} transform={`translate(${pt.x},${pt.y})`} className="byk-graph__node" tabIndex={0} role="link" aria-label={`Centrer sur ${titleOf(o(n.id))}`}
+              onClick={() => open(n.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(n.id); } }}>
+              <circle r={Math.min(14, 5 + n.degree)} /><text y={20} textAnchor="middle">{short(titleOf(o(n.id)), 14)}</text></g>); })}
+        </svg>
+      )}
+      {g.hidden > 0 && <p className="byk-small byk-muted">{g.hidden} objet(s) moins relié(s) non affiché(s) : affine les filtres.</p>}
+      {g.nodes.length > 0 && <details className="byk-more"><summary>Objets en liste ({g.nodes.length})</summary>
+        <ul className="byk-list byk-list--plain">{g.nodes.map((n) => <li key={n.id} className="byk-small"><button className="byk-btn byk-btn--ghost byk-btn--sm" onClick={() => open(n.id)}>{titleOf(o(n.id))}</button> · {n.degree} lien(s)</li>)}</ul></details>}
+    </section>
+  );
+}
+
+/** Chemin entre deux objets (§9.6 P1) : plus court enchaînement de relations existantes, sens ignoré. */
+function PathFinder({ data, open }: { data: GData; open: (id: string) => void }) {
+  const [a, setA] = useState<LocalObject | null>(null);
+  const [b, setB] = useState<LocalObject | null>(null);
+  const path = a && b ? shortestPath(data.edges, a.id, b.id) : null;
+  const o = (id: string) => data.objs.get(id)!;
+  return (
+    <section className="byk-card" aria-labelledby="pf-h">
+      <h2 id="pf-h" className="byk-sub">Chemin entre deux objets</h2>
+      <div className="byk-row"><Picker label="Départ" data={data} value={a} onPick={setA} /><Picker label="Arrivée" data={data} value={b} onPick={setB} /></div>
+      {a && b && (path == null ? <p className="byk-muted" role="status">Aucun chemin : ces deux objets ne sont reliés par aucune suite de relations.</p> : (
+        <ol className="byk-list byk-list--plain" aria-label={`Chemin en ${path.edges.length} relation(s)`}>
+          {path.nodes.map((id, i) => <li key={id} className="byk-small">
+            <button className="byk-btn byk-btn--ghost byk-btn--sm" onClick={() => open(id)}>{titleOf(o(id))}</button> <span className="byk-muted">({typeLabel(o(id).type)})</span>
+            {i < path.edges.length && <span className="byk-muted"> — {kindLabel(path.edges[i].kind, path.edges[i].from === id)} →</span>}</li>)}
+        </ol>
+      ))}
+    </section>
+  );
+}
+
+function Picker({ label, data, value, onPick }: { label: string; data: GData; value: LocalObject | null; onPick: (o: LocalObject | null) => void }) {
+  const [q, setQ] = useState('');
+  const hits = q.trim().length >= 2 ? [...data.objs.values()].filter((o) => matches(titleOf(o), q)).slice(0, 6) : [];
+  if (value) return <p className="byk-field byk-field--inline"><span>{label}</span> <strong>{titleOf(value)}</strong> <button className="byk-btn byk-btn--ghost byk-btn--sm" onClick={() => onPick(null)}>Changer</button></p>;
+  return (
+    <div className="byk-field byk-field--inline">
+      <label><span>{label}</span><input className="byk-input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="2 lettres minimum" /></label>
+      {hits.length > 0 && <ul className="byk-list byk-list--plain">{hits.map((o) => <li key={o.id}><button className="byk-btn byk-btn--ghost byk-btn--sm" onClick={() => { setQ(''); onPick(o); }}>{titleOf(o)}</button></li>)}</ul>}
+    </div>
   );
 }

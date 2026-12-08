@@ -12,7 +12,7 @@ body{overflow-x:hidden}
 .byk-body{min-width:0;display:flex;flex-direction:column}
 .byk-top{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 32px;background:color-mix(in srgb,var(--byk-bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--byk-line)}
 .byk-main{flex:1;min-width:0;padding:32px;outline:none}
-.byk-stack{display:grid;gap:24px;max-width:1280px}
+.byk-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;max-width:1280px}
 .byk-grid{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}
 .byk-split{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
 .byk-split.has-detail{grid-template-columns:minmax(0,1fr) minmax(300px,.8fr)}
@@ -126,7 +126,7 @@ body{overflow-x:hidden}
 .byk-more>summary::-webkit-details-marker,details.byk-card>summary::-webkit-details-marker{display:none}
 
 /* Lot 3 — PULSE */
-.byk-gridwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.byk-gridwrap{position:relative;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
 .byk-week{border-collapse:collapse;width:100%;min-width:520px}
 .byk-week th,.byk-week td{border-bottom:1px solid var(--byk-line);padding:6px 4px;text-align:center;vertical-align:middle}
 .byk-week thead th{font-weight:600;font-size:.85rem}
@@ -195,3 +195,9 @@ body{overflow-x:hidden}
 .byk-graph__node .byk-graph__type { font-size: 10px; font-weight: 700; }
 .byk-graph__node:focus-visible { outline: none; }
 .byk-graph__node:focus-visible circle, .byk-graph__node:hover circle { stroke: var(--byk-accent); stroke-width: 2.5; }
+.byk-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.byk-board{position:relative;width:100%;background:var(--byk-soft);border:1px solid var(--byk-control);border-radius:12px;overflow:hidden;touch-action:none}
+.byk-board__card{position:absolute;display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:6px 8px;border-radius:8px;border:1px solid var(--byk-control);background:var(--byk-surface);color:var(--byk-ink);font:inherit;text-align:left;cursor:grab;overflow:hidden;min-width:44px}
+.byk-board__card.is-selected{outline:3px solid var(--byk-accent)}
+.byk-prewrap{white-space:pre-wrap}
+.byk-stack>.byk-card,.byk-stack>section{min-width:0}

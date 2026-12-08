@@ -1,6 +1,6 @@
 # Rapport de tests
 
-Dernière exécution : 8 décembre 2026 — Compléments restants (v0.8.0). Environnement : conteneur Linux, Node 22, PostgreSQL 16 local, Chromium (Playwright).
+Dernière exécution : 8 décembre 2026 — P1 (v0.9.0). Environnement : conteneur Linux, Node 22, PostgreSQL 16 local, Chromium (Playwright).
 
 > Un test simulant une largeur de Fold ne remplace pas un test sur l'appareil physique. Les tests marqués « Non testé » n'ont pas été exécutés.
 
@@ -8,8 +8,8 @@ Dernière exécution : 8 décembre 2026 — Compléments restants (v0.8.0). Envi
 
 | Suite | Commande | Résultat |
 |---|---|---|
-| Unitaires (dépôt local, FOCUS, sessions, HORIZON, AT-REV, relations, fusion, cadences, séries, occurrences, décisions, PRISME, CODEX, NEXUS, planificateur de rappels, import/restauration, exports CSV/Markdown, pièces jointes, cycles, preuve-fichier, tri par lot, déplacements FORGE, séances Body, T50, T51, KNO04/DIS04, bilans figés, collections, graphe, archive ZIP, règle adaptative) | `npm test` | 127/127 réussis |
-| Règles SQL SYN + isolation + abonnements push | `npm run test:sql` | 27/27 réussis |
+| Unitaires (dépôt local, FOCUS, sessions, HORIZON, AT-REV, relations, fusion, cadences, séries, occurrences, décisions, PRISME, CODEX, NEXUS, planificateur de rappels, import/restauration, exports CSV/Markdown, pièces jointes, cycles, preuve-fichier, tri par lot, déplacements FORGE, séances Body, T50, T51, KNO04/DIS04, bilans figés, collections, graphe, archive ZIP, règle adaptative, finance P1, variables P1, corrélations, expériences, tableau de pensée, carte globale, chemin, prérequis, import de notes, exercices NEXUS) | `npm test` | 157/157 réussis |
+| Règles SQL SYN + isolation + abonnements push + types P1 | `npm run test:sql` | 28/28 réussis |
 | Synchronisation bout en bout (dont restauration puis synchro) | `npm run test:e2e` | 9/9 réussis |
 | Fumée navigateur hors ligne | `node tests/browser/offline-smoke.mjs` | 18/18 réussis |
 | Parcours Lot 1 (navigateur, hors ligne) | `node tests/browser/lot1-flow.mjs` | 23/23 réussis |
@@ -18,7 +18,9 @@ Dernière exécution : 8 décembre 2026 — Compléments restants (v0.8.0). Envi
 | Parcours Lot 4 (navigateur, hors ligne, horloge fixée au 8 déc. 2026, 7 écrans × 5 largeurs) | `node tests/browser/lot4-flow.mjs` | 14/14 réussis |
 | Parcours compléments (navigateur, hors ligne : cycle et bilan, preuve-fichier, favoris, tri par lot, glisser-déposer, séance Body, T50, T24 notifications refusées, axe-core, 360/412 px) | `node tests/browser/complements-flow.mjs` | 17/17 réussis (deux exécutions) |
 | Parcours compléments restants (navigateur, hors ligne : collections, boucle refusée, graphe et recentrage souris/clavier, KNO04/DIS04, bilan hebdomadaire figé, archive ZIP exportée puis relue, règle adaptative, axe-core, 360/412 px) | `node tests/browser/remaining-flow.mjs` | 12/12 réussis |
+| Parcours P1 (navigateur, hors ligne : comptes, transfert neutre, export CSV, conflit totaux/transactions, corrélations ≥ 30 paires et décalage, hypothèse → expérience → conclusion, tableau de pensée glissé puis rechargé, groupe, retrait T54, parcours de prérequis, carte globale, chemin, import de notes, exercices NEXUS, axe-core 7 écrans, 360/412 px) | `node tests/browser/p1-flow.mjs` | 12/12 réussis |
 | Parcours Lot 5 (navigateur, hors ligne : restauration de 3 245 objets, temps de chargement, exports, pièce jointe, clavier, axe-core 11 écrans × 6 thèmes, texte agrandi) | `node tests/browser/lot5-flow.mjs` | 12/12 réussis |
+| Migration `p1_types` appliquée au projet (types `account`, `transaction`, `experiment`, `hypothesis`, `board`) | SQL sur le projet : 35 types, les cinq présents | Réussi (aucune modification de la fonction `byk-notify` : pas de redéploiement) |
 | Migration `collection_type` appliquée ; fonction `byk-notify` redéployée (version 2) | Retour de l'outil Supabase : migration réussie, fonction ACTIVE | Réussi (appel de la fonction depuis ce conteneur : **non testé**, hôte Supabase bloqué par le réseau de la session) |
 | Migrations `cycle_type` et `realtime` appliquées au projet | SQL : type `cycle` accepté, `search_path` figé ; `objects` dans la publication `supabase_realtime` | Réussi |
 | Isolation du stockage des pièces jointes (projet de production, transaction annulée) | SQL en tant que compte A, compte B et `anon` | Réussi : dossier propre accepté, dossier d'un autre compte refusé, `anon` ne voit rien |
@@ -180,6 +182,18 @@ Dernière exécution : 8 décembre 2026 — Compléments restants (v0.8.0). Envi
 | Rappels push avec règle adaptative | Code partagé (`sync-edge.sh`) + fonction redéployée | Non testé sur l'appareil |
 | Accessibilité des nouveaux écrans ; 360/412 px | axe-core + navigateur | Réussi (un défaut trouvé puis corrigé : nœuds cliquables dans un graphe déclaré image) |
 
+## P1 (v0.9.0) — critères vérifiés
+| Critère | Vérification | Statut |
+|---|---|---|
+| Finance : soldes datés, transfert = deux mouvements liés neutres (T53), remboursement déduit de sa catégorie (jamais un revenu), dette = passif, devises non converties, date future et transfert entre devises refusés | `p1.test.ts` + navigateur | Réussi |
+| Finance : totaux saisis et transactions jamais additionnés ; conflit signalé ; source choisie par mois ; FIN01–FIN05 suivent la source retenue ; export CSV | `p1.test.ts` + navigateur | Réussi |
+| COG04 (délai de démarrage), COG05 (calibrage), BUS03 (finalisation, annulées à part), BUS04 (par type), BOD05 (1–5, distribution) ; historique reconstitué KNO04/DIS04 | `p1.test.ts` | Réussi |
+| Corrélations : < 30 paires ou variance nulle → aucun coefficient (T52) ; manquants jamais à 0 ; décalage ; Pearson/Spearman ; tendance temporelle, autocorrélation, extrêmes, comparaisons multiples signalés | `p1.test.ts` + navigateur | Réussi |
+| Expériences (E58) : protocole complet exigé, référence avant intervention, jours atypiques exclus, « adopter » = action brouillon à valider | `p1.test.ts` + navigateur | Réussi |
+| Tableau de pensée : cartes-références uniques, positions sauvegardées (glisser puis recharger), groupes, rangement par groupe, retrait sans suppression (T54) | `p1.test.ts` + navigateur | Réussi (glisser au doigt sur le Fold7 : **non testé**) |
+| CORTEX : carte globale filtrée, chemin le plus court, parcours de prérequis et lacunes (boucle signalée), import de notes (doublon décoché, texte hors définition), exercices demandés via NEXUS | `p1.test.ts` + navigateur | Réussi (un défaut trouvé puis corrigé : liens [[…]] contenant des crochets) |
+| Petites largeurs | navigateur 360/412 px | Réussi (un défaut trouvé puis corrigé : texte d'accessibilité des tableaux qui débordait de la page) |
+
 ## Recette T01–T55 et UX-01–UX-16
 Statuts : **Réussi** = test automatisé exécuté et passé ; **Partiel** = une partie seulement est automatisée ; **Non automatisé** = implémenté, vérifié par lecture du code seulement ; **Non testé** = rien n'a été exécuté ; **P1** = fonction non livrée (aucun bouton). Tous les tests navigateur tournent dans Chromium sur une largeur simulée : **aucun cas n'a été déroulé sur le Fold7 physique.**
 
@@ -232,9 +246,9 @@ Statuts : **Réussi** = test automatisé exécuté et passé ; **Partiel** = une
 | T49 | Service IA indisponible | Aucune dépendance IA en V1 : tout fonctionne hors ligne | Réussi (par construction) |
 | T50 | Catégorie CORE désactivée | `complements.test.ts` + navigateur (exclusion même cochée, avertissement sur les anciens exports) | Réussi |
 | T51 | Changement de fuseau | `complements.test.ts` : « aujourd'hui » calculé à Tokyo ne change ni l'identité ni la date d'une occurrence | Réussi (l'application n'offre pas de réglage de fuseau : Africa/Abidjan) |
-| T52 | Corrélations | — | P1, non disponible |
-| T53 | Transfert interne entre comptes | — | P1, non disponible |
-| T54 | Tableau de pensée | — | P1, non disponible |
+| T52 | Corrélations : moins de 30 paires → aucun coefficient | `p1.test.ts` + navigateur | Réussi |
+| T53 | Transfert interne : deux soldes changent, flux consolidé neutre | `p1.test.ts` + navigateur | Réussi |
+| T54 | Retirer une carte : objet source et relations conservés | `p1.test.ts` + navigateur | Réussi |
 | T55 | Revue de cycle avec objectif suspendu | `lot2.test.ts`, `complements.test.ts` (bilan de cycle), navigateur | Réussi |
 | UX-01 | Capture minimale, retrouvée après fermeture | Navigateur (clavier seul, rechargement) | Réussi (chronométrage humain : non testé) |
 | UX-02 | Prochaine action en 5 s | — | Non testé (mesure humaine) |

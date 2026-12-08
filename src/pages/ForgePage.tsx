@@ -1,3 +1,4 @@
+import { ThoughtBoards } from '../ui/ThoughtBoard';
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../core/AppContext';
@@ -40,9 +41,10 @@ export function ForgePage() {
         <div className="byk-tabs" role="group" aria-label="Sections">
           <button className="byk-btn" aria-pressed={tab === 'idees'} onClick={() => setP({})}>Idées</button>
           <button className="byk-btn" aria-pressed={tab === 'decisions'} onClick={() => setP({ onglet: 'decisions' })}>Décisions{due.length ? ` · ${due.length} à réexaminer` : ''}</button>
+          <button className="byk-btn" aria-pressed={tab === 'tableaux'} onClick={() => setP({ onglet: 'tableaux' })}>Tableaux</button>
         </div>
       </header>
-      {tab === 'decisions' ? <Decisions decisions={decisions} today={today} /> : <Ideas thoughts={thoughts} />}
+      {tab === 'decisions' ? <Decisions decisions={decisions} today={today} /> : tab === 'tableaux' ? <ThoughtBoards /> : <Ideas thoughts={thoughts} />}
     </div>
   );
 }

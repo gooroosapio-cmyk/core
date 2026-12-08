@@ -17,6 +17,7 @@ export const CONTEXT_KINDS = [
   { id: 'goal', label: 'Analyse d’un objectif', days: 30 },
   { id: 'notes', label: 'Synthèse de notes', days: 30 },
   { id: 'learning', label: 'Apprentissage', days: 30 },
+  { id: 'exercises', label: 'Exercices pour des concepts choisis', days: 30 },
   { id: 'custom', label: 'Période personnalisée', days: 30 },
 ] as const;
 
@@ -34,7 +35,7 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number]['id'];
 
-export interface ExportInput { kind: string; from: string; to: string; question: string; include: Category[]; goalId?: string | null; blocked?: Category[] }
+export interface ExportInput { kind: string; from: string; to: string; question: string; include: Category[]; goalId?: string | null; blocked?: Category[]; conceptIds?: string[] }
 
 /** Catégories dont l'accès CORE est désactivé (réglage `setting:core`, T50) : exclues de tout nouveau paquet. */
 export const blockedOf = (setting: LocalObject | null | undefined): Category[] =>
@@ -43,7 +44,7 @@ export const blockedOf = (setting: LocalObject | null | undefined): Category[] =
 /** Contextes déjà exportés qui contenaient une catégorie : ils restent chez le destinataire (avertissement T50). */
 export const exportsWith = (exchanges: LocalObject[], cat: Category) =>
   exchanges.filter((e) => e.data.direction === 'out' && Array.isArray(e.data.included) && (e.data.included as string[]).includes(cat));
-export interface Extra { goals: LocalObject[]; projects: LocalObject[]; concepts: LocalObject[]; thoughts: LocalObject[]; decisions: LocalObject[]; principles: LocalObject[]; entries: LocalObject[] }
+export interface Extra { goals: LocalObject[]; projects: LocalObject[]; concepts: LocalObject[]; thoughts: LocalObject[]; decisions: LocalObject[]; principles: LocalObject[]; entries: LocalObject[]; questions?: LocalObject[] }
 
 const ref = (o: LocalObject, fields: string[]) => ({ id: o.id, type: o.type, version: o.updatedAt, ...Object.fromEntries(fields.filter((f) => o.data[f] != null && o.data[f] !== '').map((f) => [f, o.data[f]])) });
 const inR = (d: unknown, from: string, to: string) => typeof d === 'string' && d.slice(0, 10) >= from && d.slice(0, 10) <= to;
@@ -77,6 +78,14 @@ export function buildPackage(input: ExportInput, ctx: PrismeCtx, x: Extra, now =
     const logs = ctx.reviewLogs.filter((l) => inR(l.data.date, from, to));
     data.recall = { attempts: logs.length, results: logs.reduce<Record<string, number>>((m, l) => { const k = String(l.data.result); m[k] = (m[k] ?? 0) + 1; return m; }, {}) };
   }
+  if (input.kind === 'exercises') {
+    // Génération assistée d'exercices (§9.6 P1) : seulement les concepts choisis, avec leur contenu et les questions existantes (à ne pas répéter).
+    const chosen = x.concepts.filter((c) => (input.conceptIds ?? []).includes(c.id) && c.data.status !== 'merged' && !c.data.trashedAt);
+    data.exerciseTargets = chosen.map((c) => ({ ...ref(c, ['title', 'definition', 'explanation', 'example', 'counterExample', 'limits', 'application', 'domain']),
+      existingQuestions: (x.questions ?? []).filter((q) => q.data.conceptId === c.id && !q.data.trashedAt && q.data.status !== 'archived').map((q) => String(q.data.prompt)) }));
+    if (chosen.length === 0) missing.push('Aucun concept choisi pour les exercices.');
+    for (const c of chosen) if (!String(c.data.definition ?? '').trim()) missing.push(`« ${String(c.data.title)} » n’a pas encore de définition personnelle : exercices à fonder sur la source, à vérifier.`);
+  }
   if (inc.has('ideas')) {
     data.thoughts = x.thoughts.filter((t) => ['explore', 'act'].includes(String(t.data.status)) || inR(t.createdAt, from, to)).map((t) => ref(t, ['text', 'title', 'status', 'captureType', 'tags']));
     data.decisions = x.decisions.filter((d) => d.data.status === 'to_decide' || inR(d.data.decidedAt, from, to) || (typeof d.data.reviewDate === 'string' && d.data.reviewDate <= to && d.data.status === 'decided'))
@@ -92,6 +101,7 @@ export function buildPackage(input: ExportInput, ctx: PrismeCtx, x: Extra, now =
     });
   }
   if (inc.has('finance')) data.finance = ctx.journals.filter((j) => j.data.kind === 'finance_month').map((j) => ref(j, ['month', 'status', 'income', 'expenses', 'assets', 'liabilities', 'scope', 'currency']));
+  if (inc.has('finance')) { data.accounts = (ctx.accounts ?? []).filter((a) => !a.data.trashedAt).map((a) => ref(a, ['label', 'kind', 'currency', 'openingBalance', 'openingDate', 'status'])); data.transactions = (ctx.transactions ?? []).filter((t) => !t.data.trashedAt && inR(t.data.date, from, to)).map((t) => ref(t, ['date', 'kind', 'amount', 'currency', 'accountId', 'toAccountId', 'category'])); }
   if (inc.has('body')) data.workouts = ctx.journals.filter((j) => j.data.kind === 'workout' && inR(j.data.date, from, to)).map((j) => ref(j, ['date', 'type', 'durationMin', 'sets']));
   if (inc.has('profile')) {
     data.principles = x.principles.map((p) => ref(p, ['text', 'status', 'source', 'date']));
@@ -134,6 +144,10 @@ function toMarkdown(pkg: Pkg, input: ExportInput): string {
     '', `## Périmètre partagé`, `Inclus : ${pkg.consent.included.join(', ') || 'rien'} · exclus : ${pkg.consent.excluded.join(', ') || 'rien'}`,
   ];
   if (pkg.missing.length) lines.push('', '## Données manquantes', ...pkg.missing.map((m) => `- ${m}`));
+  if (input.kind === 'exercises') lines.push('', '## Exercices demandés',
+    '- Pour chaque concept de `data.exerciseTargets`, propose 2 à 4 exercices variés (rappel libre, application à une situation, exemple/contre-exemple, explication à un tiers), sans répéter `existingQuestions`.',
+    '- Chaque exercice est une proposition `propose_question` avec `values: { conceptId, prompt, answer }` ; la correction s’appuie uniquement sur le contenu fourni, sinon signale l’incertitude dans `justification`.',
+    '- Les exercices restent des propositions : l’utilisateur les valide un par un avant qu’ils n’entrent dans ses révisions.');
   lines.push('', '## Consignes de réponse',
     '- Réponds par un JSON au format ci-dessous (bloc ```json). Les propositions seront examinées une par une ; rien n’est appliqué automatiquement.',
     '- Distingue faits (avec identifiants en refs) et hypothèses ; indique les limites ; trois décisions proposées au maximum.',

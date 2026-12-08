@@ -4,16 +4,18 @@ import { useApp } from '../core/AppContext';
 import { useNatural, usePrismeCtx, useToday } from '../core/hooks';
 import { ORGANS } from '../core/labels';
 import type { Data, LocalObject } from '../core/types';
-import { activateVariable, addMeasure, defOf, financeMonths, monthOf, reviewFacts, sameFacts, savePeriodReview, seriesOf, type PeriodFacts, type PrismeCtx } from '../core/prisme';
+import { activateVariable, addMeasure, defOf, financeMonths, financeViews, monthOf, reviewFacts, sameFacts, savePeriodReview, seriesOf, type PeriodFacts, type PrismeCtx } from '../core/prisme';
 import { countWorkoutForRoutine, evaluate } from '../core/pulse';
 import { addDays, fmtDay } from '../domain/dates';
-import { CATALOG, GROUP_LABEL, PILLAR_CODES, RECOMMENDED, aggregate, exerciseProgress, financeDerived, fmtNum, previousWindow, type Pillar, type SetEntry, type VarDef } from '../domain/metrics';
+import { BUS04_KINDS, CATALOG, GROUP_LABEL, PILLAR_CODES, RECOMMENDED, aggregate, exerciseProgress, financeDerived, fmtNum, previousWindow, type Pillar, type SetEntry, type VarDef } from '../domain/metrics';
 import { PILLARS } from '../domain/pillars';
 import { weekStart } from '../domain/rhythm';
 import { Chart } from '../ui/Chart';
+import { FinanceLedger } from '../ui/FinanceLedger';
+import { CorrelationLab, Experiments } from '../ui/Lab';
 import { Icon } from '../ui/Icon';
 
-const TABS = [['observatoire', 'Observatoire'], ['variables', 'Variables'], ['finance', 'Finance'], ['body', 'Body'], ['bilans', 'Bilans']] as const;
+const TABS = [['observatoire', 'Observatoire'], ['variables', 'Variables'], ['finance', 'Finance'], ['body', 'Body'], ['correlations', 'Corrélations'], ['experiences', 'Expériences'], ['bilans', 'Bilans']] as const;
 const PERIODS = [7, 30, 90, 365];
 const pillarLabel = (p: string) => PILLARS.find((x) => x.id === p)?.label ?? p;
 
@@ -50,6 +52,8 @@ export function PrismePage() {
       {tab === 'variables' && <Variables ctx={ctx} />}
       {tab === 'finance' && <Finance ctx={ctx} today={today} />}
       {tab === 'body' && <Body ctx={ctx} today={today} />}
+      {tab === 'correlations' && <CorrelationLab ctx={ctx} today={today} />}
+      {tab === 'experiences' && <Experiments ctx={ctx} today={today} />}
       {tab === 'bilans' && <Bilans ctx={ctx} today={today} />}
     </div>
   );
@@ -105,7 +109,7 @@ function VariableDetail({ ctx, v, from, to, onBack }: { ctx: PrismeCtx; v: Local
   const [pf, pt] = previousWindow(from, to);
   const cur = aggregate(s.points, d.agg, from, to, d.freq === 'day');
   const prev = aggregate(seriesOf(ctx, v, pf, pt).points, d.agg, pf, pt, d.freq === 'day');
-  const [form, setForm] = useState({ date: to, value: '', method: '', note: '' });
+  const [form, setForm] = useState({ date: to, value: d.code === 'BUS04' ? '1' : '', method: '', note: '', kind: '' });
   const [msg, setMsg] = useState<string | null>(null);
   const manual = d.source === 'manual';
   const rows = [...s.points].sort((a, b) => b.date.localeCompare(a.date));
@@ -121,8 +125,9 @@ function VariableDetail({ ctx, v, from, to, onBack }: { ctx: PrismeCtx; v: Local
       {manual && (
         <form className="byk-row" noValidate onSubmit={(e) => { e.preventDefault(); setMsg(null); const n = Number(form.value.replace(',', '.'));
           if (form.value.trim() === '' || !Number.isFinite(n)) return setMsg('Indique une valeur numérique.');
-          void addMeasure(repo, v, { date: form.date, value: n, method: form.method, note: form.note, today: to }).then(() => { setMsg('Mesure enregistrée localement'); setForm({ ...form, value: '', note: '' }); }).catch((x) => setMsg((x as Error).message)); }}>
+          void addMeasure(repo, v, { date: form.date, value: n, method: form.method, note: form.note, today: to, kind: form.kind || null }).then(() => { setMsg('Mesure enregistrée localement'); setForm({ ...form, value: d.code === 'BUS04' ? '1' : '', note: '' }); }).catch((x) => setMsg((x as Error).message)); }}>
           <label className="byk-field byk-field--inline"><span>Date</span><input className="byk-input" type="date" max={to} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
+          {d.code === 'BUS04' && <label className="byk-field byk-field--inline"><span>Type</span><select className="byk-input" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}><option value="">Choisir…</option>{Object.entries(BUS04_KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
           <label className="byk-field byk-field--inline"><span>Valeur ({d.unit})</span><input className="byk-input" inputMode="decimal" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} /></label>
           <label className="byk-field byk-field--inline"><span>Méthode / contexte</span><input className="byk-input" value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })} /></label>
           <button className="byk-btn byk-btn--primary" type="submit">Ajouter une mesure</button>
@@ -202,7 +207,8 @@ function Finance({ ctx, today }: { ctx: PrismeCtx; today: string }) {
   const [month, setMonth] = useState(monthOf(today));
   const [status, setStatus] = useState<'real' | 'forecast'>('real');
   const rec = useNatural('journal', `finance:${month}:${status}`);
-  const months = financeMonths(ctx);
+  const views = financeViews(ctx);
+  const forecasts = financeMonths(ctx).filter((j) => j.data.status === 'forecast');
   return (
     <>
       <section className="byk-card">
@@ -213,13 +219,16 @@ function Finance({ ctx, today }: { ctx: PrismeCtx; today: string }) {
             <label className="byk-radio"><input type="radio" name="fs" checked={status === 'forecast'} onChange={() => setStatus('forecast')} /> Prévision</label></fieldset>
         </div>
         {rec === undefined ? <p className="byk-muted">Chargement…</p> : <FinanceForm key={`${month}-${status}`} month={month} status={status} rec={rec} />}
-        <p className="byk-muted byk-small">Montants en FCFA (XOF). Totaux saisis uniquement : les transactions détaillées et les catégories arrivent en P1 (non disponibles aujourd'hui). Données financières exclues par défaut des échanges NEXUS.</p>
+        <p className="byk-muted byk-small">Montants en FCFA (XOF). Deux façons de suivre un mois : des totaux saisis ici, ou des transactions par compte (ci-dessous). Elles ne sont jamais additionnées. Données financières exclues par défaut des échanges NEXUS.</p>
       </section>
+      {status === 'real' && <FinanceLedger ctx={ctx} today={today} month={month} />}
       <section className="byk-card"><h2 className="byk-sub">Historique</h2>
-        {months.length === 0 ? <p className="byk-muted">Aucune période enregistrée.</p> : (
-          <div className="byk-gridwrap"><table className="byk-table"><thead><tr><th>Mois</th><th>Nature</th><th>Revenus</th><th>Dépenses</th><th>Épargne nette</th><th>Patrimoine net</th></tr></thead>
-            <tbody>{[...months].reverse().map((m) => { const f = financeDerived(m.data as never); return (
-              <tr key={m.id}><td>{String(m.data.month)}</td><td>{m.data.status === 'forecast' ? 'Prévision' : 'Réel'}</td><td>{fmtNum(m.data.income as number ?? null)}</td><td>{fmtNum(m.data.expenses as number ?? null)}</td><td>{fmtNum(f.savings)}</td><td>{fmtNum(f.netWorth)}</td></tr>); })}</tbody></table></div>
+        {views.length === 0 && forecasts.length === 0 ? <p className="byk-muted">Aucune période enregistrée.</p> : (
+          <div className="byk-gridwrap"><table className="byk-table"><thead><tr><th>Mois</th><th>Nature</th><th>Source</th><th>Revenus</th><th>Dépenses</th><th>Épargne nette</th><th>Taux d'épargne</th><th>Patrimoine net</th></tr></thead>
+            <tbody>{[...views].reverse().map((m) => (
+              <tr key={m.month}><td>{m.month}</td><td>Réel</td><td>{m.source === 'transactions' ? 'Transactions' : 'Totaux saisis'}{m.conflict ? ' (à choisir)' : ''}</td><td>{fmtNum(m.income)}</td><td>{fmtNum(m.expenses)}</td><td>{fmtNum(m.savings)}</td><td>{m.savingsRate == null ? 'N/A' : `${m.savingsRate} %`}</td><td>{fmtNum(m.netWorth)}</td></tr>))}
+              {[...forecasts].reverse().map((m) => { const f = financeDerived(m.data as never); return (
+              <tr key={m.id}><td>{String(m.data.month)}</td><td>Prévision</td><td>Totaux saisis</td><td>{fmtNum(m.data.income as number ?? null)}</td><td>{fmtNum(m.data.expenses as number ?? null)}</td><td>{fmtNum(f.savings)}</td><td>{f.savingsRate == null ? 'N/A' : `${f.savingsRate} %`}</td><td>{fmtNum(f.netWorth)}</td></tr>); })}</tbody></table></div>
         )}
       </section>
     </>

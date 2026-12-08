@@ -33,7 +33,8 @@ function Export() {
   const { repo } = useApp();
   const today = useToday();
   const ctx = usePrismeCtx(today);
-  const goals = useObjects('goal'), projects = useObjects('project'), concepts = useObjects('knowledge'), thoughts = useObjects('thought'), decisions = useObjects('decision'), principles = useObjects('principle'), entries = useObjects('profile_entry');
+  const goals = useObjects('goal'), projects = useObjects('project'), concepts = useObjects('knowledge'), thoughts = useObjects('thought'), decisions = useObjects('decision'), principles = useObjects('principle'), entries = useObjects('profile_entry'), questions = useObjects('question');
+  const [conceptIds, setConceptIds] = useState<string[]>([]);
   const [kind, setKind] = useState('weekly');
   const [from, setFrom] = useState(addDays(today, -6));
   const [to, setTo] = useState(today);
@@ -47,8 +48,8 @@ function Export() {
   const [blockMsg, setBlockMsg] = useState<string | null>(null);
   const blocked = blockedOf(coreSetting);
   if (!ctx || !goals || !projects || !concepts || !thoughts || !decisions || !principles || !entries) return <p className="byk-muted">Chargement…</p>;
-  const x = { goals, projects, concepts, thoughts, decisions, principles, entries };
-  const preview = buildPackage({ kind, from, to, question, include: inc, goalId: goalId || null, blocked }, ctx, x);
+  const x = { goals, projects, concepts, thoughts, decisions, principles, entries, questions: questions ?? [] };
+  const preview = buildPackage({ kind, from, to, question, include: inc, goalId: goalId || null, blocked, conceptIds }, ctx, x);
   const toggleBlock = (c: Category, on: boolean) => {
     const next = on ? [...new Set([...blocked, c])] : blocked.filter((b) => b !== c);
     void repo.upsertNatural('setting', 'core', { blocked: next });
@@ -69,6 +70,10 @@ function Export() {
           <label className="byk-field byk-field--inline"><span>Au</span><input className="byk-input" type="date" max={today} value={to} onChange={(e) => setTo(e.target.value)} /></label>
           {kind === 'goal' && <label className="byk-field byk-field--inline"><span>Objectif</span><select className="byk-input" value={goalId} onChange={(e) => setGoalId(e.target.value)}><option value="">Tous</option>{goals.map((g) => <option key={g.id} value={g.id}>{String(g.data.title)}</option>)}</select></label>}
         </div>
+        {kind === 'exercises' && <fieldset className="byk-fieldset"><legend>Concepts pour lesquels demander des exercices</legend>
+          {concepts.filter((c) => c.data.status !== 'merged' && !c.data.trashedAt).length === 0 ? <p className="byk-muted byk-small">Aucun concept dans CORTEX.</p>
+            : concepts.filter((c) => c.data.status !== 'merged' && !c.data.trashedAt).map((c) => <label key={c.id} className="byk-radio"><input type="checkbox" checked={conceptIds.includes(c.id)} onChange={(e) => setConceptIds(e.target.checked ? [...conceptIds, c.id] : conceptIds.filter((i) => i !== c.id))} /> {String(c.data.title)}</label>)}
+          <p className="byk-small byk-muted">Les exercices reviendront comme propositions « Ajouter une question de rappel », à valider une par une à l'import.</p></fieldset>}
         <label className="byk-field"><span>Question posée à CORE</span><textarea className="byk-input" rows={2} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ex. Qu'est-ce qui a freiné ma régularité cette semaine ?" /></label>
         <fieldset className="byk-fieldset"><legend>Données partagées</legend>
           {CATEGORIES.map((c) => <label key={c.id} className="byk-radio"><input type="checkbox" disabled={blocked.includes(c.id)} checked={inc.includes(c.id) && !blocked.includes(c.id)} onChange={(e) => setInc(e.target.checked ? [...inc, c.id] : inc.filter((i) => i !== c.id))} /> {c.label}{blocked.includes(c.id) ? ' (accès désactivé)' : !c.default ? ' (exclu par défaut)' : ''}</label>)}
@@ -81,7 +86,7 @@ function Export() {
         {(inc.includes('finance') || inc.includes('body')) && <p className="byk-warning">Tu inclus des données {[inc.includes('finance') && 'financières', inc.includes('body') && 'physiques'].filter(Boolean).join(' et ')} détaillées. Elles seront lisibles par le service qui reçoit ce texte.</p>}
         <p className="byk-small">Aperçu : {counts.join(' · ') || 'aucune donnée'}{preview.pkg.missing.length ? ` · ${preview.pkg.missing.length} donnée(s) manquante(s) signalée(s)` : ''}</p>
         <button className="byk-btn byk-btn--primary" onClick={() => {
-          const r = buildPackage({ kind, from, to, question, include: inc, goalId: goalId || null, blocked }, ctx, x);
+          const r = buildPackage({ kind, from, to, question, include: inc, goalId: goalId || null, blocked, conceptIds }, ctx, x);
           setOut({ md: r.markdown, json: JSON.stringify(r.pkg, null, 2), id: r.pkg.packageId });
           void repo.create('core_exchange', { direction: 'out', packageId: r.pkg.packageId, kind, from, to, question: question.trim() || null, included: r.pkg.consent.included, generatedAt: r.pkg.generatedAt });
           setMsg(null);

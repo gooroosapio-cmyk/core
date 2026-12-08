@@ -19,6 +19,7 @@ export interface Action {
   dueDate: string | null;      // échéance (date effective)
   dueIsHard: boolean;          // échéance réelle (engagement) vs indicative
   plannedDate: string | null;  // date planifiée, distincte de l'échéance
+  plannedTime: string | null;  // heure de démarrage prévue (HH:MM), facultative — sert à COG04
   estimateMin: number | null;
   minDurationMin: number | null; // durée minimale pour obtenir un résultat utile
   dependsOn: string[];
@@ -42,7 +43,7 @@ export function toAction(id: string, d: Data, createdAt: string): Action {
   return {
     id, title: String(d.title ?? ''), status, impact,
     priority: pr === 1 || pr === 2 || pr === 3 ? pr : null,
-    dueDate: str(d.dueDate), dueIsHard: d.dueIsHard === true, plannedDate: str(d.plannedDate),
+    dueDate: str(d.dueDate), dueIsHard: d.dueIsHard === true, plannedDate: str(d.plannedDate), plannedTime: str(d.plannedTime),
     estimateMin: num(d.estimateMin), minDurationMin: num(d.minDurationMin),
     dependsOn: Array.isArray(d.dependsOn) ? (d.dependsOn as string[]) : [],
     proofRequired: d.proofRequired === true, expectedProof: str(d.expectedProof), nextStep: str(d.nextStep),

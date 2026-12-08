@@ -132,7 +132,7 @@ function ActionDetail({ a, all, onClose, refs }: { a: Action; all: Action[]; onC
       <dl className="byk-dl">
         <dt>Impact</dt><dd>{a.impact ? IMPACT_LABEL[a.impact] : 'À renseigner'}</dd>
         <dt>Échéance</dt><dd>{a.dueDate ? `${fmtDay(a.dueDate)}${a.dueIsHard ? ' · réelle' : ' · indicative'}` : 'Aucune'}</dd>
-        {a.plannedDate && (<><dt>Planifiée</dt><dd>{fmtDay(a.plannedDate)}</dd></>)}
+        {a.plannedDate && (<><dt>Planifiée</dt><dd>{fmtDay(a.plannedDate)}{a.plannedTime ? ` à ${a.plannedTime}` : ''}</dd></>)}
         <dt>Durée estimée</dt><dd>{a.estimateMin != null ? `${a.estimateMin} min` : 'À renseigner'}</dd>
         {a.minDurationMin != null && (<><dt>Durée minimale utile</dt><dd>{a.minDurationMin} min</dd></>)}
         {a.projectId && (<><dt>Projet</dt><dd><Link to={`/horizon?sel=project:${a.projectId}`}>{refs?.projects.find((p) => p.id === a.projectId)?.title ?? 'ouvrir'}</Link></dd></>)}

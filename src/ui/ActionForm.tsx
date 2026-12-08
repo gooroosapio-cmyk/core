@@ -5,14 +5,14 @@ import { IMPACT_LABEL } from '../domain/action';
 import { PILLARS } from '../domain/pillars';
 
 export interface ActionDraft {
-  title: string; impact: string; priority: string; dueDate: string; dueIsHard: boolean; plannedDate: string;
+  title: string; impact: string; priority: string; dueDate: string; dueIsHard: boolean; plannedDate: string; plannedTime: string;
   estimateMin: string; minDurationMin: string; proofRequired: boolean; expectedProof: string; pillar: string; dependsOn: string[];
   projectId: string; goalId: string;
 }
 
 export const draftFrom = (a?: Action | null): ActionDraft => ({
   title: a?.title ?? '', impact: a?.impact ?? '', priority: a?.priority ? String(a.priority) : '', dueDate: a?.dueDate ?? '',
-  dueIsHard: a?.dueIsHard ?? false, plannedDate: a?.plannedDate ?? '', estimateMin: a?.estimateMin != null ? String(a.estimateMin) : '',
+  dueIsHard: a?.dueIsHard ?? false, plannedDate: a?.plannedDate ?? '', plannedTime: a?.plannedTime ?? '', estimateMin: a?.estimateMin != null ? String(a.estimateMin) : '',
   minDurationMin: a?.minDurationMin != null ? String(a.minDurationMin) : '', proofRequired: a?.proofRequired ?? false,
   expectedProof: a?.expectedProof ?? '', pillar: a?.pillar ?? '', dependsOn: a?.dependsOn ?? [],
   projectId: a?.projectId ?? '', goalId: a?.goalId ?? '',
@@ -24,7 +24,7 @@ const n = (v: string) => (v.trim() === '' ? null : Math.max(0, Math.round(Number
 export function draftToData(d: ActionDraft): Data {
   return {
     title: d.title.trim(), impact: d.impact || null, priority: d.priority ? Number(d.priority) : null,
-    dueDate: d.dueDate || null, dueIsHard: d.dueDate ? d.dueIsHard : false, plannedDate: d.plannedDate || null,
+    dueDate: d.dueDate || null, dueIsHard: d.dueDate ? d.dueIsHard : false, plannedDate: d.plannedDate || null, plannedTime: d.plannedDate && /^\d{2}:\d{2}$/.test(d.plannedTime) ? d.plannedTime : null,
     estimateMin: n(d.estimateMin), minDurationMin: n(d.minDurationMin), proofRequired: d.proofRequired,
     expectedProof: d.expectedProof.trim() || null, pillar: d.pillar || null, dependsOn: d.dependsOn,
     projectId: d.projectId || null, goalId: d.goalId || null,
@@ -86,6 +86,8 @@ export function ActionForm({ initial, others, submitLabel, onSubmit, onCancel, p
               </select></label>
             <label className="byk-field byk-field--inline"><span>Date planifiée</span>
               <input className="byk-input" type="date" value={d.plannedDate} onChange={(e) => set('plannedDate', e.target.value)} /></label>
+            {d.plannedDate && <label className="byk-field byk-field--inline"><span>Heure de démarrage prévue</span>
+              <input className="byk-input" type="time" value={d.plannedTime} onChange={(e) => set('plannedTime', e.target.value)} /></label>}
           </div>
           <div className="byk-row">
             <label className="byk-field byk-field--inline"><span>Durée estimée (min)</span>

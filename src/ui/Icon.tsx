@@ -28,6 +28,8 @@ const P: Record<string, string> = {
   // local
   bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
   pin: 'M9 4h6l-1 6 4 3H6l4-3zM12 13v8',
+  calendar: 'M4 5h16v16H4ZM4 10h16M8 3v4M16 3v4M8 14h3v3H8Z',
+  star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z',
   list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   timer: 'M10 2h4M12 8v5l3 2M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16',
   journal: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h4',

@@ -11,6 +11,7 @@ import { LEVELS, RESULT_LABEL, type Schedule } from '../domain/revision';
 import { FieldsForm, type FieldSpec } from '../ui/FieldsForm';
 import { History, LinksPanel } from '../ui/LinksPanel';
 import { Icon } from '../ui/Icon';
+import { FavoriteButton } from '../ui/FavoriteButton';
 
 const TABS = [
   { id: 'bibliotheque', label: 'Bibliothèque' },
@@ -95,16 +96,18 @@ function Library({ data, today, p, go }: { data: CData; today: string; p: URLSea
   const [status, setStatus] = useState('');
   const [level, setLevel] = useState('');
   const [prov, setProv] = useState('');
+  const [fav, setFav] = useState(false);
   const selId = p.get('c');
   const creating = p.get('nouveau') === 'concept';
   const list = data.views.filter((v) => v.c.data.status !== 'merged' || status === 'merged')
     .filter((v) => !domain || v.c.data.domain === domain)
     .filter((v) => !status ? v.c.data.status !== 'archived' : v.c.data.status === status)
+    .filter((v) => !fav || v.c.data.favorite === true)
     .filter((v) => !level || v.demonstrated === Number(level))
     .filter((v) => !prov || (prov === 'unverified' ? v.c.data.sourceUnverified === true : prov === 'nosource' ? !v.c.data.sourceId && v.c.data.sourceUnverified !== true : Boolean(v.c.data.sourceId)))
     .sort((a, b) => String(a.c.data.title).localeCompare(String(b.c.data.title), 'fr'));
   const sel = data.views.find((v) => v.c.id === selId) ?? null;
-  const filtered = Boolean(domain || status || level || prov);
+  const filtered = Boolean(domain || status || level || prov || fav);
   return (
     <>
       <div className="byk-toolbar">
@@ -115,18 +118,19 @@ function Library({ data, today, p, go }: { data: CData; today: string; p: URLSea
         <label className="byk-field byk-field--inline"><span>État</span><select className="byk-input" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Actifs et capturés</option>{Object.entries(CONCEPT_STATUS_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         <label className="byk-field byk-field--inline"><span>Niveau démontré</span><select className="byk-input" value={level} onChange={(e) => setLevel(e.target.value)}><option value="">Tous</option>{LEVEL_OPTS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select></label>
         <label className="byk-field byk-field--inline"><span>Provenance</span><select className="byk-input" value={prov} onChange={(e) => setProv(e.target.value)}><option value="">Toutes</option><option value="source">Avec source</option><option value="unverified">Non vérifiée</option><option value="nosource">Sans source</option></select></label>
+        <label className="byk-radio"><input type="checkbox" checked={fav} onChange={(e) => setFav(e.target.checked)} /> Favoris seulement</label>
       </div>
       <div className={`byk-split ${sel || creating ? 'has-detail' : ''}`}>
         <section className="byk-listpane" aria-label="Concepts">
           {list.length === 0 ? (
             <div className="byk-card"><p>{filtered ? 'Aucun concept ne correspond aux filtres.' : 'Bibliothèque vide. Crée un concept : seul le titre est obligatoire.'}</p>
-              {filtered && <button className="byk-btn" onClick={() => { setDomain(''); setStatus(''); setLevel(''); setProv(''); }}>Retirer les filtres</button>}</div>
+              {filtered && <button className="byk-btn" onClick={() => { setDomain(''); setStatus(''); setLevel(''); setProv(''); setFav(false); }}>Retirer les filtres</button>}</div>
           ) : (
             <ul className="byk-cards">{list.map((v) => {
               const nr = nextReview(v.sched);
               return (
                 <li key={v.c.id}><button className={`byk-card byk-item ${v.c.id === selId ? 'is-selected' : ''}`} onClick={() => go({ c: v.c.id })}>
-                  <strong>{String(v.c.data.title)}</strong>
+                  <strong>{v.c.data.favorite === true && <span aria-label="favori">★ </span>}{String(v.c.data.title)}</strong>
                   <span className="byk-muted byk-small">{[v.c.data.domain, CONCEPT_STATUS_LABEL[String(v.c.data.status)], `démontré ${LEVELS[v.demonstrated].split(' ')[0]}`, v.sched?.due ? 'révision due' : nr ? `prochaine ${fmtDay(nr)}` : null].filter(Boolean).join(' · ')}</span>
                 </button></li>
               );
@@ -195,6 +199,7 @@ function ConceptPanel({ v, data, today, onClose }: { v: ConceptView; data: CData
         <button className="byk-btn" onClick={onClose} aria-label="Fermer le détail"><Icon name="close" /></button>
       </div>
       <h2 className="byk-title">{String(d.title)}</h2>
+      {d.status !== 'merged' && <FavoriteButton o={c} label="ce concept" />}
       {Array.isArray(d.aliases) && (d.aliases as string[]).length > 0 && <p className="byk-muted byk-small">Alias : {(d.aliases as string[]).join(', ')}</p>}
       {d.status === 'merged' && <p className="byk-warning">Fusionné dans <Link to={`/cortex?c=${String(d.mergedInto)}`}>un autre concept</Link>. Plus aucune révision n'est prévue ici ; l'historique reste consultable.</p>}
       {dups.length > 0 && d.status !== 'merged' && <p className="byk-warning">Doublon probable : {dups.map((x) => <Link key={x.id} to={`/cortex?c=${x.id}`}>{String(x.data.title)}</Link>)}.</p>}
@@ -354,7 +359,7 @@ function Sources({ data, p, go }: { data: CData; p: URLSearchParams; go: Go }) {
         <section className="byk-listpane">
           {data.sources.length === 0 ? <div className="byk-card"><p>Aucune source. Livres, articles, cours, vidéos : enregistre-les par lien ou référence.</p></div> : (
             <ul className="byk-cards">{data.sources.map((s) => <li key={s.id}><button className={`byk-card byk-item ${s.id === selId ? 'is-selected' : ''}`} onClick={() => go({ s: s.id })}>
-              <strong>{String(s.data.title)}</strong><span className="byk-muted byk-small">{kindLabel(s.data.kind)}{s.data.author ? ` · ${String(s.data.author)}` : ''}</span></button></li>)}</ul>
+              <strong>{s.data.favorite === true && <span aria-label="favori">★ </span>}{String(s.data.title)}</strong><span className="byk-muted byk-small">{kindLabel(s.data.kind)}{s.data.author ? ` · ${String(s.data.author)}` : ''}</span></button></li>)}</ul>
           )}
         </section>
         {creating ? (
@@ -366,6 +371,7 @@ function Sources({ data, p, go }: { data: CData; p: URLSearchParams; go: Go }) {
             {editing ? <FieldsForm fields={SOURCE_FIELDS} initial={sel.data} submitLabel="Enregistrer" onCancel={() => setEditing(false)} onSubmit={async (d) => { await repo.updateWithHistory(sel.id, d, 'Modifiée'); setEditing(false); }} /> : (
               <>
                 <h2 className="byk-title">{String(sel.data.title)}</h2>
+                <FavoriteButton o={sel} label="cette source" />
                 <dl className="byk-dl">
                   <dt>Auteur</dt><dd>{sel.data.author ? String(sel.data.author) : 'Inconnu'}</dd>
                   <dt>Référence</dt><dd>{sel.data.url ? (/^https?:\/\//.test(String(sel.data.url)) ? <a href={String(sel.data.url)} target="_blank" rel="noopener noreferrer">{String(sel.data.url)}</a> : String(sel.data.url)) : '—'}</dd>

@@ -5,6 +5,7 @@ import { SyncEngine, type SyncStatus } from '../sync/engine';
 import { SupabaseTransport } from '../sync/supabaseTransport';
 import { supabase } from '../auth/supabase';
 import { flushUploads } from './attachments';
+import { watchServerChanges } from '../sync/realtime';
 
 interface Ctx {
   userId: string;
@@ -61,7 +62,10 @@ export function AppProvider({ userId, email, hasSession, children }: { userId: s
     const iv = setInterval(run, PERIODIC_MS);
     // Rattrapage lorsque la session se renouvelle (ex. après reconnexion).
     const { data: sub } = supabase.auth.onAuthStateChange((evt) => { if (evt === 'SIGNED_IN' || evt === 'TOKEN_REFRESHED') run(); });
+    // Temps réel : changement venu d'un autre appareil → PULL quasi immédiat (seulement avec une session serveur).
+    const offRealtime = value.online ? watchServerChanges(supabase, value.userId, run) : () => undefined;
     return () => {
+      offRealtime();
       offWrite(); clearTimeout(t); clearInterval(iv);
       window.removeEventListener('online', run);
       window.removeEventListener('offline', onOffline);

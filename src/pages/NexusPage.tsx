@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../core/AppContext';
-import { useObjects, usePrismeCtx, useToday } from '../core/hooks';
+import { useNatural, useObjects, usePrismeCtx, useToday } from '../core/hooks';
 import { FUNCTIONS } from '../core/labels';
 import type { Data } from '../core/types';
 import { download } from '../core/exporter';
-import { CATEGORIES, CONTEXT_KINDS, OP_LABEL, applyProposal, assess, buildPackage, parseResponse, recordImport, type Category, type Op, type ParsedResponse, type Proposal, type Verdict } from '../core/nexus';
+import { CATEGORIES, CONTEXT_KINDS, OP_LABEL, applyProposal, blockedOf, exportsWith, assess, buildPackage, parseResponse, recordImport, type Category, type Op, type ParsedResponse, type Proposal, type Verdict } from '../core/nexus';
 import { addDays, fmtDay } from '../domain/dates';
 import { fmtDateTime } from '../ui/format';
 
@@ -42,9 +42,22 @@ function Export() {
   const [inc, setInc] = useState<Category[]>(CATEGORIES.filter((c) => c.default).map((c) => c.id));
   const [out, setOut] = useState<{ md: string; json: string; id: string } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const coreSetting = useNatural('setting', 'core');
+  const exchanges = useObjects('core_exchange');
+  const [blockMsg, setBlockMsg] = useState<string | null>(null);
+  const blocked = blockedOf(coreSetting);
   if (!ctx || !goals || !projects || !concepts || !thoughts || !decisions || !principles || !entries) return <p className="byk-muted">Chargement…</p>;
   const x = { goals, projects, concepts, thoughts, decisions, principles, entries };
-  const preview = buildPackage({ kind, from, to, question, include: inc, goalId: goalId || null }, ctx, x);
+  const preview = buildPackage({ kind, from, to, question, include: inc, goalId: goalId || null, blocked }, ctx, x);
+  const toggleBlock = (c: Category, on: boolean) => {
+    const next = on ? [...new Set([...blocked, c])] : blocked.filter((b) => b !== c);
+    void repo.upsertNatural('setting', 'core', { blocked: next });
+    if (on) {
+      const old = exportsWith(exchanges ?? [], c).length;
+      const label = CATEGORIES.find((k) => k.id === c)?.label ?? c;
+      setBlockMsg(`« ${label} » ne sera plus incluse dans aucun nouveau contexte.${old ? ` Attention : ${old} contexte(s) déjà exporté(s) la contenaient. Ils restent là où tu les as collés ou téléchargés ; BYAKUGAN ne peut pas les retirer.` : ''}`);
+    } else setBlockMsg(null);
+  };
   const counts = Object.entries(preview.pkg.data as Record<string, unknown>).map(([k, v]) => `${k} : ${Array.isArray(v) ? v.length : 'résumé'}`);
   const setKindAndPeriod = (k: string) => { setKind(k); const d = CONTEXT_KINDS.find((c) => c.id === k)?.days ?? 30; setFrom(addDays(today, -(d - 1))); setTo(today); };
   return (
@@ -58,14 +71,19 @@ function Export() {
         </div>
         <label className="byk-field"><span>Question posée à CORE</span><textarea className="byk-input" rows={2} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ex. Qu'est-ce qui a freiné ma régularité cette semaine ?" /></label>
         <fieldset className="byk-fieldset"><legend>Données partagées</legend>
-          {CATEGORIES.map((c) => <label key={c.id} className="byk-radio"><input type="checkbox" checked={inc.includes(c.id)} onChange={(e) => setInc(e.target.checked ? [...inc, c.id] : inc.filter((i) => i !== c.id))} /> {c.label}{!c.default ? ' (exclu par défaut)' : ''}</label>)}
+          {CATEGORIES.map((c) => <label key={c.id} className="byk-radio"><input type="checkbox" disabled={blocked.includes(c.id)} checked={inc.includes(c.id) && !blocked.includes(c.id)} onChange={(e) => setInc(e.target.checked ? [...inc, c.id] : inc.filter((i) => i !== c.id))} /> {c.label}{blocked.includes(c.id) ? ' (accès désactivé)' : !c.default ? ' (exclu par défaut)' : ''}</label>)}
         </fieldset>
+        <details className="byk-more"><summary>Accès de CORE par catégorie ({blocked.length} désactivée(s))</summary>
+          <p className="byk-small byk-muted">Une catégorie désactivée est exclue de tout nouveau contexte, même cochée par erreur.</p>
+          <div className="byk-fieldset--col">{CATEGORIES.map((c) => <label key={c.id} className="byk-radio"><input type="checkbox" checked={blocked.includes(c.id)} onChange={(e) => toggleBlock(c.id, e.target.checked)} /> Désactiver : {c.label}</label>)}</div>
+          {blockMsg && <p className="byk-warning" role="status">{blockMsg}</p>}
+        </details>
         {(inc.includes('finance') || inc.includes('body')) && <p className="byk-warning">Tu inclus des données {[inc.includes('finance') && 'financières', inc.includes('body') && 'physiques'].filter(Boolean).join(' et ')} détaillées. Elles seront lisibles par le service qui reçoit ce texte.</p>}
         <p className="byk-small">Aperçu : {counts.join(' · ') || 'aucune donnée'}{preview.pkg.missing.length ? ` · ${preview.pkg.missing.length} donnée(s) manquante(s) signalée(s)` : ''}</p>
         <button className="byk-btn byk-btn--primary" onClick={() => {
-          const r = buildPackage({ kind, from, to, question, include: inc, goalId: goalId || null }, ctx, x);
+          const r = buildPackage({ kind, from, to, question, include: inc, goalId: goalId || null, blocked }, ctx, x);
           setOut({ md: r.markdown, json: JSON.stringify(r.pkg, null, 2), id: r.pkg.packageId });
-          void repo.create('core_exchange', { direction: 'out', packageId: r.pkg.packageId, kind, from, to, question: question.trim() || null, included: inc, generatedAt: r.pkg.generatedAt });
+          void repo.create('core_exchange', { direction: 'out', packageId: r.pkg.packageId, kind, from, to, question: question.trim() || null, included: r.pkg.consent.included, generatedAt: r.pkg.generatedAt });
           setMsg(null);
         }}>Générer le contexte</button>
       </section>

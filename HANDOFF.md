@@ -14,12 +14,14 @@
 - `npm run test:all` doit rester vert avant chaque push.
 
 ## Environnements
-- Supabase : projet `byakugan` (`jupdwgskmfpgrffbhctt`), migrations 0001–0005 appliquées (0005 = bucket `attachments` et ses politiques), fonction `byk-notify` déployée.
+- Supabase : projet `byakugan` (`jupdwgskmfpgrffbhctt`), migrations 0001–0007 appliquées (0005 = bucket `attachments` ; 0006 = type `cycle` ; 0007 = publication Realtime de `objects`), fonction `byk-notify` déployée.
 - Variables : `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (voir `.env.example`).
 - Branche de travail : voir l'historique git.
 
 ## Prochaine étape
-Les Lots 0 à 5 sont livrés. Suite : recette sur le Fold7 physique (liste en fin de TEST_REPORT.md), puis compléments et P1 listés dans ROADMAP.md, en commençant par ce que la recette révèle.
+Lots 0 à 5 et compléments (v0.7.0) livrés. Suite : recette sur le Fold7 physique (liste en fin de TEST_REPORT.md), puis « Compléments restants » et P1 de ROADMAP.md.
+
+Cycles : logique pure dans `src/domain/cycle.ts`, flux dans `src/core/cycle.ts`, écran `src/pages/CyclePage.tsx` ; les faits de période sont dans `periodFacts` (`src/core/prisme.ts`), partagés avec les bilans hebdomadaire et mensuel. Temps réel : `src/sync/realtime.ts` (signal seulement).
 
 Import/restauration (Lot 5) : `src/core/importer.ts` (`planImport` ne fait que lire, `applyImport` écrit dans une transaction via `repo.batch`). Pièces jointes : `src/core/attachments.ts` ; `flushUploads` est appelé après chaque synchro dans `AppContext`. Tests navigateur : `tests/browser/fixture.mjs` fabrique une sauvegarde synthétique marquée `[TEST]` (jamais dans la base personnelle).
 

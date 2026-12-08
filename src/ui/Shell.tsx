@@ -51,7 +51,10 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="byk-shell">
       <a className="byk-skip" href="#main">Aller au contenu</a>
       <nav className="byk-rail" aria-label="Navigation principale">
-        <div className="byk-brand"><span className="byk-heading">Byakugan</span></div>
+        <div className="byk-brand">
+          {/* Marque du pack V2 (logo-mark.svg), en ligne pour suivre la couleur du thème. */}
+          <svg className="byk-brand__mark" viewBox="0 0 96 64" fill="none" aria-hidden="true"><g stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 32 Q48 -3 86 29" /><path d="M86 35 Q48 67 10 32" /><circle cx="48" cy="32" r="12.2" /></g></svg>
+          <span className="byk-heading">Byakugan</span></div>
         {RAIL.map((r) => (
           <NavLink key={r.to} to={r.to} end={r.end} className="byk-rail__link">
             <Icon name={r.icon} /> <span>{r.label}</span>

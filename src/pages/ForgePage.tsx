@@ -8,7 +8,7 @@ import { usedValues, convertThoughtToConcept } from '../core/cortex';
 import { convertThoughtToProject } from '../core/horizon';
 import { convertThoughtToAction } from '../core/triage';
 import {
-  DECISION_STATUS, OUTCOME_LABEL, REASONING_FIELDS, THOUGHT_KIND_FIELDS, convertThoughtToDecision, decisionsDue, recordBlockers, recordDecision, reviewDecision, reviseDecision, updateDecision,
+  DECISION_STATUS, OUTCOME_LABEL, REASONING_FIELDS, THOUGHT_KIND_FIELDS, applyMove, convertThoughtToDecision, movePlan, decisionsDue, recordBlockers, recordDecision, reviewDecision, reviseDecision, updateDecision,
 } from '../core/forge';
 import { hrefOf } from '../core/links';
 import { fmtDay } from '../domain/dates';
@@ -19,6 +19,7 @@ import { History, LinksPanel } from '../ui/LinksPanel';
 import { Icon } from '../ui/Icon';
 
 const BOARD = THOUGHT_STATES.filter((s) => s.id !== 'inbox');
+const boardOrder = (a: LocalObject, b: LocalObject) => (Number(a.data.order ?? 1e9) - Number(b.data.order ?? 1e9)) || b.createdAt.localeCompare(a.createdAt);
 const tagsOf = (o: LocalObject) => (Array.isArray(o.data.tags) ? (o.data.tags as string[]) : []);
 const tTitle = (o: LocalObject) => String(o.data.title || o.data.text || '').split('\n')[0];
 
@@ -55,9 +56,22 @@ function Ideas({ thoughts }: { thoughts: LocalObject[] }) {
   const sel = thoughts.find((t) => t.id === selId) ?? null;
   const pool = thoughts.filter((t) => t.data.status !== 'inbox')
     .filter((t) => !kind || t.data.captureType === kind).filter((t) => !tag || tagsOf(t).includes(tag)).filter((t) => !coll || t.data.collection === coll);
-  const order = (a: LocalObject, b: LocalObject) => (Number(a.data.order ?? 1e9) - Number(b.data.order ?? 1e9)) || b.createdAt.localeCompare(a.createdAt);
+  const order = boardOrder;
   const allTags = [...new Set(thoughts.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'fr'));
   const inbox = thoughts.filter((t) => t.data.status === 'inbox').length;
+  const { repo } = useApp();
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const [moveMsg, setMoveMsg] = useState<string | null>(null);
+  // Le plan porte sur toute la colonne (filtres ignorés) pour ne jamais créer d'ordre en double avec des cartes masquées.
+  const drop = (toStatus: string, beforeId: string | null) => {
+    const moved = thoughts.find((t) => t.id === drag);
+    setDrag(null); setOver(null);
+    if (!moved || beforeId === moved.id) return;
+    const column = thoughts.filter((t) => t.data.status === toStatus && !t.data.trashedAt).sort(order);
+    const label = BOARD.find((c) => c.id === toStatus)?.label ?? toStatus;
+    void applyMove(repo, movePlan(column, moved, toStatus, beforeId), moved.id, label).then(() => setMoveMsg(`« ${tTitle(moved).slice(0, 60)} » déplacée dans ${label}.`));
+  };
   return (
     <>
       <div className="byk-row">
@@ -71,11 +85,15 @@ function Ideas({ thoughts }: { thoughts: LocalObject[] }) {
           {BOARD.map((col) => {
             const items = pool.filter((t) => t.data.status === col.id).sort(order);
             return (
-              <section key={col.id} className="byk-board__col" aria-label={col.label}>
+              <section key={col.id} className={`byk-board__col ${over === `col:${col.id}` ? 'is-over' : ''}`} aria-label={col.label}
+                onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(`col:${col.id}`); } }} onDragLeave={() => setOver(null)} onDrop={(e) => { e.preventDefault(); drop(col.id, null); }}>
                 <h2 className="byk-sub">{col.label} <span className="byk-muted">({items.length})</span></h2>
                 {items.length === 0 ? <p className="byk-muted byk-small">Vide.</p> : (
                   <ul className="byk-cards">{items.map((t) => (
-                    <li key={t.id}><button className={`byk-card byk-item ${t.id === selId ? 'is-selected' : ''}`} onClick={() => setP({ t: t.id })}>
+                    <li key={t.id} draggable onDragStart={(e) => { setDrag(t.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.id); }} onDragEnd={() => { setDrag(null); setOver(null); }}
+                      onDragOver={(e) => { if (drag && drag !== t.id) { e.preventDefault(); e.stopPropagation(); setOver(t.id); } }}
+                      onDrop={(e) => { e.preventDefault(); e.stopPropagation(); drop(col.id, t.id); }}
+                      className={`${over === t.id ? 'byk-drop-before' : ''} ${drag === t.id ? 'is-dragging' : ''}`}><button className={`byk-card byk-item ${t.id === selId ? 'is-selected' : ''}`} onClick={() => setP({ t: t.id })}>
                       <span className="byk-clamp">{tTitle(t)}</span>
                       <span className="byk-muted byk-small">{[captureTypeLabel(t.data.captureType), t.data.collection as string, ...tagsOf(t).map((x) => `#${x}`)].filter(Boolean).join(' · ')}
                         {t.data.deferredUntil ? ` · jusqu'au ${fmtDay(String(t.data.deferredUntil))}` : ''}</span>
@@ -84,6 +102,8 @@ function Ideas({ thoughts }: { thoughts: LocalObject[] }) {
               </section>
             );
           })}
+          <p className="byk-muted byk-small">Glisse une carte vers une colonne ou avant une autre carte. Au clavier ou au doigt : ouvre la carte et utilise « Déplacer ».</p>
+          {moveMsg && <p className="byk-small" role="status">{moveMsg}</p>}
         </section>
         {sel && <ThoughtPanel key={sel.id} t={sel} thoughts={thoughts} onClose={() => setP({})} />}
       </div>
@@ -121,6 +141,19 @@ function ThoughtPanel({ t, thoughts, onClose }: { t: LocalObject; thoughts: Loca
       <fieldset className="byk-fieldset"><legend>État</legend>
         {THOUGHT_STATES.map((st) => <label key={st.id} className="byk-radio"><input type="radio" name={`fs-${t.id}`} checked={t.data.status === st.id} onChange={() => void repo.updateWithHistory(t.id, { status: st.id }, `Classée : ${st.label}`)} /> {st.label}</label>)}
       </fieldset>
+      {t.data.status !== 'inbox' && (() => {
+        const column = thoughts.filter((x) => x.data.status === t.data.status && !x.data.trashedAt).sort(boardOrder);
+        const i = column.findIndex((x) => x.id === t.id);
+        const st = String(t.data.status);
+        const label = THOUGHT_STATES.find((s) => s.id === st)?.label ?? st;
+        return (
+          <div className="byk-toolbar" role="group" aria-label="Déplacer dans la colonne">
+            <span className="byk-small">Déplacer : position {i + 1}/{column.length}</span>
+            <button type="button" className="byk-btn byk-btn--sm" disabled={i <= 0} onClick={() => void applyMove(repo, movePlan(column, t, st, column[i - 1].id), t.id, label)}>Monter</button>
+            <button type="button" className="byk-btn byk-btn--sm" disabled={i >= column.length - 1} onClick={() => void applyMove(repo, movePlan(column, t, st, column[i + 2]?.id ?? null), t.id, label)}>Descendre</button>
+          </div>
+        );
+      })()}
       {t.data.convertedTo ? <p>Convertie : <Link to={hrefOf({ id: String(t.data.convertedTo), type: String(t.data.convertedType ?? 'action') }) ?? '/'}>ouvrir</Link>. Le texte original reste ici.</p> : (
         <div>
           <p className="byk-small">Convertir (crée un brouillon relié, sans obligation) :</p>

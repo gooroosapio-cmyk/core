@@ -46,4 +46,4 @@ Enregistré localement · Hors connexion · n en attente · Synchronisation en c
 ## Limites connues
 - Une PWA fermée ne se synchronise pas : la reprise a lieu à la prochaine ouverture.
 - Les champs sont fusionnés au premier niveau de `data` ; un tableau est un champ entier.
-- Le temps réel (Supabase Realtime) n'est pas encore branché : la mise à jour entre appareils se fait aux déclencheurs ci-dessus.
+- Temps réel (v0.7.0) : la table `objects` est publiée pour Supabase Realtime ; un message reçu pour ce compte (RLS) ne sert que de **signal** et déclenche un PULL après 0,8 s (regroupement). Le contenu du message n'est jamais appliqué : curseur, conflits et idempotence restent ceux de `byk_pull`. Si le canal échoue, les déclencheurs ci-dessus suffisent.

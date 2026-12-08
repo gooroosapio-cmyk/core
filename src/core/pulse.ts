@@ -2,7 +2,7 @@ import { naturalId, type Repo } from '../db/repo';
 import type { Data, LocalObject } from './types';
 import { addDays } from '../domain/dates';
 import {
-  ruleFromData, dropoutDays, rates, slotState, slotsInRange, streak, isRestDay, inPause,
+  ruleFromData, dropoutDays, rates, slotState, slotsInRange, streak, isRestDay, inPause, levelFor,
   type Levels, type OccStatus, type QuotaEvent, type RoutineRule, type Slot, type SlotState, type Version,
 } from '../domain/rhythm';
 
@@ -76,3 +76,37 @@ export function dropout(views: RoutineView[], today: string): number {
 }
 
 export { isRestDay, inPause };
+
+/**
+ * Séance Body liée à une routine : compte comme une occurrence de cette routine (taux et séries de PULSE).
+ * Quota hebdomadaire → séance de la semaine ; sinon → premier créneau du jour encore non renseigné.
+ * Routine à niveaux : niveau déduit de la durée seulement si l'unité est la minute ; sinon rien n'est inventé.
+ * Un créneau déjà renseigné n'est jamais écrasé (une correction exige un motif dans PULSE).
+ */
+export async function countWorkoutForRoutine(repo: Repo, routine: LocalObject, date: string, durationMin: number | null, workoutId: string): Promise<{ ok: boolean; message: string }> {
+  const title = String(routine.data.title ?? 'la routine');
+  const occ = (await repo.list('occurrence')).filter((x) => x.data.routineId === routine.id);
+  const [view] = evaluate([routine], occ, date, date);
+  if (!view) return { ok: false, message: `« ${title} » n'est pas active : séance enregistrée sans être comptée.` };
+  if (inPause(view.rule, date)) return { ok: false, message: `« ${title} » est en pause ce jour-là : séance non comptée.` };
+  const week = view.slots.find((s) => s.slot.week && s.slot.date <= date && s.slot.end >= date);
+  if (week) {
+    const quota = view.rule.versions.find((v) => v.from <= date && v.cadence.kind === 'quota');
+    const distinct = quota && quota.cadence.kind === 'quota' ? quota.cadence.distinctDays : false;
+    try {
+      const id = await logQuotaEvent(repo, routine, week.slot, date, view.events, distinct);
+      await repo.update(id, { workoutId });
+      return { ok: true, message: `Séance comptée pour « ${title} » (semaine du ${week.slot.date}).` };
+    } catch (x) { return { ok: false, message: `Séance enregistrée, non comptée : ${(x as Error).message}` }; }
+  }
+  const slot = view.slots.find((s) => !s.slot.week && s.slot.date === date && !s.rec?.data.status && s.state !== 'rest' && s.state !== 'paused');
+  if (!slot) return { ok: false, message: `Aucun créneau libre de « ${title} » ce jour-là (repos ou déjà renseigné) : séance enregistrée sans être comptée.` };
+  const lv = view.rule.levels;
+  let status: OccStatus | null = null;
+  if (lv.binary) status = 'done';
+  else if (durationMin != null && /^min/i.test(lv.unit ?? '')) status = levelFor(lv, durationMin);
+  if (!status) return { ok: false, message: `« ${title} » se mesure en ${lv.unit ?? 'niveaux'} : valide l'occurrence dans PULSE (séance enregistrée).` };
+  const id = await recordOccurrence(repo, routine, slot.slot, { status, quantity: lv.binary ? null : durationMin, note: 'Séance Body' });
+  await repo.update(id, { workoutId });
+  return { ok: true, message: `Séance comptée pour « ${title} ».` };
+}

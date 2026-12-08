@@ -34,14 +34,23 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number]['id'];
 
-export interface ExportInput { kind: string; from: string; to: string; question: string; include: Category[]; goalId?: string | null }
+export interface ExportInput { kind: string; from: string; to: string; question: string; include: Category[]; goalId?: string | null; blocked?: Category[] }
+
+/** Catégories dont l'accès CORE est désactivé (réglage `setting:core`, T50) : exclues de tout nouveau paquet. */
+export const blockedOf = (setting: LocalObject | null | undefined): Category[] =>
+  Array.isArray(setting?.data.blocked) ? (setting!.data.blocked as string[]).filter((c): c is Category => CATEGORIES.some((x) => x.id === c)) : [];
+
+/** Contextes déjà exportés qui contenaient une catégorie : ils restent chez le destinataire (avertissement T50). */
+export const exportsWith = (exchanges: LocalObject[], cat: Category) =>
+  exchanges.filter((e) => e.data.direction === 'out' && Array.isArray(e.data.included) && (e.data.included as string[]).includes(cat));
 export interface Extra { goals: LocalObject[]; projects: LocalObject[]; concepts: LocalObject[]; thoughts: LocalObject[]; decisions: LocalObject[]; principles: LocalObject[]; entries: LocalObject[] }
 
 const ref = (o: LocalObject, fields: string[]) => ({ id: o.id, type: o.type, version: o.updatedAt, ...Object.fromEntries(fields.filter((f) => o.data[f] != null && o.data[f] !== '').map((f) => [f, o.data[f]])) });
 const inR = (d: unknown, from: string, to: string) => typeof d === 'string' && d.slice(0, 10) >= from && d.slice(0, 10) <= to;
 
 export function buildPackage(input: ExportInput, ctx: PrismeCtx, x: Extra, now = new Date()): { pkg: Pkg & Record<string, unknown>; markdown: string } {
-  const inc = new Set(input.include);
+  const blocked = new Set(input.blocked ?? []);
+  const inc = new Set(input.include.filter((c) => !blocked.has(c)));
   const { from, to } = input;
   const data: Record<string, unknown> = {};
   const missing: string[] = [];

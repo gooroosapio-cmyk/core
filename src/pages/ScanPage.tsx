@@ -21,6 +21,7 @@ const TYPES = [
   { id: 'skill', label: 'Compétences', field: 'title' },
   { id: 'vision', label: 'Visions', field: 'title' },
   { id: 'goal', label: 'Objectifs', field: 'title' },
+  { id: 'cycle', label: 'Cycles', field: 'title' },
   { id: 'project', label: 'Projets', field: 'title' },
   { id: 'milestone', label: 'Jalons', field: 'title' },
   { id: 'decision', label: 'Décisions', field: 'title' },
@@ -56,20 +57,22 @@ export function ScanPage() {
   const pillar = p.get('pilier') ?? '';
   const since = p.get('depuis') ?? '';
   const trash = p.get('corbeille') === '1';
+  const fav = p.get('favoris') === '1';
   const set = (k: string, v: string) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); setP(n, { replace: true }); };
-  const filtered = Boolean(type || pillar || since || trash);
+  const filtered = Boolean(type || pillar || since || trash || fav);
 
   const results = useLiveQuery(async () => {
-    if (!q.trim()) return [];
+    if (!q.trim() && !fav) return [];
     const lists = await Promise.all(TYPES.filter((t) => !type || t.id === type).map((t) => repo.list(t.id, { includeTrashed: trash })));
     return lists.flat()
       .filter((o) => (trash ? Boolean(o.data.trashedAt) : true))
       .filter((o) => !pillar || o.data.pillar === pillar)
       .filter((o) => !since || o.updatedAt.slice(0, 10) >= since)
-      .filter((o) => matches(textOf(o), q))
+      .filter((o) => !fav || o.data.favorite === true)
+      .filter((o) => !q.trim() || matches(textOf(o), q))
       .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
       .slice(0, 100);
-  }, [repo, q, type, pillar, since, trash]);
+  }, [repo, q, type, pillar, since, trash, fav]);
 
   return (
     <div className="byk-stack">
@@ -89,12 +92,13 @@ export function ScanPage() {
               <option value="">Tous</option>{PILLARS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
           <label className="byk-field byk-field--inline"><span>Modifié depuis</span>
             <input className="byk-input" type="date" value={since} onChange={(e) => set('depuis', e.target.value)} /></label>
+          <label className="byk-radio"><input type="checkbox" checked={fav} onChange={(e) => set('favoris', e.target.checked ? '1' : '')} /> Favoris</label>
           <label className="byk-radio"><input type="checkbox" checked={trash} onChange={(e) => set('corbeille', e.target.checked ? '1' : '')} /> Corbeille</label>
         </div>
       </form>
-      {!q.trim() ? <p className="byk-muted">Saisis un terme pour lancer la recherche.</p> : results === undefined ? <p className="byk-muted">Recherche…</p> : results.length === 0 ? (
+      {!q.trim() && !fav ? <p className="byk-muted">Saisis un terme pour lancer la recherche, ou coche « Favoris ».</p> : results === undefined ? <p className="byk-muted">Recherche…</p> : results.length === 0 ? (
         <div className="byk-card">
-          <p>Aucun résultat pour « {q} ».</p>
+          <p>{q.trim() ? `Aucun résultat pour « ${q} ».` : 'Aucun favori.'}</p>
           {filtered && <button className="byk-btn" onClick={() => setP({ q })}>Retirer les filtres</button>}
         </div>
       ) : (

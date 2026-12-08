@@ -130,3 +130,21 @@ export async function addMeasure(repo: Repo, v: LocalObject, input: { date: stri
 export const monthOf = (d: string) => d.slice(0, 7);
 export const prevMonth = (m: string) => { const [y, mo] = m.split('-').map(Number); const p = new Date(Date.UTC(y, mo - 2, 1)); return p.toISOString().slice(0, 7); };
 export const addMonthDays = addDays;
+
+/** Faits calculés d'une période (bilans hebdomadaire, mensuel et de cycle). */
+export function periodFacts(ctx: PrismeCtx, from: string, to: string) {
+  const inR = (d: unknown) => typeof d === 'string' && d.slice(0, 10) >= from && d.slice(0, 10) <= to;
+  const sessions = ctx.sessions.filter((s) => s.data.state !== 'running' && s.data.state !== 'paused' && inR(s.data.effectiveDate ?? s.data.startedAt));
+  const views = evaluate(ctx.routines, ctx.occurrences, ctx.today, to);
+  const st = views.flatMap((v) => v.slots.filter((s) => !s.slot.week && s.slot.date >= from && s.slot.date <= to && s.slot.date <= ctx.today).map((s) => ({ date: s.slot.date, state: s.state, countsMinimal: v.rule.countsMinimal })));
+  const ok = st.filter((s) => ['standard', 'advanced', 'done'].includes(s.state) || (s.countsMinimal && s.state === 'minimal')).length;
+  const due = st.filter((s) => !['rest', 'paused', 'cancelled', 'upcoming', 'due'].includes(s.state)).length;
+  const unknown = st.filter((s) => s.state === 'unknown').length;
+  return {
+    minutes: Math.round(sessions.reduce((n, s) => n + Number(s.data.effectiveSec ?? 0), 0) / 60), sessions: sessions.length,
+    actionsDone: ctx.actions.filter((a) => inR(a.data.completedAt)).map((a) => String(a.data.title)),
+    routines: due === 0 ? null : { ok, due, unknown },
+    reviews: ctx.reviewLogs.filter((l) => inR(l.data.date)).length,
+    proofs: ctx.proofs.filter((p) => inR(p.data.date) && p.data.status !== 'rejected').length,
+  };
+}

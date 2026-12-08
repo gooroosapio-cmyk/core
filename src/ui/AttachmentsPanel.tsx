@@ -37,7 +37,7 @@ export function AttachmentsPanel({ obj }: { obj: LocalObject }) {
       <ul className="byk-list byk-list--plain">
         {(items ?? []).map(({ a, st }) => (
           <li key={a.id} className="byk-linkrow">
-            <span><strong>{String(a.data.name)}</strong> <span className="byk-muted byk-small">{size(Number(a.data.size ?? 0))} · {STATE[st]}</span></span>
+            <span><strong>{String(a.data.name)}</strong> <span className="byk-muted byk-small">{a.data.note ? `${String(a.data.note)} · ` : ''}{size(Number(a.data.size ?? 0))} · {STATE[st]}</span></span>
             {st !== 'missing' && <button className="byk-btn byk-btn--ghost byk-btn--sm" disabled={busy === a.id} onClick={() => void run(a.id, async () => { download(String(a.data.name), await fileOf(repo, supabase, a)); })}>{st === 'remote' ? 'Télécharger' : 'Ouvrir'}</button>}
             <button className="byk-btn byk-btn--ghost byk-btn--sm" aria-label={`Supprimer définitivement ${String(a.data.name)}`} disabled={busy === a.id}
               onClick={() => { if (window.confirm(`Supprimer définitivement « ${String(a.data.name)} » ? Le fichier sera effacé de cet appareil et du stockage en ligne.`)) void run(a.id, () => removeAttachment(repo, supabase, a)); }}>Supprimer</button>

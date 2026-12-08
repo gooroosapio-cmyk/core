@@ -172,3 +172,13 @@ body{overflow-x:hidden}
 .byk-timeline{padding:0;margin:0}
 .byk-codex{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start}
 .byk-pre-block{white-space:pre-wrap;font-family:ui-monospace,monospace;font-size:.8rem;max-height:320px;overflow:auto;background:var(--byk-bg);border:1px solid var(--byk-line);border-radius:8px;padding:8px}
+.byk-sep{border-top:1px solid var(--byk-line,rgba(127,127,127,.25));padding-top:12px}
+.byk-input--num{width:6em}
+.byk-fav.is-on{border-color:var(--byk-accent);color:var(--byk-accent)}
+.byk-fav.is-on svg{fill:currentColor}
+.byk-board__col.is-over{outline:2px dashed var(--byk-accent);outline-offset:4px;border-radius:12px}
+.byk-drop-before{box-shadow:0 -3px 0 var(--byk-accent);border-radius:4px}
+.is-dragging{opacity:.5}
+[draggable="true"]{cursor:grab}
+.byk-brand{display:flex;align-items:center;gap:10px}
+.byk-brand__mark{width:36px;height:24px;flex:none;color:var(--byk-ink)}

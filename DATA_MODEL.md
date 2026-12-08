@@ -116,3 +116,16 @@ Les valeurs, couvertures, taux, épisodes de reprise et dérivés financiers PRI
 Base locale Dexie **version 2** : table `blobs` (`id` = id de la pièce jointe, `blob`, `state` ∈ `pending|synced`, `updatedAt`) ; le fichier n'est jamais dans `objects` ni dans la file de synchro. Stockage serveur : bucket privé Supabase Storage `attachments` (10 Mo), politiques limitant lecture, écriture et suppression au dossier `auth.uid()`.
 
 Export `byakugan-export` v1 : champ `attachments {files: "non inclus", count, uploaded, onlyOnThisDevice}` ajouté ; l'import l'ignore. Import d'un autre compte : nouvel identifiant = UUID v5 de `<compte>|restore|<ancien id>` (ou clé métier recalculée), anciens identifiants réécrits dans les champs et les clés métier.
+
+### Compléments (v0.7.0)
+| Type | Clé métier | Champs |
+|---|---|---|
+| `cycle` (O40) | — | `title`, `intention`, `start` (choisie, null en brouillon), `end` (= départ + 89 j), `length` (90), `phases[] {name, fromDay, toDay, focus}`, `status` ∈ `draft|active|closed|abandoned`, `main`, `activatedAt`, `closedAt`, `closeReason`, `history` |
+| `goal` (ajout) | — | `cycleId` (un cycle au plus) |
+| `journal` (bilan de cycle) | `cycle:<cycleId>` | `kind: cycle`, `cycleId`, `from`, `to`, `progress`, `resources`, `relevance`, `obstacles`, `next`, `goalDecisions {goalId: continue|reduce|extend|suspend|abandon|achieved}`, `validatedAt`, `date`, `factsSnapshot`, `goalsSnapshot[]`, `versions[]` |
+| `proof` (ajout) | — | `hasFile`, `attachmentId` ; `attachment` : `note: "Preuve de clôture"`, `proofId` |
+| `knowledge`, `source` (ajout) | — | `favorite` (booléen) |
+| `occurrence` (ajout) | — | `workoutId` (séance Body comptée) ; `journal` séance : `countedOccurrence` |
+| `setting` | `core` | `blocked[]` : catégories NEXUS désactivées |
+
+Serveur : type `cycle` ajouté à `byk_allowed_types()` (migration `20261209000001`) ; `objects` publiée pour Realtime (`20261209000002`).

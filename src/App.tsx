@@ -16,6 +16,7 @@ const PrismePage = lazy(() => import('./pages/PrismePage').then((m) => ({ defaul
 const CodexPage = lazy(() => import('./pages/CodexPage').then((m) => ({ default: m.CodexPage })));
 const NexusPage = lazy(() => import('./pages/NexusPage').then((m) => ({ default: m.NexusPage })));
 const EngramPage = lazy(() => import('./pages/EngramPage').then((m) => ({ default: m.EngramPage })));
+const CyclePage = lazy(() => import('./pages/CyclePage').then((m) => ({ default: m.CyclePage })));
 const BackupPage = lazy(() => import('./pages/BackupPage').then((m) => ({ default: m.BackupPage })));
 const ActionsPage = lazy(() => import('./pages/ActionsPage').then((m) => ({ default: m.ActionsPage })));
 const SessionPage = lazy(() => import('./pages/SessionPage').then((m) => ({ default: m.SessionPage })));
@@ -73,6 +74,7 @@ export function App() {
             <Route path="/bilan" element={<BilanPage />} />
             <Route path="/scan" element={<ScanPage />} />
             <Route path="/horizon" element={<HorizonPage />} />
+            <Route path="/cycle" element={<CyclePage />} />
             <Route path="/cortex" element={<CortexPage />} />
             <Route path="/cortex/rappel" element={<RecallPage />} />
             <Route path="/forge" element={<ForgePage />} />

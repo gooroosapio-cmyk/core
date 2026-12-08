@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../core/AppContext';
+import { position as cyclePosition } from '../domain/cycle';
 import { useActions, useActiveSession, useNatural, useObjects, usePulse, useToday } from '../core/hooks';
 import { recordOccurrence } from '../core/pulse';
 import { decisionsDue } from '../core/forge';
@@ -26,6 +27,7 @@ export function FocusPage() {
     <div className="byk-stack">
       <header>
         <p className="byk-muted byk-cap">{fmtToday()}</p>
+        <CycleLine />
         <h1 className="byk-heading">{ORGANS.pilot.name}{profile?.data.name ? ` · ${String(profile.data.name)}` : ''}</h1>
         <div className="byk-tabs" role="group" aria-label="Perspective">
           <button className="byk-btn" aria-pressed={!orbit} onClick={() => setParams({})}>{FUNCTIONS.act.name}</button>
@@ -35,6 +37,21 @@ export function FocusPage() {
       {profile === null && <Welcome />}
       {orbit ? <OrbitView /> : <ActView />}
     </div>
+  );
+}
+
+/** Cycle en cours (§5.1 : « présenter la date et le cycle »). Rien si aucun cycle actif. */
+function CycleLine() {
+  const cycles = useObjects('cycle');
+  const today = useToday();
+  const active = (cycles ?? []).filter((c) => c.data.status === 'active').sort((a, b) => Number(Boolean(b.data.main)) - Number(Boolean(a.data.main)));
+  if (!active.length) return null;
+  const c = active[0];
+  const pos = cyclePosition(c.data, today);
+  return (
+    <p className="byk-small"><Link to={`/cycle?id=${c.id}`}>{String(c.data.title)}</Link>
+      {pos.state === 'running' ? ` · jour ${pos.day}/${pos.length} · ${pos.phase?.name ?? ''}` : pos.state === 'over' ? ' · période terminée, bilan à faire' : ` · commence le ${fmtDay(String(c.data.start))}`}
+      {active.length > 1 ? ` · ${active.length} cycles actifs` : ''}</p>
   );
 }
 
@@ -272,7 +289,6 @@ function OrbitView() {
           );
         })}
       </ol>
-      <p className="byk-muted byk-small">Les relations entre objets ({ORGANS.vision.name}, {ORGANS.atlas.name}) s'afficheront ici à partir du Lot 2.</p>
     </>
   );
 }

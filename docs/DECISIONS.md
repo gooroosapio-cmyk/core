@@ -44,3 +44,12 @@
 | D40 | 2026-12-08 | Fichiers exclus de l'export JSON | Taille et Supabase Free ; l'export reste ouvrable | Archive ZIP (à envisager plus tard) |
 | D41 | 2026-12-08 | Écrans secondaires chargés à la demande ; FOCUS, SAS, Réglages, Synchronisation et Plus dans le paquet initial | Démarrage plus rapide ; les écrans essentiels restent disponibles hors ligne immédiatement | Tout dans un seul paquet |
 | D42 | 2026-12-08 | SAS paginé par 50 pensées (plus récentes d'abord) | Page de 36 000 px avec des milliers de pensées | Défilement infini |
+| D43 | 2026-12-09 | Cycle = nouveau type `cycle` ; objectif rattaché par `goal.cycleId` | O40 est un objet du cahier des charges ; un champ sur l'objectif évite les conflits de tableau | Cycle en `journal` ; liste `goalIds` dans le cycle |
+| D44 | 2026-12-09 | Phases = calendrier indicatif ; aucune règle ne dépend de la phase | §3.3 : ne rien bloquer, ne présumer aucun progrès | Jalons obligatoires par phase |
+| D45 | 2026-12-09 | Décisions du bilan de cycle consignées, appliquées seulement par la revue de l'objectif | Une seule porte d'entrée pour changer cible/échéance/statut, historique garanti | Appliquer depuis le bilan |
+| D46 | 2026-12-09 | Faits du bilan de cycle figés à la validation, versions conservées | T34 : une correction ultérieure actualise les calculs sans réécrire le bilan validé | Recalcul permanent |
+| D47 | 2026-12-09 | Fichier de preuve joint à l'action (et référencé par la preuve) | Visible là où l'on consulte l'action, sans nouvel écran | Pièce jointe de l'objet `proof` (invisible) |
+| D48 | 2026-12-09 | Clôture : session écrite en dernier | L'écran de clôture reste affiché jusqu'à la fin des écritures | Transaction unique (le fichier est haché hors transaction) |
+| D49 | 2026-12-09 | Séance Body → occurrence sur case explicite ; niveau déduit seulement si l'unité est la minute | Ne jamais inventer une quantité ni écraser une saisie | Comptage automatique de toute séance |
+| D50 | 2026-12-09 | Temps réel = signal de PULL, contenu ignoré | Une seule logique de fusion et de conflit | Appliquer les lignes reçues |
+| D51 | 2026-12-09 | Glisser-déposer HTML + boutons Monter/Descendre | Souris, clavier et doigt couverts ; renumérotation limitée à la colonne d'arrivée | Bibliothèque de glisser-déposer |

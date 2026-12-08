@@ -1,6 +1,6 @@
 # Rapport de tests
 
-Dernière exécution : 8 décembre 2026 — Lot 5 (v0.6.0). Environnement : conteneur Linux, Node 22, PostgreSQL 16 local, Chromium (Playwright).
+Dernière exécution : 9 décembre 2026 — Compléments (v0.7.0). Environnement : conteneur Linux, Node 22, PostgreSQL 16 local, Chromium (Playwright).
 
 > Un test simulant une largeur de Fold ne remplace pas un test sur l'appareil physique. Les tests marqués « Non testé » n'ont pas été exécutés.
 
@@ -8,7 +8,7 @@ Dernière exécution : 8 décembre 2026 — Lot 5 (v0.6.0). Environnement : cont
 
 | Suite | Commande | Résultat |
 |---|---|---|
-| Unitaires (dépôt local, FOCUS, sessions, HORIZON, AT-REV, relations, fusion, cadences, séries, occurrences, décisions, PRISME, CODEX, NEXUS, planificateur de rappels, import/restauration, exports CSV/Markdown, pièces jointes) | `npm test` | 94/94 réussis |
+| Unitaires (dépôt local, FOCUS, sessions, HORIZON, AT-REV, relations, fusion, cadences, séries, occurrences, décisions, PRISME, CODEX, NEXUS, planificateur de rappels, import/restauration, exports CSV/Markdown, pièces jointes, cycles, preuve-fichier, tri par lot, déplacements FORGE, séances Body, T50, T51) | `npm test` | 109/109 réussis |
 | Règles SQL SYN + isolation + abonnements push | `npm run test:sql` | 27/27 réussis |
 | Synchronisation bout en bout (dont restauration puis synchro) | `npm run test:e2e` | 9/9 réussis |
 | Fumée navigateur hors ligne | `node tests/browser/offline-smoke.mjs` | 18/18 réussis |
@@ -16,7 +16,9 @@ Dernière exécution : 8 décembre 2026 — Lot 5 (v0.6.0). Environnement : cont
 | Parcours Lot 2 (navigateur, hors ligne, horloge avancée au lendemain midi) | `node tests/browser/lot2-flow.mjs` | 20/20 réussis |
 | Parcours Lot 3 (navigateur, hors ligne, horloge fixée au 7 puis au 10 déc. 2026) | `node tests/browser/lot3-flow.mjs` | 18/18 réussis |
 | Parcours Lot 4 (navigateur, hors ligne, horloge fixée au 8 déc. 2026, 7 écrans × 5 largeurs) | `node tests/browser/lot4-flow.mjs` | 14/14 réussis |
+| Parcours compléments (navigateur, hors ligne : cycle et bilan, preuve-fichier, favoris, tri par lot, glisser-déposer, séance Body, T50, T24 notifications refusées, axe-core, 360/412 px) | `node tests/browser/complements-flow.mjs` | 17/17 réussis (deux exécutions) |
 | Parcours Lot 5 (navigateur, hors ligne : restauration de 3 245 objets, temps de chargement, exports, pièce jointe, clavier, axe-core 11 écrans × 6 thèmes, texte agrandi) | `node tests/browser/lot5-flow.mjs` | 12/12 réussis |
+| Migrations `cycle_type` et `realtime` appliquées au projet | SQL : type `cycle` accepté, `search_path` figé ; `objects` dans la publication `supabase_realtime` | Réussi |
 | Isolation du stockage des pièces jointes (projet de production, transaction annulée) | SQL en tant que compte A, compte B et `anon` | Réussi : dossier propre accepté, dossier d'un autre compte refusé, `anon` ne voit rien |
 | Fonction `byk-notify` déployée (appel depuis la base via `pg_net`) | GET, POST sans secret, passage du cron | Clé publique renvoyée ; 401 sans secret ; cron 200 (0 abonné) |
 | Vérification des types + build | `npm run build` | Réussi |
@@ -146,6 +148,22 @@ Dernière exécution : 8 décembre 2026 — Lot 5 (v0.6.0). Environnement : cont
 | Envoi réel vers Supabase Storage depuis l'application | — | **Non testé** (le conteneur ne joint pas supabase.co ; seules les règles d'accès ont été vérifiées en SQL) |
 | Chargement à la demande des écrans, SAS paginé par 50 | Build + navigateur | Réussi |
 
+## Compléments (v0.7.0) — critères vérifiés
+| Critère | Vérification | Statut |
+|---|---|---|
+| Cycle : phases contiguës J1–J90, fin = départ + 89 j, position et phase courante | `complements.test.ts` | Réussi |
+| Cycle : aucune date imposée ; démarrage refusé sans date ni intention ; second cycle actif seulement sur confirmation | `complements.test.ts` + navigateur | Réussi |
+| Bilan de cycle : décisions consignées sans modifier les objectifs ; faits figés ; version précédente conservée | `complements.test.ts` + navigateur | Réussi |
+| ENGRAM E74 (démarrage, clôture) ; FOCUS affiche jour et phase | `complements.test.ts` + navigateur | Réussi |
+| PIL-06 : fichier seul satisfait une preuve exigée, joint à l'action ; > 10 Mo refusé sans rien écrire | `complements.test.ts` + navigateur | Réussi |
+| Clôture : quitter l'écran juste après ne perd ni l'action terminée ni le fichier | Navigateur (défaut trouvé puis corrigé : la session est écrite en dernier) | Réussi |
+| Favoris CORTEX et SCAN | Navigateur | Réussi |
+| Tri par lot : seules les pensées concernées, historique, corbeille réversible | `complements.test.ts` + navigateur | Réussi |
+| FORGE : glisser-déposer entre colonnes et dans une colonne, boutons Monter/Descendre | `complements.test.ts` + navigateur (souris) | Réussi (glisser au doigt sur le Fold : non testé) |
+| Séance Body comptée : oui/non, quota, niveaux en minutes ; autre unité non inventée ; créneau renseigné non écrasé | `complements.test.ts` + navigateur | Réussi |
+| Temps réel : changement d'un autre appareil → PULL | Code + publication vérifiée en SQL | **Non testé de bout en bout** (le conteneur ne joint pas Supabase) |
+| Logo et icônes du pack | Navigateur (fichier servi, marque affichée) | Réussi (rendu sur l'écran d'accueil du Fold : non testé) |
+
 ## Recette T01–T55 et UX-01–UX-16
 Statuts : **Réussi** = test automatisé exécuté et passé ; **Partiel** = une partie seulement est automatisée ; **Non automatisé** = implémenté, vérifié par lecture du code seulement ; **Non testé** = rien n'a été exécuté ; **P1** = fonction non livrée (aucun bouton). Tous les tests navigateur tournent dans Chromium sur une largeur simulée : **aucun cas n'a été déroulé sur le Fold7 physique.**
 
@@ -170,7 +188,7 @@ Statuts : **Réussi** = test automatisé exécuté et passé ; **Partiel** = une
 | T21 | Inconnue puis manquée confirmée | `lot3.test.ts` | Réussi |
 | T22 | Correction motivée, historique | `lot3-flows.test.ts` + navigateur | Réussi |
 | T23 | Routine en pause ou terminée : aucune relance | `lot4.test.ts` | Réussi |
-| T24 | Notifications refusées : fonctions intactes, rappels visibles dans l'app | Les parcours navigateur tournent sans permission de notification ; FOCUS affiche routines et révisions | Partiel (refus explicite non simulé) |
+| T24 | Notifications refusées : fonctions intactes, rappels visibles dans l'app | Navigateur : permission forcée à « refusée » → Réglages l'affiche, activation désactivée ; FOCUS affiche la routine due | Réussi (sur appareil : non testé) |
 | T25 | Dates de révision depuis J0 | `lot2.test.ts` | Réussi |
 | T26 | Échec J+3 | `lot2.test.ts` + navigateur | Réussi |
 | T27 | Réponse avec aide tracée | `lot2-flows.test.ts` (`helpUsed`) | Réussi |
@@ -180,7 +198,7 @@ Statuts : **Réussi** = test automatisé exécuté et passé ; **Partiel** = une
 | T31 | Variable non saisie : donnée absente, pas de 0 | `lot4.test.ts` + navigateur | Réussi |
 | T32 | Session reliée à plusieurs piliers, totaux dédupliqués | Code (minutes comptées par session) | Non automatisé |
 | T33 | Patrimoine 100 000 − 30 000 = 70 000 FCFA | `lot4.test.ts` | Réussi |
-| T34 | Mesure corrigée après bilan : calculs actualisés | Indicateurs recalculés à la lecture (D27) | Partiel (version du bilan : non automatisé) |
+| T34 | Mesure corrigée après bilan : calculs actualisés, version du bilan conservée | `complements.test.ts` (bilan de cycle figé, revalidation versionnée) | Réussi (bilans hebdo/mensuel : faits recalculés, non figés) |
 | T35 | Sept jours inconnus : reprise proposée, rien effacé | `lot3.test.ts` + navigateur | Réussi |
 | T36 | Export CORE avec finance exclue | `lot4.test.ts` + navigateur | Réussi |
 | T37 | Opération inconnue isolée | `lot4.test.ts` + navigateur | Réussi |
@@ -196,12 +214,12 @@ Statuts : **Réussi** = test automatisé exécuté et passé ; **Partiel** = une
 | T47 | Pliage pendant capture ou session | Navigateur 360→1280 px | Réussi (simulé ; Fold : non testé) |
 | T48 | Écran partagé / largeur réduite | Navigateur 320–1280 px, texte agrandi | Réussi (simulé) |
 | T49 | Service IA indisponible | Aucune dépendance IA en V1 : tout fonctionne hors ligne | Réussi (par construction) |
-| T50 | Catégorie CORE désactivée | `lot4.test.ts` (exclusion des nouveaux paquets) | Partiel (avertissement sur les anciens exports non implémenté) |
-| T51 | Changement de fuseau | — | Non testé (fuseau fixé à Africa/Abidjan) |
+| T50 | Catégorie CORE désactivée | `complements.test.ts` + navigateur (exclusion même cochée, avertissement sur les anciens exports) | Réussi |
+| T51 | Changement de fuseau | `complements.test.ts` : « aujourd'hui » calculé à Tokyo ne change ni l'identité ni la date d'une occurrence | Réussi (l'application n'offre pas de réglage de fuseau : Africa/Abidjan) |
 | T52 | Corrélations | — | P1, non disponible |
 | T53 | Transfert interne entre comptes | — | P1, non disponible |
 | T54 | Tableau de pensée | — | P1, non disponible |
-| T55 | Revue de cycle avec objectif suspendu | `lot2.test.ts` | Réussi (bilan de cycle 90 jours non livré) |
+| T55 | Revue de cycle avec objectif suspendu | `lot2.test.ts`, `complements.test.ts` (bilan de cycle), navigateur | Réussi |
 | UX-01 | Capture minimale, retrouvée après fermeture | Navigateur (clavier seul, rechargement) | Réussi (chronométrage humain : non testé) |
 | UX-02 | Prochaine action en 5 s | — | Non testé (mesure humaine) |
 | UX-03 | Plier/déplier sans perte | Navigateur | Réussi (simulé) |
@@ -219,7 +237,7 @@ Statuts : **Réussi** = test automatisé exécuté et passé ; **Partiel** = une
 | UX-15 | P1/P2 non présentées comme livrées | Revue des écrans (mentions « non disponible ») | Non automatisé |
 | UX-16 | Aucun « Synchronisé » avant confirmation | e2e #1, #8 | Réussi |
 
-Restent à faire par le propriétaire, sur le Fold7 : pliage/dépliage réel, écran partagé, réception d'une notification, envoi d'une pièce jointe, UX-02, UX-05, lecteur d'écran (TalkBack).
+Restent à faire par le propriétaire, sur le Fold7 : pliage/dépliage réel, écran partagé, réception d'une notification, envoi d'une pièce jointe, mise à jour en temps réel entre deux appareils, glisser-déposer au doigt dans FORGE, icône sur l'écran d'accueil, UX-02, UX-05, lecteur d'écran (TalkBack).
 
 ## Anomalies restantes
 - Le fichier d'une pièce jointe n'est pas inclus dans l'export JSON : seule sa fiche l'est (à sauvegarder séparément).

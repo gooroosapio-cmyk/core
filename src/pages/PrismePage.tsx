@@ -1,3 +1,4 @@
+import { periodFacts } from '../core/prisme';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../core/AppContext';
@@ -5,7 +6,7 @@ import { useNatural, usePrismeCtx, useToday } from '../core/hooks';
 import { ORGANS } from '../core/labels';
 import type { Data, LocalObject } from '../core/types';
 import { activateVariable, addMeasure, defOf, financeMonths, monthOf, seriesOf, type PrismeCtx } from '../core/prisme';
-import { evaluate } from '../core/pulse';
+import { countWorkoutForRoutine, evaluate } from '../core/pulse';
 import { addDays, fmtDay } from '../domain/dates';
 import { CATALOG, GROUP_LABEL, PILLAR_CODES, RECOMMENDED, aggregate, exerciseProgress, financeDerived, fmtNum, previousWindow, type Pillar, type SetEntry, type VarDef } from '../domain/metrics';
 import { PILLARS } from '../domain/pillars';
@@ -252,6 +253,7 @@ function Body({ ctx, today }: { ctx: PrismeCtx; today: string }) {
   const { repo } = useApp();
   const workouts = ctx.journals.filter((j) => j.data.kind === 'workout' && !j.data.trashedAt).sort((a, b) => String(b.data.date).localeCompare(String(a.data.date)));
   const [f, setF] = useState({ date: today, type: '', durationMin: '', notes: '', routineId: '' });
+  const [countIt, setCountIt] = useState(true);
   const [rows, setRows] = useState<{ exercise: string; sets: string; reps: string; load: string; est: boolean }[]>([{ exercise: '', sets: '', reps: '', load: '', est: false }]);
   const [msg, setMsg] = useState<string | null>(null);
   const exercises = [...new Set(workouts.flatMap((w) => ((w.data.sets as unknown as SetEntry[]) ?? []).map((s) => s.exercise.trim())).filter(Boolean))];
@@ -266,13 +268,18 @@ function Body({ ctx, today }: { ctx: PrismeCtx; today: string }) {
         const sets: SetEntry[] = rows.filter((r) => r.exercise.trim()).flatMap((r) => Array.from({ length: Math.max(1, Math.round(n(r.sets) ?? 1)) }, () => ({ exercise: r.exercise.trim(), reps: n(r.reps), load: n(r.load), loadEstimated: r.est })));
         if (!f.type.trim() && sets.length === 0) return setMsg('Indique au moins un type de séance ou un exercice.');
         void repo.create('journal', { kind: 'workout', date: f.date, type: f.type.trim() || null, durationMin: n(f.durationMin), notes: f.notes.trim() || null, routineId: f.routineId || null, sets: sets as unknown as Data[] })
-          .then(() => { setMsg('Séance enregistrée localement'); setRows([{ exercise: '', sets: '', reps: '', load: '', est: false }]); setF({ ...f, notes: '', durationMin: '' }); }); }}>
+          .then(async (wid) => {
+            const r = f.routineId && countIt ? ctx.routines.find((x) => x.id === f.routineId) : null;
+            const linked = r ? await countWorkoutForRoutine(repo, r, f.date, n(f.durationMin), wid) : null;
+            if (linked?.ok) await repo.update(wid, { countedOccurrence: true });
+            setMsg(`Séance enregistrée localement${linked ? ` · ${linked.message}` : ''}`); setRows([{ exercise: '', sets: '', reps: '', load: '', est: false }]); setF({ ...f, notes: '', durationMin: '' }); }); }}>
         <h2 className="byk-sub">Nouvelle séance</h2>
         <div className="byk-row">
           <label className="byk-field byk-field--inline"><span>Date</span><input className="byk-input" type="date" max={today} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
           <label className="byk-field byk-field--inline"><span>Type</span><input className="byk-input" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} placeholder="Musculation, course…" /></label>
           <label className="byk-field byk-field--inline"><span>Durée (min)</span><input className="byk-input" inputMode="numeric" value={f.durationMin} onChange={(e) => setF({ ...f, durationMin: e.target.value })} /></label>
           {bodyRoutines.length > 0 && <label className="byk-field byk-field--inline"><span>Routine liée</span><select className="byk-input" value={f.routineId} onChange={(e) => setF({ ...f, routineId: e.target.value })}><option value="">Aucune</option>{bodyRoutines.map((r) => <option key={r.id} value={r.id}>{String(r.data.title)}</option>)}</select></label>}
+          {f.routineId && <label className="byk-radio"><input type="checkbox" checked={countIt} onChange={(e) => setCountIt(e.target.checked)} /> Compter cette séance comme occurrence de la routine (taux et séries PULSE)</label>}
         </div>
         {rows.map((r, i) => (
           <div key={i} className="byk-row">
@@ -323,26 +330,9 @@ function Bilans({ ctx, today }: { ctx: PrismeCtx; today: string }) {
         <button className="byk-btn" aria-pressed={kind === 'monthly'} onClick={() => setKind('monthly')}>Mois</button>
       </div>
       {rec === undefined ? <p className="byk-muted">Chargement…</p> : <PeriodBilan key={key} ctx={ctx} k={key} kind={kind} from={from} to={to} rec={rec} />}
-      <p className="byk-muted byk-small">Bilan de cycle de 90 jours : avec les cycles (non disponible aujourd'hui).</p>
+      <p className="byk-muted byk-small">Bilan de cycle de 90 jours : dans <Link to="/cycle">Cycles</Link>.</p>
     </>
   );
-}
-
-export function periodFacts(ctx: PrismeCtx, from: string, to: string) {
-  const inR = (d: unknown) => typeof d === 'string' && d.slice(0, 10) >= from && d.slice(0, 10) <= to;
-  const sessions = ctx.sessions.filter((s) => s.data.state !== 'running' && s.data.state !== 'paused' && inR(s.data.effectiveDate ?? s.data.startedAt));
-  const views = evaluate(ctx.routines, ctx.occurrences, ctx.today, to);
-  const st = views.flatMap((v) => v.slots.filter((s) => !s.slot.week && s.slot.date >= from && s.slot.date <= to && s.slot.date <= ctx.today).map((s) => ({ date: s.slot.date, state: s.state, countsMinimal: v.rule.countsMinimal })));
-  const ok = st.filter((s) => ['standard', 'advanced', 'done'].includes(s.state) || (s.countsMinimal && s.state === 'minimal')).length;
-  const due = st.filter((s) => !['rest', 'paused', 'cancelled', 'upcoming', 'due'].includes(s.state)).length;
-  const unknown = st.filter((s) => s.state === 'unknown').length;
-  return {
-    minutes: Math.round(sessions.reduce((n, s) => n + Number(s.data.effectiveSec ?? 0), 0) / 60), sessions: sessions.length,
-    actionsDone: ctx.actions.filter((a) => inR(a.data.completedAt)).map((a) => String(a.data.title)),
-    routines: due === 0 ? null : { ok, due, unknown },
-    reviews: ctx.reviewLogs.filter((l) => inR(l.data.date)).length,
-    proofs: ctx.proofs.filter((p) => inR(p.data.date) && p.data.status !== 'rejected').length,
-  };
 }
 
 function PeriodBilan({ ctx, k, kind, from, to, rec }: { ctx: PrismeCtx; k: string; kind: string; from: string; to: string; rec: LocalObject | null }) {

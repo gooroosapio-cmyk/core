@@ -7,7 +7,7 @@ import type { LocalObject } from '../core/types';
 import { fmtDateTime } from '../ui/format';
 import { Icon } from '../ui/Icon';
 import { THOUGHT_STATES, captureTypeLabel, pillarLabel } from '../domain/pillars';
-import { convertThoughtToAction } from '../core/triage';
+import { classifyMany, convertThoughtToAction, trashMany } from '../core/triage';
 import { convertThoughtToConcept } from '../core/cortex';
 import { convertThoughtToProject } from '../core/horizon';
 import { hrefOf } from '../core/links';
@@ -28,7 +28,12 @@ export function InboxPage() {
     [repo, view],
   );
   const [limit, setLimit] = useState(PAGE);
-  useEffect(() => { setLimit(PAGE); }, [view]);
+  const [bulk, setBulk] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkState, setBulkState] = useState('');
+  const [bulkMsg, setBulkMsg] = useState<string | null>(null);
+  useEffect(() => { setLimit(PAGE); setBulk(false); setPicked(new Set()); }, [view]);
+  const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const setView = (v: string) => setParams(v === 'inbox' ? {} : { vue: v });
   const selected = items?.find((i) => i.id === selectedId) ?? null;
 
@@ -50,8 +55,46 @@ export function InboxPage() {
           ) : (
             <>
             <p className="byk-muted byk-small">{items.length} pensée(s){items.length > limit ? ` · ${limit} plus récentes affichées` : ''}</p>
+            {!showTrash && (
+              <div className="byk-toolbar">
+                <button className="byk-btn byk-btn--sm" aria-pressed={bulk} onClick={() => { setBulk(!bulk); setPicked(new Set()); setBulkMsg(null); }}>{bulk ? 'Terminer le tri par lot' : 'Trier par lot'}</button>
+              </div>
+            )}
+            {bulk && (
+              <div className="byk-card byk-stack" role="group" aria-label="Tri par lot">
+                <div className="byk-row byk-row--center">
+                  <span className="byk-small" aria-live="polite">{picked.size} sélectionnée(s)</span>
+                  <button className="byk-btn byk-btn--sm" onClick={() => setPicked(new Set([...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit).map((t) => t.id)))}>Tout sélectionner (affichées)</button>
+                  <button className="byk-btn byk-btn--sm" onClick={() => setPicked(new Set())} disabled={!picked.size}>Vider la sélection</button>
+                </div>
+                <div className="byk-row byk-row--center">
+                  <label className="byk-field byk-field--inline"><span>Classer en</span>
+                    <select className="byk-input" value={bulkState} onChange={(e) => setBulkState(e.target.value)}>
+                      <option value="">Choisir…</option>
+                      {THOUGHT_STATES.filter((s) => !(view === 'inbox' && s.id === 'inbox')).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                    </select></label>
+                  <button className="byk-btn byk-btn--primary" disabled={!picked.size || !bulkState} onClick={() => {
+                    const st = THOUGHT_STATES.find((s) => s.id === bulkState)!;
+                    void classifyMany(repo, [...picked], st.id, st.label).then((n) => { setBulkMsg(`${n} pensée(s) classée(s) « ${st.label} » · enregistré localement`); setPicked(new Set()); });
+                  }}>Appliquer</button>
+                  <button className="byk-btn byk-btn--danger" disabled={!picked.size} onClick={() => {
+                    if (!window.confirm(`Mettre ${picked.size} pensée(s) à la corbeille ? (réversible)`)) return;
+                    void trashMany(repo, [...picked]).then((n) => { setBulkMsg(`${n} pensée(s) mise(s) à la corbeille`); setPicked(new Set()); });
+                  }}><Icon name="trash" /> Corbeille</button>
+                </div>
+                <p className="byk-muted byk-small">Le tri par lot ne convertit rien : une conversion (action, projet, concept, décision) se fait pensée par pensée.</p>
+                {bulkMsg && <p className="byk-small" role="status">{bulkMsg}</p>}
+              </div>
+            )}
             <ul className="byk-cards">
-              {[...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit).map((t) => (
+              {[...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit).map((t) => bulk ? (
+                <li key={t.id}>
+                  <label className={`byk-card byk-item byk-item--row ${picked.has(t.id) ? 'is-selected' : ''}`}>
+                    <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} />
+                    <span><span className="byk-clamp">{String(t.data.text)}</span><span className="byk-muted byk-small"> {fmtDateTime(t.createdAt)}</span></span>
+                  </label>
+                </li>
+              ) : (
                 <li key={t.id}>
                   <button className={`byk-card byk-item ${t.id === selectedId ? 'is-selected' : ''}`} onClick={() => setParams(view === 'inbox' ? { id: t.id } : { vue: view, id: t.id })}>
                     <span className="byk-clamp">{String(t.data.text)}</span>

@@ -112,6 +112,7 @@ export function HorizonPage() {
           <button className="byk-btn byk-btn--primary" onClick={() => setP({ nouveau: 'goal' })}><Icon name="plus" /> Objectif</button>
           <button className="byk-btn" onClick={() => setP({ nouveau: 'project' })}><Icon name="plus" /> Projet</button>
           <button className="byk-btn" onClick={() => setP({ nouveau: 'vision' })}><Icon name="plus" /> Vision</button>
+          <Link className="byk-btn" to="/cycle">Cycles de 90 jours</Link>
           <label className="byk-radio"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> Afficher réalisés, abandonnés, archivés</label>
         </div>
       </header>
@@ -254,6 +255,7 @@ function GoalPanel({ g, visions, projects, milestones }: { g: LocalObject; visio
   return (
     <>
       <h2 className="byk-title">{String(d.title)}</h2>
+      {typeof d.cycleId === 'string' && <p className="byk-small">Objectif de cycle · <Link to={`/cycle?id=${d.cycleId}`}>voir le cycle</Link></p>}
       {overdue && (
         <div className="byk-warning" role="status">Échéance dépassée ({fmtDay(String(d.dueDate))}). Décide : prolonger, réduire, suspendre ou abandonner — l'historique sera conservé.
           <div><button className="byk-btn" onClick={() => setMode('review')}>Faire la revue</button></div></div>

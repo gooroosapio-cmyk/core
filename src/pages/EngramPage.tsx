@@ -20,7 +20,7 @@ export function EngramPage() {
   const [pillar, setPillar] = useState('');
   const [days, setDays] = useState(7);
   const events = useLiveQuery(async () => {
-    const types: ObjectType[] = ['session', 'action', 'decision', 'thought', 'proof', 'review_log', 'measure', 'occurrence', 'journal', 'milestone', 'routine', 'knowledge'];
+    const types: ObjectType[] = ['session', 'action', 'decision', 'thought', 'proof', 'review_log', 'measure', 'occurrence', 'journal', 'milestone', 'routine', 'knowledge', 'cycle'];
     const all = (await Promise.all(types.map((t) => repo.list(t)))).flat();
     return toEvents(all, today);
   }, [repo, today]);

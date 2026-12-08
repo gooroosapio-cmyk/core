@@ -59,6 +59,7 @@ function Closure({ s, onCancel, onDone }: { s: LocalObject; onCancel: () => void
   const [outcome, setOutcome] = useState<Outcome | ''>('');
   const [result, setResult] = useState('');
   const [proof, setProof] = useState('');
+  const [proofFile, setProofFile] = useState<File | null>(null);
   const [nextStep, setNextStep] = useState('');
   const [minutes, setMinutes] = useState(String(Math.round(measured / 60)));
   const [keep, setKeep] = useState(true);
@@ -70,13 +71,13 @@ function Closure({ s, onCancel, onDone }: { s: LocalObject; onCancel: () => void
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!outcome) return setErr('Indique le résultat : complet, partiel ou abandonné.');
-    if (outcome === 'complete' && hasAction && proofRequired && !proof.trim()) return setErr(`Preuve exigée pour cette action${actionObj?.data.expectedProof ? ` (${String(actionObj.data.expectedProof)})` : ''}.`);
+    if (outcome === 'complete' && hasAction && proofRequired && !proof.trim() && !proofFile) return setErr(`Preuve exigée pour cette action${actionObj?.data.expectedProof ? ` (${String(actionObj.data.expectedProof)})` : ''}.`);
     if (outcome === 'partial' && hasAction && !nextStep.trim()) return setErr('Note la prochaine étape pour garder l’action ouverte.');
     const m = Number(minutes);
     if (!Number.isFinite(m) || m < 0) return setErr('Durée invalide.');
     setBusy(true); setErr(null);
     try {
-      await closeSession(repo, s, { outcome, result, durationSec: Math.round(m * 60), proof, nextStep, keep });
+      await closeSession(repo, s, { outcome, result, durationSec: Math.round(m * 60), proof, proofFile, proofFileName: proofFile?.name, nextStep, keep });
       onDone();
     } catch (x) { setErr(`Non enregistré : ${(x as Error).message}. Ta saisie est conservée.`); } finally { setBusy(false); }
   }
@@ -96,6 +97,11 @@ function Closure({ s, onCancel, onDone }: { s: LocalObject; onCancel: () => void
         {outcome === 'complete' && hasAction && (
           <label className="byk-field"><span>Preuve {proofRequired ? <strong>(obligatoire)</strong> : '(facultative)'}</span>
             <input className="byk-input" value={proof} onChange={(e) => setProof(e.target.value)} placeholder={String(actionObj?.data.expectedProof ?? 'lien, référence, description')} /></label>
+        )}
+        {outcome === 'complete' && hasAction && (
+          <label className="byk-field"><span>Fichier de preuve (facultatif, 10 Mo max)</span>
+            <input className="byk-input" type="file" onChange={(e) => setProofFile(e.target.files?.[0] ?? null)} />
+            <span className="byk-muted byk-small">{proofFile ? `${proofFile.name} · gardé sur l'appareil, envoyé à la prochaine synchronisation.` : 'Une photo ou un document suffit si aucune description n’est donnée.'}</span></label>
         )}
         {outcome === 'partial' && hasAction && (
           <label className="byk-field"><span>Prochaine étape (obligatoire)</span>

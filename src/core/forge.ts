@@ -84,3 +84,32 @@ export async function convertThoughtToDecision(repo: Repo, thought: LocalObject)
   await repo.updateWithHistory(thought.id, { status: 'act', convertedTo: id, convertedType: 'decision' }, 'Convertie en décision');
   return id;
 }
+
+/**
+ * Déplacement dans le tableau FORGE (glisser-déposer ou boutons) : la carte prend place avant `beforeId`
+ * (ou en fin de colonne) ; seule la colonne d'arrivée est renumérotée (10, 20, 30…), et seules les
+ * cartes dont l'ordre ou l'état change sont écrites (moins de conflits de synchro).
+ */
+export function movePlan(column: LocalObject[], moved: LocalObject, toStatus: string, beforeId: string | null): { id: string; patch: Data }[] {
+  const rest = column.filter((t) => t.id !== moved.id);
+  const at = beforeId ? rest.findIndex((t) => t.id === beforeId) : -1;
+  const seq = at < 0 ? [...rest, moved] : [...rest.slice(0, at), moved, ...rest.slice(at)];
+  const out: { id: string; patch: Data }[] = [];
+  seq.forEach((t, i) => {
+    const order = (i + 1) * 10;
+    const patch: Data = {};
+    if (Number(t.data.order) !== order) patch.order = order;
+    if (t.id === moved.id && t.data.status !== toStatus) patch.status = toStatus;
+    if (Object.keys(patch).length) out.push({ id: t.id, patch });
+  });
+  return out;
+}
+
+export async function applyMove(repo: Repo, plan: { id: string; patch: Data }[], movedId: string, statusLabel: string | null) {
+  await repo.batch(async () => {
+    for (const { id, patch } of plan) {
+      if (id === movedId && patch.status) await repo.updateWithHistory(id, patch, `Déplacée : ${statusLabel}`);
+      else await repo.update(id, patch);
+    }
+  });
+}

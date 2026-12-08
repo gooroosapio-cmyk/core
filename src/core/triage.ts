@@ -18,3 +18,31 @@ export async function convertThoughtToAction(repo: Repo, thought: LocalObject): 
   await repo.updateWithHistory(thought.id, { status: 'act', convertedTo: actionId }, 'Convertie en action');
   return actionId;
 }
+
+/** Tri par lot (§6.4) : même opération que le tri individuel, appliquée à chaque pensée ; le texte original n'est jamais modifié. */
+export async function classifyMany(repo: Repo, ids: string[], status: string, label: string): Promise<number> {
+  let n = 0;
+  await repo.batch(async () => {
+    for (const id of ids) {
+      const o = await repo.get(id);
+      if (!o || o.type !== 'thought' || o.data.trashedAt || o.data.status === status) continue;
+      await repo.updateWithHistory(id, { status }, `Classée (lot) : ${label}`);
+      n += 1;
+    }
+  });
+  return n;
+}
+
+/** Corbeille par lot : réversible, comme pour une pensée seule. */
+export async function trashMany(repo: Repo, ids: string[]): Promise<number> {
+  let n = 0;
+  await repo.batch(async () => {
+    for (const id of ids) {
+      const o = await repo.get(id);
+      if (!o || o.type !== 'thought' || o.data.trashedAt) continue;
+      await repo.trash(id);
+      n += 1;
+    }
+  });
+  return n;
+}

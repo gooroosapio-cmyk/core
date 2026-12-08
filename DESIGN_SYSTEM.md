@@ -28,5 +28,5 @@ Cibles ≥ 44 px, focus visible 3 px, `forced-colors`, mouvement réduit, texte 
 
 ## Écarts connus
 - Icônes : tracés provisoires (`src/ui/Icon.tsx`) ; les 72 SVG du pack seront intégrés au Lot 1.
-- Icône d'application : provisoire (œil stylisé), à remplacer par le logo du pack.
+- Logo : marque et logotype du pack V2 (`public/brand/`) ; icônes d'application générées depuis `logo-mark.svg` (fond papier, zone sûre respectée pour les icônes masquables).
 - Illustrations et textures du pack : non encore intégrées.

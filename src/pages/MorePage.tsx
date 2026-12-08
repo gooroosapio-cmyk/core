@@ -11,6 +11,7 @@ export function MorePage() {
     { to: '/bilan', icon: 'journal', name: 'Bilan', tagline: 'Bilan du jour' },
     { to: '/scan', icon: 'search', ...FUNCTIONS.search },
     { to: '/horizon', icon: 'horizon', ...ORGANS.vision },
+    { to: '/cycle', icon: 'calendar', name: 'Cycles', tagline: 'Cycles de 90 jours et bilan' },
     { to: '/forge', icon: 'forge', ...ORGANS.ideas },
     { to: '/prisme', icon: 'prisme', ...ORGANS.evolution },
     { to: '/engram', icon: 'engram', ...FUNCTIONS.memory },

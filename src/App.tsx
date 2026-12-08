@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { lastUser, rememberUser, supabase, supabaseConfigured } from './auth/supabase';
@@ -9,21 +9,24 @@ import { FocusPage } from './pages/FocusPage';
 import { InboxPage } from './pages/InboxPage';
 import { SyncPage } from './pages/SyncPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { PrismePage } from './pages/PrismePage';
-import { CodexPage } from './pages/CodexPage';
-import { NexusPage } from './pages/NexusPage';
-import { EngramPage } from './pages/EngramPage';
 import { MorePage } from './pages/MorePage';
-import { ActionsPage } from './pages/ActionsPage';
-import { SessionPage } from './pages/SessionPage';
-import { BilanPage } from './pages/BilanPage';
-import { ScanPage } from './pages/ScanPage';
-import { HorizonPage } from './pages/HorizonPage';
-import { CortexPage } from './pages/CortexPage';
-import { RecallPage } from './pages/RecallPage';
-import { ForgePage } from './pages/ForgePage';
-import { PulsePage } from './pages/PulsePage';
 import { UpdateBanner } from './ui/UpdateBanner';
+// Chargement par écran (premier affichage plus rapide) ; tous les morceaux restent pré-cachés pour le hors ligne.
+const PrismePage = lazy(() => import('./pages/PrismePage').then((m) => ({ default: m.PrismePage })));
+const CodexPage = lazy(() => import('./pages/CodexPage').then((m) => ({ default: m.CodexPage })));
+const NexusPage = lazy(() => import('./pages/NexusPage').then((m) => ({ default: m.NexusPage })));
+const EngramPage = lazy(() => import('./pages/EngramPage').then((m) => ({ default: m.EngramPage })));
+const BackupPage = lazy(() => import('./pages/BackupPage').then((m) => ({ default: m.BackupPage })));
+const ActionsPage = lazy(() => import('./pages/ActionsPage').then((m) => ({ default: m.ActionsPage })));
+const SessionPage = lazy(() => import('./pages/SessionPage').then((m) => ({ default: m.SessionPage })));
+const BilanPage = lazy(() => import('./pages/BilanPage').then((m) => ({ default: m.BilanPage })));
+const ScanPage = lazy(() => import('./pages/ScanPage').then((m) => ({ default: m.ScanPage })));
+const HorizonPage = lazy(() => import('./pages/HorizonPage').then((m) => ({ default: m.HorizonPage })));
+const CortexPage = lazy(() => import('./pages/CortexPage').then((m) => ({ default: m.CortexPage })));
+const RecallPage = lazy(() => import('./pages/RecallPage').then((m) => ({ default: m.RecallPage })));
+const ForgePage = lazy(() => import('./pages/ForgePage').then((m) => ({ default: m.ForgePage })));
+const PulsePage = lazy(() => import('./pages/PulsePage').then((m) => ({ default: m.PulsePage })));
+
 
 type Gate = { state: 'loading' } | { state: 'login' } | { state: 'recovery' }
   | { state: 'ready'; userId: string; email: string; hasSession: boolean };
@@ -61,6 +64,7 @@ export function App() {
       <BrowserRouter>
         <Shell>
           <UpdateBanner />
+          <Suspense fallback={<p className="byk-muted" aria-busy="true">Chargement…</p>}>
           <Routes>
             <Route path="/" element={<FocusPage />} />
             <Route path="/sas" element={<InboxPage />} />
@@ -79,9 +83,11 @@ export function App() {
             <Route path="/engram" element={<EngramPage />} />
             <Route path="/sync" element={<SyncPage />} />
             <Route path="/reglages" element={<SettingsPage />} />
+            <Route path="/sauvegarde" element={<BackupPage />} />
             <Route path="/plus" element={<MorePage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </Shell>
       </BrowserRouter>
     </AppProvider>

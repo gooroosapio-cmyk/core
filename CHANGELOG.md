@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 0.6.0 — 8 décembre 2026 — Lot 5 (consolidation)
+- Sauvegarde et restauration (Réglages → « Restaurer, exports CSV et Markdown ») : import d'un export JSON avec **aperçu avant toute écriture** — format et version vérifiés, empreinte SHA-256 contrôlée (fichier altéré refusé), erreurs ligne par ligne (identifiant invalide, type inconnu, contenu manquant, doublon), simulation chiffrée par type (à créer, identiques, à mettre à jour, en conflit, ignorés) et détail par objet.
+- Deux modes : **Fusionner** (ajoute ce qui manque, garde la version actuelle en cas de différence) et **Restaurer** (remet la version de la sauvegarde sur les objets qui diffèrent). Aucun mode ne supprime ; un objet purgé n'est jamais ressuscité ; une relation dont une extrémité manque est isolée ; les références non résolues sont signalées. Réimporter le même fichier ne crée aucun doublon.
+- Avant un import qui modifie des données existantes : export préalable proposé et confirmation exigée. Sur un compte déjà synchronisé, une différence avec une version plus récente du serveur devient un conflit à résoudre, jamais un écrasement.
+- Restauration vers un autre compte : identifiants recalculés de façon déterministe (références internes réécrites), si bien qu'un second import reste sans doublon.
+- Exports partiels : indicateurs PRISME, journal des événements ENGRAM et occurrences de routines en CSV (séparateur « ; », UTF-8, virgule décimale, aucune ligne pour un jour sans donnée) ; connaissances CORTEX en Markdown. Ils ne servent pas à restaurer.
+- Pièces jointes : fichier joint à tout objet doté de liens (10 Mo au plus), conservé d'abord sur l'appareil (fonctionne hors ligne) puis envoyé dans un espace de stockage privé Supabase, cloisonné par compte ; empreinte vérifiée au téléchargement ; suppression du fichier distant avant la fiche. L'export JSON décrit les pièces jointes mais n'inclut pas les fichiers.
+- Performances : écrans secondaires chargés à la demande (paquet initial 845 → 625 Ko, 189 Ko compressé) ; SAS paginé par 50 pensées ; écritures groupées lors d'un import (3 245 objets importés en ≈ 3,4 s, aperçu en ≈ 0,2 s dans le test navigateur).
+- Accessibilité : audit axe-core (WCAG 2.1 A/AA) sur 11 écrans × 3 thèmes × 2 accents sans violation grave ; onglets CORTEX corrigés (attribut ARIA invalide) ; parcours de capture au clavier seul ; texte agrandi à 200 % sans débordement horizontal.
+- Recette T01–T55 et UX-01–UX-16 consignée dans TEST_REPORT.md (statut honnête de chaque cas).
+
 ## 0.5.0 — 8 décembre 2026 — Lot 4 (mesure et supervision)
 - PRISME : observatoire des six piliers (Cognition, Knowledge, Discipline, Business, Finance, Body) sans note globale ; indicateurs regroupés en résultats, régularité et capacités, avec valeur, période précédente comparable et couverture ; périodes 7/30/90/365 jours.
 - Variables P0 du catalogue (COG01–03, KNO01–03/05, DIS01–03/05, BUS01/02/05, FIN01–03, BOD01–04) : **aucune n'est active par défaut**, la sélection recommandée est seulement signalée. Variables calculées depuis les données existantes (minutes de PLONGÉE, rappels CORTEX, preuves, taux de routines, épisodes de reprise, projets actifs), variables manuelles avec mesures datées (date future et valeurs hors échelle refusées), variables personnelles.

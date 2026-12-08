@@ -107,3 +107,12 @@ Les états de créneau (`due`, `upcoming`, `unknown`, `paused`), les séries et 
 Tables serveur hors synchro : `push_subscriptions` (abonnement par appareil, RLS propriétaire : lecture, ajout, suppression), `notification_log` (journal d'envoi, accès serveur uniquement), `byk_private.push_keys` (clés VAPID, accès `service_role` uniquement).
 
 Les valeurs, couvertures, taux, épisodes de reprise et dérivés financiers PRISME sont calculés, jamais stockés.
+
+### Livré au Lot 5
+| Type | Champs |
+|---|---|
+| `attachment` | `targetId`, `targetType`, `name`, `mime`, `size` (octets, ≤ 10 Mo), `sha256`, `path` (`<compte>/<id>` dans le bucket `attachments`), `uploaded` (booléen), `note` |
+
+Base locale Dexie **version 2** : table `blobs` (`id` = id de la pièce jointe, `blob`, `state` ∈ `pending|synced`, `updatedAt`) ; le fichier n'est jamais dans `objects` ni dans la file de synchro. Stockage serveur : bucket privé Supabase Storage `attachments` (10 Mo), politiques limitant lecture, écriture et suppression au dossier `auth.uid()`.
+
+Export `byakugan-export` v1 : champ `attachments {files: "non inclus", count, uploaded, onlyOnThisDevice}` ajouté ; l'import l'ignore. Import d'un autre compte : nouvel identifiant = UUID v5 de `<compte>|restore|<ancien id>` (ou clé métier recalculée), anciens identifiants réécrits dans les champs et les clés métier.

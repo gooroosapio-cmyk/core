@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp, useSyncStatus } from '../core/AppContext';
 import { buildFullExport, download } from '../core/exporter';
 import { supabase } from '../auth/supabase';
@@ -76,7 +77,7 @@ export function SettingsPage() {
           <dt>Dernier export</dt><dd>{lastExport ? fmtDateTime(lastExport) : 'Jamais effectué'}</dd>
         </dl>
         <button className="byk-btn byk-btn--primary" onClick={() => void exportAll()}>Exporter toutes mes données (JSON)</button>
-        <p className="byk-muted byk-small">Import avec prévisualisation, exports Markdown et CSV : Lot 5 (non disponibles aujourd'hui).</p>
+        <Link className="byk-btn" to="/sauvegarde">Restaurer, exports CSV et Markdown</Link>
       </section>
 
       <section className="byk-card" aria-labelledby="acc">

@@ -9,6 +9,9 @@ import { BykDB } from '../src/db/db';
 import { Repo } from '../src/db/repo';
 import { SyncEngine } from '../src/sync/engine';
 import { PgTransport } from './pgTransport';
+import { buildFullExport } from '../src/core/exporter';
+import { applyImport, planImport } from '../src/core/importer';
+(globalThis as Record<string, unknown>).__APP_VERSION__ = 'test';
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
@@ -156,5 +159,29 @@ describe('Scénarios de synchronisation', () => {
     d.t.push = orig;
     await d.engine.sync();
     expect(d.engine.getStatus().pending).toBe(0);
+  });
+
+  it('Restauration sur un nouvel appareil du même compte, puis synchro → aucun doublon, aucun écrasement silencieux (T45, SYN-10, UX-14)', async () => {
+    const fold = device();
+    const t = await fold.repo.create('thought', { text: 'À garder' });
+    await fold.repo.create('routine', { title: 'Lecture', status: 'active' });
+    await fold.engine.sync();
+    const text = JSON.stringify(await buildFullExport(fold.db, A));
+    await fold.repo.update(t, { text: 'Modifiée après la sauvegarde' });
+    await fold.engine.sync();
+
+    const fresh = device();
+    fresh.setOnline(false);
+    await applyImport(fresh.repo, await planImport(fresh.repo, text, 'merge'));
+    fresh.setOnline(true);
+    await fresh.engine.sync();
+    const { rows } = await pool.query('select count(*)::int as n from public.objects where owner_id = $1', [A]);
+    expect(rows[0].n).toBe(2);
+    // L'objet modifié depuis la sauvegarde donne un conflit explicite, l'autre s'aligne sans conflit
+    const conflicts = await fresh.db.conflicts.toArray();
+    expect(conflicts.map((c) => c.objectId)).toEqual([t]);
+    // La version la plus récente du serveur n'est pas écrasée par l'ancienne sauvegarde
+    await fold.engine.sync();
+    expect((await fold.repo.get(t))?.data.text).toBe('Modifiée après la sauvegarde');
   });
 });

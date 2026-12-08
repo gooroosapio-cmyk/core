@@ -84,7 +84,7 @@ body{overflow-x:hidden}
 .byk-chips{display:flex;flex-wrap:wrap;gap:8px}
 .byk-chip{min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--byk-control);background:var(--byk-surface);color:var(--byk-ink);font:inherit;cursor:pointer}
 .byk-chip[aria-pressed="true"]{background:var(--byk-accent);border-color:var(--byk-accent);color:var(--byk-on-accent)}
-.byk-tabs .byk-btn[aria-pressed="true"]{background:var(--byk-accent);border-color:var(--byk-accent);color:var(--byk-on-accent)}
+.byk-tabs .byk-btn[aria-pressed="true"],.byk-tabs .byk-btn[aria-selected="true"]{background:var(--byk-accent);border-color:var(--byk-accent);color:var(--byk-on-accent)}
 .byk-mission{display:grid;gap:4px}
 .byk-session{max-width:720px}
 .byk-timer{text-align:center}

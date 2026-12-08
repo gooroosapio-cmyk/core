@@ -22,9 +22,16 @@ export class Repo {
   constructor(public db: BykDB, public ownerId: string) {}
 
   onWrite(fn: WriteListener) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-  private emit() { this.listeners.forEach((f) => f()); }
+  private quiet = 0;
+  private dirty = false;
+  private emit() { if (this.quiet > 0) { this.dirty = true; return; } this.listeners.forEach((f) => f()); }
+  /** Regroupe de nombreuses écritures (import) : une seule notification au moteur de synchro à la fin. */
+  async batch<T>(fn: () => Promise<T>): Promise<T> {
+    this.quiet += 1;
+    try { return await fn(); } finally { this.quiet -= 1; if (this.quiet === 0 && this.dirty) { this.dirty = false; this.emit(); } }
+  }
 
-  async create(type: ObjectType, data: Data, opts: { id?: string; naturalKey?: string } = {}): Promise<string> {
+  async create(type: ObjectType, data: Data, opts: { id?: string; naturalKey?: string; createdAt?: string } = {}): Promise<string> {
     const id = opts.id ?? (opts.naturalKey ? naturalId(this.ownerId, type, opts.naturalKey) : uuidv4());
     const ts = nowIso();
     const body: Data = { ...clone(data), createdAt: (data.createdAt as string) ?? ts };
@@ -37,7 +44,7 @@ export class Repo {
       }
       const obj: LocalObject = {
         id, type, data: body, naturalKey: opts.naturalKey ?? null, server: existing?.server ?? null,
-        deleted: false, createdAt: ts, updatedAt: ts, pending: 1,
+        deleted: false, createdAt: opts.createdAt ?? ts, updatedAt: ts, pending: 1,
       };
       await this.db.objects.put(obj);
       await this.db.outbox.add(this.op(obj, 'upsert', body, {}, existing?.server?.rev ?? null));

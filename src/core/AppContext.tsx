@@ -4,6 +4,7 @@ import { Repo } from '../db/repo';
 import { SyncEngine, type SyncStatus } from '../sync/engine';
 import { SupabaseTransport } from '../sync/supabaseTransport';
 import { supabase } from '../auth/supabase';
+import { flushUploads } from './attachments';
 
 interface Ctx {
   userId: string;
@@ -43,7 +44,8 @@ export function AppProvider({ userId, email, hasSession, children }: { userId: s
     const { engine, repo } = value;
     void engine.refreshStatus();
     // Déclencheurs : ouverture, retour réseau, premier plan, après écriture, périodique.
-    const run = () => { void engine.sync(); };
+    // Les fichiers joints partent après la synchro des métadonnées, seulement avec une session serveur.
+    const run = () => { void engine.sync().then(() => (value.online && navigator.onLine !== false ? flushUploads(repo, supabase) : 0)).catch(() => undefined); };
     run();
     let t: ReturnType<typeof setTimeout> | undefined;
     const offWrite = repo.onWrite(() => {

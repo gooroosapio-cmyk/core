@@ -116,11 +116,12 @@ await step('Mission épinglée devenue indisponible signalée', async () => {
 await step('Bilan : faits calculés et validation', async () => {
   await page.goto(BASE + '/bilan');
   await page.waitForSelector('text=Rédiger le plan du chapitre 2');
-  await page.fill('textarea >> nth=0', 'Plan terminé');
+  await page.fill('main textarea >> nth=0', 'Plan terminé');
   await page.click('button:has-text("Valider le bilan")');
   await page.waitForSelector('text=Bilan validé');
   await page.reload();
-  if ((await page.inputValue('textarea >> nth=0')) !== 'Plan terminé') throw new Error('bilan perdu');
+  await page.waitForSelector('main textarea');
+  if ((await page.inputValue('main textarea >> nth=0')) !== 'Plan terminé') throw new Error('bilan perdu');
 });
 
 await step('SCAN : recherche insensible aux accents', async () => {

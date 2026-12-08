@@ -6,6 +6,7 @@ import { LINKABLE, RELATION_KINDS, addLink, hrefOf, kindLabel, linksOf, titleOf,
 import type { Data, LocalObject } from '../core/types';
 import { matches } from '../domain/search';
 import { fmtDateTime } from './format';
+import { AttachmentsPanel } from './AttachmentsPanel';
 
 /**
  * Vue contextuelle (§5.2) : relations entrantes et sortantes, ajout depuis n'importe quelle extrémité (CON-01),
@@ -35,6 +36,7 @@ export function LinksPanel({ obj, defaultKind = 'ASSOCIE_A' }: { obj: LocalObjec
           );
         })}
       </ul>
+      <AttachmentsPanel obj={obj} />
     </section>
   );
 }

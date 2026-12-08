@@ -39,6 +39,8 @@ describe('PRISME — agrégation sans invention', () => {
   });
   it('finance : un total manquant donne null, jamais 0', () => {
     expect(financeDerived({ income: 500000, expenses: 350000 })).toEqual({ savings: 150000, netWorth: null, savingsRate: 30 });
+    // T33 : actifs 100 000, passifs 30 000 FCFA → patrimoine 70 000 (instantané, jamais une somme d'instantanés)
+    expect(financeDerived({ assets: 100000, liabilities: 30000 }).netWorth).toBe(70000);
     expect(financeDerived({ income: 500000 }).savings).toBeNull();
   });
   it('body : progression par exercice, insensible à la casse', () => {
@@ -141,6 +143,12 @@ describe('Rappels — planificateur serveur', () => {
     expect(plan([routine('08:15')], at('08:50'), new Set(), 0)).toHaveLength(0);
     const occ: Obj = { id: 'o1', type: 'occurrence', createdAt: '', data: { routineId: 'r1', slotKey: 'v0|D:2026-12-08#1', status: 'done' } };
     expect(plan([routine('07:30'), occ], at('07:40'), new Set(), 0)).toHaveLength(0);
+  });
+  it('T23 : routine en pause ou terminée → aucune relance', () => {
+    const paused = routine('07:30'); paused.data.pauses = [{ from: '2026-12-05', to: null }];
+    expect(plan([paused], at('07:40'), new Set(), 0)).toHaveLength(0);
+    const ended = routine('07:30'); ended.data.status = 'ended';
+    expect(plan([ended], at('07:40'), new Set(), 0)).toHaveLength(0);
   });
   it('rien pendant le silence ; plafond des rappels ordinaires', () => {
     expect(plan([routine('23:00')], at('23:10'), new Set(), 0)).toHaveLength(0);

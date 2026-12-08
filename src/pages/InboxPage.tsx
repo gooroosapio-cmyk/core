@@ -14,6 +14,9 @@ import { hrefOf } from '../core/links';
 import { convertThoughtToDecision } from '../core/forge';
 
 /** SAS : liste/détail. L'objet sélectionné est dans l'URL (?id=) pour survivre au pliage et au rechargement. */
+/** Pagination de la liste : le rendu reste rapide avec des centaines de pensées. */
+const PAGE = 50;
+
 export function InboxPage() {
   const { repo } = useApp();
   const [params, setParams] = useSearchParams();
@@ -24,6 +27,8 @@ export function InboxPage() {
     () => repo.list('thought', { includeTrashed: true }).then((l) => l.filter((t) => (showTrash ? t.data.trashedAt : !t.data.trashedAt && (view === 'inbox') === (t.data.status === 'inbox')))),
     [repo, view],
   );
+  const [limit, setLimit] = useState(PAGE);
+  useEffect(() => { setLimit(PAGE); }, [view]);
   const setView = (v: string) => setParams(v === 'inbox' ? {} : { vue: v });
   const selected = items?.find((i) => i.id === selectedId) ?? null;
 
@@ -43,8 +48,10 @@ export function InboxPage() {
           {items === undefined ? <p className="byk-muted">Chargement…</p> : items.length === 0 ? (
             <div className="byk-card"><p>{showTrash ? 'La corbeille est vide.' : view === 'sorted' ? 'Aucune pensée classée.' : 'Rien à trier. Utilise ÉCLAIR pour capturer une pensée.'}</p></div>
           ) : (
+            <>
+            <p className="byk-muted byk-small">{items.length} pensée(s){items.length > limit ? ` · ${limit} plus récentes affichées` : ''}</p>
             <ul className="byk-cards">
-              {items.map((t) => (
+              {[...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit).map((t) => (
                 <li key={t.id}>
                   <button className={`byk-card byk-item ${t.id === selectedId ? 'is-selected' : ''}`} onClick={() => setParams(view === 'inbox' ? { id: t.id } : { vue: view, id: t.id })}>
                     <span className="byk-clamp">{String(t.data.text)}</span>
@@ -53,6 +60,8 @@ export function InboxPage() {
                 </li>
               ))}
             </ul>
+            {items.length > limit && <button className="byk-btn" onClick={() => setLimit(limit + PAGE)}>Afficher {Math.min(PAGE, items.length - limit)} de plus</button>}
+            </>
           )}
         </section>
         {selected && <ThoughtDetail key={selected.id} item={selected} onClose={() => setView(view)} />}

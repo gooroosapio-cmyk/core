@@ -74,7 +74,7 @@ export function CortexPage() {
         <h1 className="byk-heading">{ORGANS.atlas.name}</h1>
         <p className="byk-muted">{ORGANS.atlas.tagline} · aucune fiche n'est marquée acquise à sa création.</p>
         <div className="byk-tabs" role="tablist" aria-label="Sections">
-          {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} aria-pressed={tab === t.id} className="byk-btn" onClick={() => setP(t.id === 'bibliotheque' ? {} : { onglet: t.id })}>
+          {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className="byk-btn" onClick={() => setP(t.id === 'bibliotheque' ? {} : { onglet: t.id })}>
             {t.label}{t.id === 'revisions' && data.queue.length > 0 ? ` (${data.queue.length})` : ''}</button>)}
         </div>
       </header>

@@ -1,20 +1,23 @@
-import type { Repo } from '../db/repo';
-import type { LocalObject } from './types';
+import { naturalId, type Repo } from '../db/repo';
+import type { Data, LocalObject } from './types';
 import { evaluate } from './pulse';
 import { addDays } from '../domain/dates';
 import { CATALOG, financeDerived, median, ratePoints, recoveryEpisodes, type Point, type VarDef } from '../domain/metrics';
 import type { SlotState } from '../domain/rhythm';
+import { conceptEvidence, toLog } from './cortex';
+import { LEVELS } from '../domain/revision';
 
 export interface PrismeCtx {
   today: string;
   sessions: LocalObject[]; actions: LocalObject[]; reviewLogs: LocalObject[]; proofs: LocalObject[]; projects: LocalObject[];
   routines: LocalObject[]; occurrences: LocalObject[]; measures: LocalObject[]; variables: LocalObject[]; journals: LocalObject[];
+  concepts?: LocalObject[]; relations?: LocalObject[];
 }
 
 export async function loadCtx(repo: Repo, today: string): Promise<PrismeCtx> {
-  const t = ['session', 'action', 'review_log', 'proof', 'project', 'routine', 'occurrence', 'measure', 'variable', 'journal'] as const;
-  const [sessions, actions, reviewLogs, proofs, projects, routines, occurrences, measures, variables, journals] = await Promise.all(t.map((x) => repo.list(x)));
-  return { today, sessions, actions, reviewLogs, proofs, projects, routines, occurrences, measures, variables, journals };
+  const t = ['session', 'action', 'review_log', 'proof', 'project', 'routine', 'occurrence', 'measure', 'variable', 'journal', 'knowledge', 'relation'] as const;
+  const [sessions, actions, reviewLogs, proofs, projects, routines, occurrences, measures, variables, journals, concepts, relations] = await Promise.all(t.map((x) => repo.list(x)));
+  return { today, sessions, actions, reviewLogs, proofs, projects, routines, occurrences, measures, variables, journals, concepts, relations };
 }
 
 const sessDate = (s: LocalObject) => String(s.data.effectiveDate ?? String(s.data.startedAt ?? '').slice(0, 10));
@@ -83,6 +86,18 @@ export function seriesOf(ctx: PrismeCtx, v: LocalObject, from: string, to: strin
         .filter((p) => !ids.has(p.id) && ids.add(p.id)).map((p) => ({ date: String(p.data.date ?? p.createdAt.slice(0, 10)), v: 1 }));
       return { points: sumBy(pts).filter(inRange) };
     }
+    case 'KNO04': {
+      const dist = conceptLevels(ctx);
+      if (dist.total === 0) return { points: [], note: 'Aucun concept dans CORTEX.' };
+      return { points: [{ date: ctx.today, value: dist.atLeastN2 }], note: `Distribution actuelle (${dist.total} concept(s)) : ${dist.counts.map((n, i) => `${LEVELS[i]} ${n}`).join(' · ')}. Valeur à date (pas d’historique reconstitué).` };
+    }
+    case 'DIS04': {
+      const views = evaluate(ctx.routines.filter((r) => r.data.status === 'active'), ctx.occurrences, ctx.today, ctx.today);
+      if (views.length === 0) return { points: [], note: 'Aucune routine active.' };
+      const best = Math.max(...views.map((v) => v.streak.current));
+      const detail = views.map((v) => `${String(v.o.data.title ?? 'Routine')} : ${v.streak.current} en cours, record ${v.streak.best}${v.streak.unconfirmed ? ' (non confirmée : jour inconnu)' : ''}`).join(' · ');
+      return { points: [{ date: ctx.today, value: best }], note: `${detail}. Valeur à date.` };
+    }
     case 'DIS05': return { points: [{ date: ctx.today, value: ctx.projects.filter((p) => p.data.status === 'active' && !p.data.trashedAt).length }], note: 'Valeur à date (pas d’historique reconstitué).' };
     case 'DIS01': case 'BOD01': {
       const views = evaluate(ctx.routines.filter((r) => d.code === 'DIS01' || r.data.pillar === 'body'), ctx.occurrences, ctx.today, to);
@@ -111,6 +126,15 @@ export function seriesOf(ctx: PrismeCtx, v: LocalObject, from: string, to: strin
     case 'BOD02': return { points: [], note: 'Comparaison par exercice dans le volet Body.' };
     default: return { points: manualPoints(ctx, v.id, d.freq === 'day').filter(inRange) };
   }
+}
+
+/** KNO04 : distribution des niveaux démontrés des concepts non fusionnés et non supprimés. */
+export function conceptLevels(ctx: PrismeCtx) {
+  const logs = ctx.reviewLogs.map(toLog);
+  const concepts = (ctx.concepts ?? []).filter((c) => c.data.status !== 'merged' && !c.data.trashedAt);
+  const counts = LEVELS.map(() => 0);
+  for (const c of concepts) counts[conceptEvidence(c, logs, ctx.relations ?? [], ctx.proofs).demonstrated] += 1;
+  return { total: concepts.length, counts, atLeastN2: counts.slice(2).reduce((a, b) => a + b, 0) };
 }
 
 export async function activateVariable(repo: Repo, code: string) {
@@ -147,4 +171,44 @@ export function periodFacts(ctx: PrismeCtx, from: string, to: string) {
     reviews: ctx.reviewLogs.filter((l) => inR(l.data.date)).length,
     proofs: ctx.proofs.filter((p) => inR(p.data.date) && p.data.status !== 'rejected').length,
   };
+}
+
+export type PeriodFacts = ReturnType<typeof periodFacts> & { finance?: ReturnType<typeof financeDerived> & { income: number | null; expenses: number | null } | null };
+
+/** Bilan mensuel : volet finance du mois (réel seulement) ; un total absent reste « à renseigner », jamais 0. */
+export function monthFinance(ctx: PrismeCtx, month: string): PeriodFacts['finance'] {
+  const rec = financeMonths(ctx).find((j) => j.data.month === month && j.data.status !== 'forecast');
+  if (!rec) return null;
+  const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+  return { ...financeDerived(rec.data as never), income: num(rec.data.income), expenses: num(rec.data.expenses) };
+}
+
+/** Faits d'un bilan hebdomadaire ou mensuel (le mensuel ajoute le volet finance). */
+export function reviewFacts(ctx: PrismeCtx, kind: 'weekly' | 'monthly', from: string, to: string): PeriodFacts {
+  const f: PeriodFacts = periodFacts(ctx, from, to);
+  if (kind === 'monthly') f.finance = monthFinance(ctx, from.slice(0, 7));
+  return f;
+}
+
+/** Comparaison de deux jeux de faits (les listes et objets sont comparés par contenu). */
+export const sameFacts = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Bilan hebdomadaire ou mensuel (§11.3). À la validation, les faits calculés sont figés dans `factsSnapshot` ;
+ * une revalidation conserve la version précédente dans `versions` (même règle que le bilan de cycle, T34).
+ * Un brouillon ne fige rien.
+ */
+export async function savePeriodReview(repo: Repo, key: string, input: { kind: 'weekly' | 'monthly'; from: string; to: string; fields: Record<string, string>; decisions: string[]; validate: boolean; facts: PeriodFacts; today: string }) {
+  const patch: Data = {
+    kind: input.kind, from: input.from, to: input.to,
+    ...Object.fromEntries(Object.entries(input.fields).map(([k, v]) => [k, v.trim() || null])),
+    decisions: input.decisions.map((x) => x.trim()).filter(Boolean).slice(0, 3),
+  };
+  if (input.validate) {
+    const existing = await repo.db.objects.get(naturalId(repo.ownerId, 'journal', key));
+    const versions = Array.isArray(existing?.data.versions) ? [...(existing!.data.versions as Data[])] : [];
+    if (existing?.data.validatedAt) versions.push({ validatedAt: existing.data.validatedAt, date: existing.data.date ?? null, factsSnapshot: existing.data.factsSnapshot ?? null, decisions: existing.data.decisions ?? [] });
+    Object.assign(patch, { validatedAt: new Date().toISOString(), date: input.today, factsSnapshot: JSON.parse(JSON.stringify(input.facts)) as Data, versions });
+  }
+  return repo.upsertNatural('journal', key, patch);
 }

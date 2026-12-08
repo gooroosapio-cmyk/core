@@ -25,7 +25,7 @@ Tables annexes : `sync_ops` (op_id → résultat, idempotence), `sync_conflicts`
 | `drafts` | Brouillons (capture) |
 
 ## Types d'objets (identifiants internes)
-`thought, knowledge, source, question, review, skill, vision, goal, project, milestone, action, mission, decision, routine, occurrence, session, review_log, measure, variable, relation, proof, setting, profile_entry, principle, journal, core_exchange, attachment, notification_pref`.
+`thought, knowledge, source, question, review, skill, vision, goal, project, milestone, action, mission, decision, routine, occurrence, session, review_log, measure, variable, relation, proof, setting, profile_entry, principle, journal, core_exchange, attachment, notification_pref, cycle, collection`.
 
 ## Conventions de contenu (`data`)
 - `createdAt` : date de saisie ; les dates **effectives** (ex. `date` d'une occurrence, `learnedAt`) sont des champs distincts.
@@ -127,5 +127,17 @@ Export `byakugan-export` v1 : champ `attachments {files: "non inclus", count, up
 | `knowledge`, `source` (ajout) | — | `favorite` (booléen) |
 | `occurrence` (ajout) | — | `workoutId` (séance Body comptée) ; `journal` séance : `countedOccurrence` |
 | `setting` | `core` | `blocked[]` : catégories NEXUS désactivées |
+
+### Compléments restants (v0.8.0)
+| Type | Clé métier | Champs |
+|---|---|---|
+| `collection` (O04) | — | `title`, `description`, `parentId` (0 ou 1, sans boucle), `order`, `items[]` (identifiants d'objets de tout type, ordre manuel), `history` |
+| `journal` (bilans `weekly:<lundi>`, `monthly:<AAAA-MM>`) | inchangée | ajout : `date`, `factsSnapshot` (faits figés à la validation, finance du mois pour le mensuel), `versions[] {validatedAt, date, factsSnapshot, decisions}` |
+| `setting` | `revision` | `adaptive`, `longer`, `shorter`, `since` (date d'effet), `version`, `versions[] {version, adaptive, longer, shorter, since, until}` |
+| `variable` (catalogue) | `catalog:KNO04`, `catalog:DIS04` | comme les autres variables du catalogue |
+
+Archive de sauvegarde : ZIP sans compression, `export.json` (export complet, `attachments.included`, `serverOnlyNotIncluded`, `absentNotIncluded`) et `fichiers/<id d'origine>`.
+
+Serveur : type `collection` ajouté à `byk_allowed_types()` (migration `20261210000001`).
 
 Serveur : type `cycle` ajouté à `byk_allowed_types()` (migration `20261209000001`) ; `objects` publiée pour Realtime (`20261209000002`).

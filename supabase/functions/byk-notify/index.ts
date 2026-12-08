@@ -8,7 +8,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { plan, type Obj } from './notify.ts';
 
 const SUBJECT = 'https://jupdwgskmfpgrffbhctt.supabase.co';
-const TYPES = ['routine', 'occurrence', 'notification_pref', 'decision', 'knowledge', 'review_log'];
+const TYPES = ['routine', 'occurrence', 'notification_pref', 'decision', 'knowledge', 'review_log', 'setting'];
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 

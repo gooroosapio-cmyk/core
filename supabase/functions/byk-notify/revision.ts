@@ -25,7 +25,22 @@ export interface ReviewLog {
 }
 
 export type MilestoneState = 'done' | 'caught_up' | 'due' | 'overdue' | 'upcoming' | 'failed_open';
-export interface Milestone { offset: number; date: string; state: MilestoneState; lateDays: number }
+export interface Milestone { offset: number; date: string; state: MilestoneState; lateDays: number; adjusted?: { nominal: string; reason: string } }
+
+/**
+ * Règle adaptative (AT-REV 5, P1) — désactivée par défaut. Elle ne déplace que le prochain jalon à venir,
+ * à partir de la dernière tentative sur un jalon faite depuis `since` (date d'activation de la règle) :
+ * deux réussites sans aide ni hésitation d'affilée → écart nominal × `longer` ; dernière tentative hésitante,
+ * partielle ou incorrecte → écart nominal × `shorter` (minimum 1 jour). Les jalons validés, les tentatives et
+ * les consolidations ne changent pas ; le jalon ajusté reste avant le jalon suivant.
+ */
+export interface AdaptiveRule { since: string; longer: number; shorter: number; version: number }
+export const ADAPTIVE_DEFAULT = { longer: 1.5, shorter: 0.6 } as const;
+export function adaptiveRuleOf(d: Record<string, unknown> | null | undefined): AdaptiveRule | null {
+  if (!d || d.adaptive !== true || typeof d.since !== 'string') return null;
+  const n = (x: unknown, def: number, lo: number, hi: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : def);
+  return { since: d.since, longer: n(d.longer, ADAPTIVE_DEFAULT.longer, 1, 3), shorter: n(d.shorter, ADAPTIVE_DEFAULT.shorter, 0.2, 1), version: typeof d.version === 'number' ? d.version : 1 };
+}
 
 export interface Schedule {
   milestones: Milestone[];
@@ -45,7 +60,7 @@ export const milestoneDates = (j0: string) => OFFSETS.map((o) => ({ offset: o, d
  * Échéancier dérivé des seules tentatives enregistrées : aucun objet de révision n'est stocké,
  * donc aucun doublon possible entre appareils, et les jalons futurs restent ancrés à J0.
  */
-export function schedule(j0: string | null, logs: ReviewLog[], today: string, active = true): Schedule | null {
+export function schedule(j0: string | null, logs: ReviewLog[], today: string, active = true, adaptive: AdaptiveRule | null = null): Schedule | null {
   if (!j0) return null; // fiche non validée : aucune échéance (AT-REV 1)
   const sorted = [...logs].sort((a, b) => (a.date === b.date ? (a.createdAt < b.createdAt ? -1 : 1) : a.date < b.date ? -1 : 1));
   const success = new Set<number>();
@@ -78,6 +93,8 @@ export function schedule(j0: string | null, logs: ReviewLog[], today: string, ac
     return { offset: o, date, state, lateDays: state === 'due' || state === 'overdue' ? late : 0 };
   });
 
+  if (adaptive) adapt(milestones, sorted, adaptive, today);
+
   // Consolidation : lendemain du dernier échec (partiel/incorrect), tant qu'aucune réussite ne l'a suivie.
   let consolidationDue: string | null = null;
   for (const l of sorted) {
@@ -89,6 +106,29 @@ export function schedule(j0: string | null, logs: ReviewLog[], today: string, ac
   const toCatchUp = pendingDue.slice(0, -1).map((m) => m.offset);
   const consolidationNow = consolidationDue !== null && consolidationDue <= today;
   return { milestones, consolidationDue, current, toCatchUp, due: active && (current !== null || consolidationNow) };
+}
+
+function adapt(milestones: Milestone[], sorted: ReviewLog[], rule: AdaptiveRule, today: string) {
+  const attempts = sorted.filter((l) => l.offset != null && l.result !== 'unrated');
+  const last = attempts.at(-1);
+  if (!last || last.date < rule.since) return;
+  const i = milestones.findIndex((m) => m.state === 'upcoming' && m.offset > last.offset!);
+  if (i < 0) return;
+  const m = milestones[i];
+  const prev = attempts.at(-2);
+  const clean = (l: ReviewLog | undefined) => !!l && l.result === 'correct' && !l.helpUsed && l.date >= rule.since;
+  let factor: number; let reason: string;
+  if (clean(last) && clean(prev)) { factor = rule.longer; reason = `deux rappels sans aide réussis d'affilée : écart × ${String(rule.longer).replace('.', ',')}`; }
+  else if (last.result !== 'correct' || last.helpUsed) { factor = rule.shorter; reason = `dernier rappel ${last.helpUsed && last.result === 'correct' ? 'avec aide' : RESULT_LABEL[last.result].toLowerCase()} : écart × ${String(rule.shorter).replace('.', ',')}`; }
+  else return;
+  const gap = m.offset - last.offset!;
+  let date = addDays(last.date, Math.max(1, Math.round(gap * factor)));
+  const next = milestones[i + 1];
+  if (next && date >= next.date) date = addDays(next.date, -1);
+  if (date <= last.date) date = addDays(last.date, 1);
+  if (date === m.date) return;
+  const state: MilestoneState = date > today ? 'upcoming' : date === today ? 'due' : 'overdue';
+  milestones[i] = { ...m, date, state, lateDays: state === 'upcoming' ? 0 : Math.max(0, daysBetween(date, today)), adjusted: { nominal: m.date, reason: `${reason} (règle v${rule.version})` } };
 }
 
 /**

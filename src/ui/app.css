@@ -182,3 +182,16 @@ body{overflow-x:hidden}
 [draggable="true"]{cursor:grab}
 .byk-brand{display:flex;align-items:center;gap:10px}
 .byk-brand__mark{width:36px;height:24px;flex:none;color:var(--byk-ink)}
+
+/* Graphe visuel (§5.2) */
+.byk-graph { width: 100%; max-width: 30rem; height: auto; margin-inline: auto; display: block; }
+.byk-graph__edge { stroke: var(--byk-line); stroke-width: 1.2; }
+.byk-graph__node { cursor: pointer; }
+.byk-graph__node circle { fill: var(--byk-surface); stroke: var(--byk-ink); stroke-width: 1.2; }
+.byk-graph__node.is-center { cursor: default; }
+.byk-graph__node.is-center circle { fill: var(--byk-accent); stroke: var(--byk-accent); }
+.byk-graph__node.is-center .byk-graph__type { fill: var(--byk-on-accent); }
+.byk-graph__node text { font-size: 11px; fill: var(--byk-ink); }
+.byk-graph__node .byk-graph__type { font-size: 10px; font-weight: 700; }
+.byk-graph__node:focus-visible { outline: none; }
+.byk-graph__node:focus-visible circle, .byk-graph__node:hover circle { stroke: var(--byk-accent); stroke-width: 2.5; }

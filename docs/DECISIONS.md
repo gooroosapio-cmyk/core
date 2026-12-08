@@ -53,3 +53,10 @@
 | D49 | 2026-12-09 | Séance Body → occurrence sur case explicite ; niveau déduit seulement si l'unité est la minute | Ne jamais inventer une quantité ni écraser une saisie | Comptage automatique de toute séance |
 | D50 | 2026-12-09 | Temps réel = signal de PULL, contenu ignoré | Une seule logique de fusion et de conflit | Appliquer les lignes reçues |
 | D51 | 2026-12-09 | Glisser-déposer HTML + boutons Monter/Descendre | Souris, clavier et doigt couverts ; renumérotation limitée à la colonne d'arrivée | Bibliothèque de glisser-déposer |
+| D52 | 2026-12-08 | Collections : liste `items[]` portée par la collection | Un objet dans N collections sans toucher l'objet ; ordre manuel natif ; conflit visible si deux appareils modifient la même collection | Champ `collections[]` sur chaque objet (écrit dans des objets de tout type) ; relation dédiée |
+| D53 | 2026-12-08 | Graphe : SVG radial maison, 2 niveaux, liste texte équivalente | Hors ligne, léger, accessible au clavier, aucun calcul de force | Bibliothèque de graphe (poids, accessibilité) |
+| D54 | 2026-12-08 | KNO04/DIS04 : valeurs à date, sans historique reconstitué | Pas de série fictive ; l'historique des niveaux exigerait de rejouer les preuves | Reconstitution quotidienne |
+| D55 | 2026-12-08 | Bilans hebdo/mensuel : faits figés au moment de la validation, versions conservées | Même règle que le bilan de cycle (T34) ; une correction ultérieure n'altère pas ce qui a été validé | Recalcul permanent |
+| D56 | 2026-12-08 | Archive : ZIP sans compression écrit et lu par l'application | Standard (ouvrable partout), sans dépendance, CRC + SHA-256 | Bibliothèque ZIP ; format maison |
+| D57 | 2026-12-08 | Règle adaptative : seulement le prochain jalon, bornée avant le suivant, depuis la date d'activation, versionnée, désactivée par défaut | P1 « sans réécrire l'historique » ; effet limité et explicable | Recalcul de tous les intervalles futurs ; algorithme de type SM-2 |
+| D58 | 2026-12-08 | Réglage `revision` reconnu côté serveur par sa forme (`adaptive`, `since`) | La fonction serveur ne lit pas les clés métier | Colonne supplémentaire |

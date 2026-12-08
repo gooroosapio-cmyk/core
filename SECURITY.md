@@ -24,5 +24,6 @@
 - **Stockage local non chiffré** : sur un appareil déverrouillé, une personne ayant accès au navigateur peut lire la base IndexedDB. La protection repose sur le verrouillage du Fold (choix du propriétaire, pas de PIN applicatif).
 - Notifications : l'heure n'est pas garantie (passage toutes les 15 min, économie d'énergie du téléphone) ; sur iPhone/iPad elles exigent l'application installée sur l'écran d'accueil.
 - Le navigateur peut effacer le stockage local : demander la protection persistante dans Réglages et exporter régulièrement.
+- **Archive ZIP non chiffrée** : comme l'export JSON, elle contient tes données et tes fichiers joints en clair. La ranger dans un endroit privé (pas de partage public).
 - La purge définitive efface le contenu sur le serveur ; les exports déjà téléchargés et d'éventuelles sauvegardes de l'hébergeur ne sont pas concernés.
 - Un identifiant d'objet appartenant à un autre compte provoque un refus générique (fuite d'existence négligeable : UUID aléatoires).

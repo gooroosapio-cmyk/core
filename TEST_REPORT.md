@@ -1,6 +1,6 @@
 # Rapport de tests
 
-Dernière exécution : 9 décembre 2026 — Compléments (v0.7.0). Environnement : conteneur Linux, Node 22, PostgreSQL 16 local, Chromium (Playwright).
+Dernière exécution : 8 décembre 2026 — Compléments restants (v0.8.0). Environnement : conteneur Linux, Node 22, PostgreSQL 16 local, Chromium (Playwright).
 
 > Un test simulant une largeur de Fold ne remplace pas un test sur l'appareil physique. Les tests marqués « Non testé » n'ont pas été exécutés.
 
@@ -8,7 +8,7 @@ Dernière exécution : 9 décembre 2026 — Compléments (v0.7.0). Environnement
 
 | Suite | Commande | Résultat |
 |---|---|---|
-| Unitaires (dépôt local, FOCUS, sessions, HORIZON, AT-REV, relations, fusion, cadences, séries, occurrences, décisions, PRISME, CODEX, NEXUS, planificateur de rappels, import/restauration, exports CSV/Markdown, pièces jointes, cycles, preuve-fichier, tri par lot, déplacements FORGE, séances Body, T50, T51) | `npm test` | 109/109 réussis |
+| Unitaires (dépôt local, FOCUS, sessions, HORIZON, AT-REV, relations, fusion, cadences, séries, occurrences, décisions, PRISME, CODEX, NEXUS, planificateur de rappels, import/restauration, exports CSV/Markdown, pièces jointes, cycles, preuve-fichier, tri par lot, déplacements FORGE, séances Body, T50, T51, KNO04/DIS04, bilans figés, collections, graphe, archive ZIP, règle adaptative) | `npm test` | 127/127 réussis |
 | Règles SQL SYN + isolation + abonnements push | `npm run test:sql` | 27/27 réussis |
 | Synchronisation bout en bout (dont restauration puis synchro) | `npm run test:e2e` | 9/9 réussis |
 | Fumée navigateur hors ligne | `node tests/browser/offline-smoke.mjs` | 18/18 réussis |
@@ -17,7 +17,9 @@ Dernière exécution : 9 décembre 2026 — Compléments (v0.7.0). Environnement
 | Parcours Lot 3 (navigateur, hors ligne, horloge fixée au 7 puis au 10 déc. 2026) | `node tests/browser/lot3-flow.mjs` | 18/18 réussis |
 | Parcours Lot 4 (navigateur, hors ligne, horloge fixée au 8 déc. 2026, 7 écrans × 5 largeurs) | `node tests/browser/lot4-flow.mjs` | 14/14 réussis |
 | Parcours compléments (navigateur, hors ligne : cycle et bilan, preuve-fichier, favoris, tri par lot, glisser-déposer, séance Body, T50, T24 notifications refusées, axe-core, 360/412 px) | `node tests/browser/complements-flow.mjs` | 17/17 réussis (deux exécutions) |
+| Parcours compléments restants (navigateur, hors ligne : collections, boucle refusée, graphe et recentrage souris/clavier, KNO04/DIS04, bilan hebdomadaire figé, archive ZIP exportée puis relue, règle adaptative, axe-core, 360/412 px) | `node tests/browser/remaining-flow.mjs` | 12/12 réussis |
 | Parcours Lot 5 (navigateur, hors ligne : restauration de 3 245 objets, temps de chargement, exports, pièce jointe, clavier, axe-core 11 écrans × 6 thèmes, texte agrandi) | `node tests/browser/lot5-flow.mjs` | 12/12 réussis |
+| Migration `collection_type` appliquée ; fonction `byk-notify` redéployée (version 2) | Retour de l'outil Supabase : migration réussie, fonction ACTIVE | Réussi (appel de la fonction depuis ce conteneur : **non testé**, hôte Supabase bloqué par le réseau de la session) |
 | Migrations `cycle_type` et `realtime` appliquées au projet | SQL : type `cycle` accepté, `search_path` figé ; `objects` dans la publication `supabase_realtime` | Réussi |
 | Isolation du stockage des pièces jointes (projet de production, transaction annulée) | SQL en tant que compte A, compte B et `anon` | Réussi : dossier propre accepté, dossier d'un autre compte refusé, `anon` ne voit rien |
 | Fonction `byk-notify` déployée (appel depuis la base via `pg_net`) | GET, POST sans secret, passage du cron | Clé publique renvoyée ; 401 sans secret ; cron 200 (0 abonné) |
@@ -164,6 +166,20 @@ Dernière exécution : 9 décembre 2026 — Compléments (v0.7.0). Environnement
 | Temps réel : changement d'un autre appareil → PULL | Code + publication vérifiée en SQL | **Non testé de bout en bout** (le conteneur ne joint pas Supabase) |
 | Logo et icônes du pack | Navigateur (fichier servi, marque affichée) | Réussi (rendu sur l'écran d'accueil du Fold : non testé) |
 
+## Compléments restants (v0.8.0) — critères vérifiés
+| Critère | Vérification | Statut |
+|---|---|---|
+| KNO04 : distribution N0–N5 sur preuves ; fusionnés exclus ; sans concept → vide, jamais 0 | `remaining.test.ts` + navigateur | Réussi |
+| DIS04 : série en cours et record par routine (§8.4) | `remaining.test.ts` + navigateur | Réussi |
+| Bilans hebdo/mensuel : brouillon non figé ; validation fige ; correction → recalcul distinct ; revalidation conserve la version | `remaining.test.ts` + navigateur | Réussi |
+| Bilan mensuel : finance réelle du mois, prévision ignorée, total absent = à renseigner | `remaining.test.ts` | Réussi |
+| Collections : objet dans plusieurs collections ; retrait sans suppression ; ordre manuel ; boucle refusée ; parent supprimé → racine | `remaining.test.ts` + navigateur | Réussi |
+| Graphe : voisinage direct et 2 niveaux, liens inverses, filtres ; recentrage souris et clavier ; retour | `remaining.test.ts` + navigateur | Réussi |
+| Archive ZIP : aller-retour exact, CRC ; restauration vers un autre compte avec empreinte vérifiée, fichier en attente d'envoi ; fichier altéré refusé ; second passage sans effet | `remaining.test.ts` + navigateur (export puis relecture) | Réussi |
+| Règle adaptative : désactivée par défaut (exemple du cahier des charges inchangé) ; allongement, raccourcissement, borne avant le jalon suivant ; tentatives antérieures ignorées ; versions ; tentative suit le jalon ajusté | `remaining.test.ts` + navigateur | Réussi |
+| Rappels push avec règle adaptative | Code partagé (`sync-edge.sh`) + fonction redéployée | Non testé sur l'appareil |
+| Accessibilité des nouveaux écrans ; 360/412 px | axe-core + navigateur | Réussi (un défaut trouvé puis corrigé : nœuds cliquables dans un graphe déclaré image) |
+
 ## Recette T01–T55 et UX-01–UX-16
 Statuts : **Réussi** = test automatisé exécuté et passé ; **Partiel** = une partie seulement est automatisée ; **Non automatisé** = implémenté, vérifié par lecture du code seulement ; **Non testé** = rien n'a été exécuté ; **P1** = fonction non livrée (aucun bouton). Tous les tests navigateur tournent dans Chromium sur une largeur simulée : **aucun cas n'a été déroulé sur le Fold7 physique.**
 
@@ -237,8 +253,8 @@ Statuts : **Réussi** = test automatisé exécuté et passé ; **Partiel** = une
 | UX-15 | P1/P2 non présentées comme livrées | Revue des écrans (mentions « non disponible ») | Non automatisé |
 | UX-16 | Aucun « Synchronisé » avant confirmation | e2e #1, #8 | Réussi |
 
-Restent à faire par le propriétaire, sur le Fold7 : pliage/dépliage réel, écran partagé, réception d'une notification, envoi d'une pièce jointe, mise à jour en temps réel entre deux appareils, glisser-déposer au doigt dans FORGE, icône sur l'écran d'accueil, UX-02, UX-05, lecteur d'écran (TalkBack).
+Restent à faire par le propriétaire, sur le Fold7 : pliage/dépliage réel, écran partagé, réception d'une notification, envoi d'une pièce jointe, mise à jour en temps réel entre deux appareils, glisser-déposer au doigt dans FORGE, icône sur l'écran d'accueil, UX-02, UX-05, lecteur d'écran (TalkBack). Compléments restants : toucher un nœud du graphe au doigt (déplié et plié), télécharger une archive ZIP puis la restaurer depuis le téléphone (gestionnaire de fichiers Android).
 
 ## Anomalies restantes
-- Le fichier d'une pièce jointe n'est pas inclus dans l'export JSON : seule sa fiche l'est (à sauvegarder séparément).
+- L'export JSON n'inclut pas les fichiers joints (seulement leur fiche) ; l'archive ZIP inclut ceux présents sur l'appareil, pas ceux restés seulement sur le serveur.
 - Pas encore de test sur Fold7 physique ni entre deux appareils réels avec le Supabase de production (nécessite la création du compte par le propriétaire).

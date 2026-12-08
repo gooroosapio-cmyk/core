@@ -12,6 +12,8 @@ export function MorePage() {
     { to: '/scan', icon: 'search', ...FUNCTIONS.search },
     { to: '/horizon', icon: 'horizon', ...ORGANS.vision },
     { to: '/cycle', icon: 'calendar', name: 'Cycles', tagline: 'Cycles de 90 jours et bilan' },
+    { to: '/collections', icon: 'list', name: 'Collections', tagline: 'Bibliothèque transversale' },
+    { to: '/graphe', icon: 'cortex', name: 'Graphe', tagline: 'Relations entre objets' },
     { to: '/forge', icon: 'forge', ...ORGANS.ideas },
     { to: '/prisme', icon: 'prisme', ...ORGANS.evolution },
     { to: '/engram', icon: 'engram', ...FUNCTIONS.memory },

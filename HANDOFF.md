@@ -14,12 +14,14 @@
 - `npm run test:all` doit rester vert avant chaque push.
 
 ## Environnements
-- Supabase : projet `byakugan` (`jupdwgskmfpgrffbhctt`), migrations 0001–0007 appliquées (0005 = bucket `attachments` ; 0006 = type `cycle` ; 0007 = publication Realtime de `objects`), fonction `byk-notify` déployée.
+- Supabase : projet `byakugan` (`jupdwgskmfpgrffbhctt`), migrations 0001–0008 appliquées (0005 = bucket `attachments` ; 0006 = type `cycle` ; 0007 = publication Realtime de `objects` ; 0008 = type `collection`), fonction `byk-notify` déployée (version 2).
 - Variables : `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (voir `.env.example`).
 - Branche de travail : voir l'historique git.
 
 ## Prochaine étape
-Lots 0 à 5 et compléments (v0.7.0) livrés. Suite : recette sur le Fold7 physique (liste en fin de TEST_REPORT.md), puis « Compléments restants » et P1 de ROADMAP.md.
+Lots 0 à 5, compléments (v0.7.0) et compléments restants (v0.8.0) livrés. Suite : recette sur le Fold7 physique (liste en fin de TEST_REPORT.md), puis P1 de ROADMAP.md.
+
+v0.8.0 : collections `src/core/collections.ts`, `src/pages/CollectionsPage.tsx`, `src/ui/CollectionsSection.tsx` (rubrique ajoutée à `LinksPanel`) ; graphe `src/domain/graph.ts` (pur) et `src/pages/GraphPage.tsx` ; archive `src/core/archive.ts` (ZIP stocké maison) ; faits figés `savePeriodReview`/`reviewFacts` dans `src/core/prisme.ts` ; niveau démontré partagé `conceptEvidence` (`src/core/cortex.ts`) ; règle adaptative `adaptiveRuleOf`/`adapt` dans `src/domain/revision.ts` et `setRevisionRule` dans `src/core/cortex.ts`.
 
 Cycles : logique pure dans `src/domain/cycle.ts`, flux dans `src/core/cycle.ts`, écran `src/pages/CyclePage.tsx` ; les faits de période sont dans `periodFacts` (`src/core/prisme.ts`), partagés avec les bilans hebdomadaire et mensuel. Temps réel : `src/sync/realtime.ts` (signal seulement).
 

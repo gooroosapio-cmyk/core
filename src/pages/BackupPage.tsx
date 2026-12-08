@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../core/AppContext';
 import { useToday } from '../core/hooks';
 import { buildFullExport, download } from '../core/exporter';
+import { buildArchive, isZip, readArchive, restoreFiles } from '../core/archive';
 import { eventsCsv, indicatorsCsv, knowledgeMarkdown, occurrencesCsv } from '../core/exports';
 import { applyImport, planImport, type ImportMode, type ImportPlan, type ItemAction } from '../core/importer';
 import { loadCtx } from '../core/prisme';
@@ -19,6 +20,7 @@ export function BackupPage() {
   const today = useToday();
   const localCount = useLiveQuery(() => db.objects.filter((o) => !o.deleted).count(), [db]);
   const [text, setText] = useState<string | null>(null);
+  const [files, setFiles] = useState<Map<string, Uint8Array> | null>(null);
   const [fileName, setFileName] = useState('');
   const [mode, setMode] = useState<ImportMode>('merge');
   const [plan, setPlan] = useState<ImportPlan | null>(null);
@@ -31,6 +33,25 @@ export function BackupPage() {
     download(`byakugan-export-${stamp()}.json`, JSON.stringify(data, null, 2));
     await setMeta(db, 'lastExportAt', new Date().toISOString());
     setBackedUp(true);
+  }
+  async function exportArchive() {
+    setBusy(true); setMsg(null);
+    try {
+      const a = await buildArchive(db, userId);
+      download(`byakugan-archive-${stamp()}.zip`, new Blob([a.zip as BlobPart], { type: 'application/zip' }));
+      await setMeta(db, 'lastExportAt', new Date().toISOString());
+      setBackedUp(true);
+      setMsg(`Archive créée : ${a.included} fichier(s) inclus${a.serverOnly ? ` · ${a.serverOnly} fichier(s) seulement sur le serveur, non inclus (ouvre-les une fois pour les garder sur l'appareil)` : ''}${a.absent ? ` · ${a.absent} fichier(s) absent(s) de cet appareil et jamais envoyé(s), non inclus` : ''}.`);
+    } catch (e) { setMsg(`Archive non créée : ${(e as Error).message}`); }
+    setBusy(false);
+  }
+  async function readFile(f: File) {
+    setFileName(f.name); setMsg(null); setFiles(null); setPlan(null);
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    if (isZip(bytes)) {
+      try { const a = readArchive(bytes); setFiles(a.files); setText(a.text); void analyse(a.text, mode); }
+      catch (e) { setText(null); setMsg((e as Error).message); }
+    } else { const t = new TextDecoder().decode(bytes); setText(t); void analyse(t, mode); }
   }
   async function exportOther(kind: 'indicateurs' | 'evenements' | 'occurrences' | 'connaissances') {
     const objs = await db.objects.toArray();
@@ -49,7 +70,12 @@ export function BackupPage() {
     setBusy(true);
     try {
       const r = await applyImport(repo, plan);
-      setMsg(`Import terminé : ${r.created} créé(s), ${r.updated} remplacé(s). Séries, taux et indicateurs sont recalculés automatiquement. Les changements partiront à la prochaine synchronisation.`);
+      let fileNote = '';
+      if (files) {
+        const f = await restoreFiles(repo, plan, files);
+        fileNote = ` Fichiers : ${f.restored} remis sur l'appareil${f.already ? `, ${f.already} déjà présent(s)` : ''}${f.altered.length ? `, ${f.altered.length} refusé(s) car altéré(s) (${f.altered.join(', ')})` : ''}${f.missing ? `, ${f.missing} absent(s) de l'archive` : ''}.`;
+      }
+      setMsg(`Import terminé : ${r.created} créé(s), ${r.updated} remplacé(s). Séries, taux et indicateurs sont recalculés automatiquement. Les changements partiront à la prochaine synchronisation.${fileNote}`);
       if (n > 0 && text) setPlan(await planImport(repo, text, mode));
     } catch (e) { setMsg(`Import interrompu : ${(e as Error).message}. Aucune écriture partielle (transaction annulée).`); }
     setBusy(false);
@@ -70,6 +96,8 @@ export function BackupPage() {
         <h2 id="exp" className="byk-heading byk-heading--sm">Exporter</h2>
         <button className="byk-btn byk-btn--primary" onClick={() => void exportFull()}>Export complet (JSON, restaurable)</button>
         <p className="byk-muted byk-small">Tous les objets, y compris corbeille, historiques, versions, préférences et l'état des pièces jointes (les fichiers eux-mêmes ne sont pas inclus). Empreinte SHA-256 vérifiée à l'import.</p>
+        <button className="byk-btn" disabled={busy} onClick={() => void exportArchive()}>Archive avec fichiers (ZIP, restaurable)</button>
+        <p className="byk-muted byk-small">Le même export complet, plus les fichiers joints présents sur cet appareil. Chaque fichier est vérifié par son empreinte à la restauration.</p>
         <h3 className="byk-sub">Exports partiels (lecture, tableur)</h3>
         <div className="byk-toolbar">
           <button className="byk-btn" onClick={() => void exportOther('indicateurs')}>Indicateurs (CSV)</button>
@@ -82,8 +110,8 @@ export function BackupPage() {
 
       <section className="byk-card" aria-labelledby="imp">
         <h2 id="imp" className="byk-heading byk-heading--sm">Importer une sauvegarde</h2>
-        <label className="byk-btn">Choisir un fichier JSON<input type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; setFileName(f.name); void f.text().then((t) => { setText(t); void analyse(t, mode); }); e.target.value = ''; }} /></label>
-        {fileName && <span className="byk-small"> {fileName}</span>}
+        <label className="byk-btn">Choisir une sauvegarde (JSON ou ZIP)<input type="file" accept=".json,application/json,.zip,application/zip" hidden onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; void readFile(f); e.target.value = ''; }} /></label>
+        {fileName && <span className="byk-small"> {fileName}{files ? ` · archive, ${files.size} fichier(s) joint(s)` : ''}</span>}
         <fieldset className="byk-fieldset"><legend>Mode</legend>
           <label className="byk-radio"><input type="radio" name="mode" checked={mode === 'merge'} onChange={() => { setMode('merge'); if (text) void analyse(text, 'merge'); }} /> <span><strong>Fusionner</strong><br /><span className="byk-muted byk-small">Ajoute ce qui manque ; en cas de différence, ta version actuelle est gardée.</span></span></label>
           <label className="byk-radio"><input type="radio" name="mode" checked={mode === 'restore'} onChange={() => { setMode('restore'); if (text) void analyse(text, 'restore'); }} /> <span><strong>Restaurer</strong><br /><span className="byk-muted byk-small">Ajoute ce qui manque et remet la version de la sauvegarde sur les objets qui diffèrent. Les objets créés depuis restent.</span></span></label>

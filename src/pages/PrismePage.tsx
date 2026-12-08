@@ -1,11 +1,10 @@
-import { periodFacts } from '../core/prisme';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../core/AppContext';
 import { useNatural, usePrismeCtx, useToday } from '../core/hooks';
 import { ORGANS } from '../core/labels';
 import type { Data, LocalObject } from '../core/types';
-import { activateVariable, addMeasure, defOf, financeMonths, monthOf, seriesOf, type PrismeCtx } from '../core/prisme';
+import { activateVariable, addMeasure, defOf, financeMonths, monthOf, reviewFacts, sameFacts, savePeriodReview, seriesOf, type PeriodFacts, type PrismeCtx } from '../core/prisme';
 import { countWorkoutForRoutine, evaluate } from '../core/pulse';
 import { addDays, fmtDay } from '../domain/dates';
 import { CATALOG, GROUP_LABEL, PILLAR_CODES, RECOMMENDED, aggregate, exerciseProgress, financeDerived, fmtNum, previousWindow, type Pillar, type SetEntry, type VarDef } from '../domain/metrics';
@@ -329,32 +328,65 @@ function Bilans({ ctx, today }: { ctx: PrismeCtx; today: string }) {
         <button className="byk-btn" aria-pressed={kind === 'weekly'} onClick={() => setKind('weekly')}>Semaine</button>
         <button className="byk-btn" aria-pressed={kind === 'monthly'} onClick={() => setKind('monthly')}>Mois</button>
       </div>
-      {rec === undefined ? <p className="byk-muted">Chargement…</p> : <PeriodBilan key={key} ctx={ctx} k={key} kind={kind} from={from} to={to} rec={rec} />}
+      {rec === undefined ? <p className="byk-muted">Chargement…</p> : <PeriodBilan key={key} ctx={ctx} k={key} kind={kind} from={from} to={to} rec={rec} today={today} />}
       <p className="byk-muted byk-small">Bilan de cycle de 90 jours : dans <Link to="/cycle">Cycles</Link>.</p>
     </>
   );
 }
 
-function PeriodBilan({ ctx, k, kind, from, to, rec }: { ctx: PrismeCtx; k: string; kind: string; from: string; to: string; rec: LocalObject | null }) {
+function FactsList({ f }: { f: PeriodFacts }) {
+  return (
+    <ul className="byk-list">
+      <li>{f.sessions} session(s) · {f.minutes} min effectives</li>
+      <li>Actions terminées : {f.actionsDone.length ? f.actionsDone.join(' · ') : 'aucune'}</li>
+      <li>Routines : {f.routines ? `${f.routines.ok}/${f.routines.due} occurrence(s) réussie(s)${f.routines.unknown ? ` · ${f.routines.unknown} inconnue(s)` : ''}` : 'aucune occurrence échue'}</li>
+      <li>Rappels CORTEX : {f.reviews} · preuves déclarées : {f.proofs}</li>
+      {f.finance !== undefined && <li>Finance du mois : {f.finance ? `revenus ${fmtNum(f.finance.income, 'FCFA')} · dépenses ${fmtNum(f.finance.expenses, 'FCFA')} · épargne nette ${fmtNum(f.finance.savings, 'FCFA')}` : 'totaux réels à renseigner (volet Finance)'}</li>}
+    </ul>
+  );
+}
+
+function PeriodBilan({ ctx, k, kind, from, to, rec, today }: { ctx: PrismeCtx; k: string; kind: 'weekly' | 'monthly'; from: string; to: string; rec: LocalObject | null; today: string }) {
   const { repo } = useApp();
-  const f = periodFacts(ctx, from, to);
+  const f = reviewFacts(ctx, kind, from, to);
+  const frozen = rec?.data.validatedAt ? (rec.data.factsSnapshot as unknown as PeriodFacts | undefined) : undefined;
+  const changed = frozen ? !sameFacts(frozen, f) : false;
+  const versions = (rec?.data.versions as Data[] | undefined) ?? [];
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(PERIOD_FIELDS.map(([x]) => [x, String(rec?.data[x] ?? '')])));
   const [dec, setDec] = useState<string[]>(() => { const d = (rec?.data.decisions as string[] | undefined) ?? []; return [d[0] ?? '', d[1] ?? '', d[2] ?? '']; });
   const [msg, setMsg] = useState<string | null>(null);
   const created = (rec?.data.createdActions as Record<string, string> | undefined) ?? {};
   const save = async (validate: boolean) => {
-    await repo.upsertNatural('journal', k, { kind, from, to, ...Object.fromEntries(PERIOD_FIELDS.map(([x]) => [x, v[x].trim() || null])), decisions: dec.map((x) => x.trim()).filter(Boolean), ...(validate ? { validatedAt: new Date().toISOString() } : {}) });
-    setMsg(validate ? 'Bilan validé et enregistré localement.' : 'Brouillon enregistré localement.');
+    try {
+      await savePeriodReview(repo, k, { kind, from, to, fields: v, decisions: dec, validate, facts: f, today });
+      setMsg(validate ? 'Bilan validé (faits figés) et enregistré localement.' : 'Brouillon enregistré localement.');
+    } catch (x) { setMsg(`Non enregistré : ${(x as Error).message}`); }
   };
   return (
-    <form className="byk-card" onSubmit={(e) => { e.preventDefault(); void save(true); }}>
+    <form className="byk-card" aria-label={kind === 'weekly' ? 'Bilan de la semaine' : 'Bilan du mois'} onSubmit={(e) => { e.preventDefault(); void save(true); }}>
       <h2 className="byk-sub">{kind === 'weekly' ? 'Semaine' : 'Mois'} du {fmtDay(from)} au {fmtDay(to)}{rec?.data.validatedAt ? ' · validé' : ''}</h2>
-      <ul className="byk-list">
-        <li>{f.sessions} session(s) · {f.minutes} min effectives</li>
-        <li>Actions terminées : {f.actionsDone.length ? f.actionsDone.join(' · ') : 'aucune'}</li>
-        <li>Routines : {f.routines ? `${f.routines.ok}/${f.routines.due} occurrence(s) réussie(s)${f.routines.unknown ? ` · ${f.routines.unknown} inconnue(s)` : ''}` : 'aucune occurrence échue'}</li>
-        <li>Rappels CORTEX : {f.reviews} · preuves déclarées : {f.proofs}</li>
-      </ul>
+      {frozen ? (
+        <>
+          <p className="byk-small byk-muted">Faits figés à la validation du {fmtDay(String(rec?.data.date ?? ''))} :</p>
+          <FactsList f={frozen} />
+          {changed ? (
+            <details className="byk-more" open><summary>Les données ont changé depuis : recalcul actuel</summary>
+              <FactsList f={f} />
+              <p className="byk-small byk-muted">La version validée reste telle quelle. Valide à nouveau pour figer ce recalcul ; l'ancienne version sera conservée.</p>
+            </details>
+          ) : <p className="byk-small byk-muted">Le recalcul actuel donne les mêmes faits.</p>}
+        </>
+      ) : (
+        <>
+          <p className="byk-small byk-muted">Faits calculés depuis tes données ; ils seront figés à la validation.</p>
+          <FactsList f={f} />
+        </>
+      )}
+      {versions.length > 0 && (
+        <details className="byk-more"><summary>Versions validées précédentes ({versions.length})</summary>
+          <ul className="byk-list">{versions.map((x, i) => <li key={i}><p className="byk-small">Validée le {fmtDay(String(x.date ?? String(x.validatedAt ?? '').slice(0, 10)))}</p>{x.factsSnapshot ? <FactsList f={x.factsSnapshot as unknown as PeriodFacts} /> : <p className="byk-muted byk-small">Faits non figés (version antérieure à cette règle).</p>}</li>)}</ul>
+        </details>
+      )}
       {PERIOD_FIELDS.map(([x, l]) => <label key={x} className="byk-field"><span>{l}</span><textarea className="byk-input" rows={2} value={v[x]} onChange={(e) => setV({ ...v, [x]: e.target.value })} /></label>)}
       <fieldset className="byk-fieldset byk-fieldset--col"><legend>Trois décisions au plus</legend>
         {dec.map((d, i) => (

@@ -3,7 +3,7 @@ export const OBJECT_TYPES = [
   'vision','goal','project','milestone','action','mission',
   'decision','routine','occurrence','session','review_log',
   'measure','variable','relation','proof','setting','profile_entry',
-  'principle','journal','core_exchange','attachment','notification_pref','cycle',
+  'principle','journal','core_exchange','attachment','notification_pref','cycle','collection',
 ] as const;
 export type ObjectType = (typeof OBJECT_TYPES)[number];
 

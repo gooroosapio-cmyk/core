@@ -22,6 +22,7 @@ const TYPES = [
   { id: 'vision', label: 'Visions', field: 'title' },
   { id: 'goal', label: 'Objectifs', field: 'title' },
   { id: 'cycle', label: 'Cycles', field: 'title' },
+  { id: 'collection', label: 'Collections', field: 'title' },
   { id: 'project', label: 'Projets', field: 'title' },
   { id: 'milestone', label: 'Jalons', field: 'title' },
   { id: 'decision', label: 'Décisions', field: 'title' },

@@ -1,6 +1,6 @@
 // Copie générée de src/domain/notify.ts par scripts/sync-edge.sh — ne pas modifier ici.
 import { addDays, localDate } from './dates.ts';
-import { schedule, type RecallResult, type ReviewLog } from './revision.ts';
+import { adaptiveRuleOf, schedule, type RecallResult, type ReviewLog } from './revision.ts';
 import { dropoutDays, ruleFromData, slotState, slotsInRange, type OccStatus, type SlotState } from './rhythm.ts';
 
 /**
@@ -60,7 +60,8 @@ export function plan(objs: Obj[], now: Date, sent: Set<string>, ordinarySentToda
   const morning = inWindow(min, parseTime(prefs.morningTime));
   if (prefs.reviews && morning) {
     const logs = live.filter((o) => o.type === 'review_log').map((o): ReviewLog => ({ id: o.id, conceptId: String(o.data.conceptId), date: String(o.data.date), offset: (o.data.offset as number | null) ?? null, caughtUp: Array.isArray(o.data.caughtUp) ? (o.data.caughtUp as number[]) : [], consolidation: o.data.consolidation === true, result: o.data.result as RecallResult, helpUsed: o.data.helpUsed === true, createdAt: o.createdAt }));
-    const due = live.filter((o) => o.type === 'knowledge' && o.data.status === 'active').filter((c) => schedule((c.data.j0 as string) ?? null, logs.filter((l) => l.conceptId === c.id), today, true)?.due).length;
+    const rule = adaptiveRuleOf(live.find((o) => o.type === 'setting' && typeof o.data.adaptive === 'boolean' && typeof o.data.since === 'string')?.data);
+    const due = live.filter((o) => o.type === 'knowledge' && o.data.status === 'active').filter((c) => schedule((c.data.j0 as string) ?? null, logs.filter((l) => l.conceptId === c.id), today, true, rule)?.due).length;
     if (due > 0) add({ key: `rly03:${today}`, category: 'reviews', title: 'Révisions dues', body: `${due} révision(s) à faire aujourd'hui dans CORTEX.`, url: '/cortex/rappel', ordinary: true });
   }
   if (prefs.decisions && morning) {

@@ -7,6 +7,7 @@ import type { Data, LocalObject } from '../core/types';
 import { matches } from '../domain/search';
 import { fmtDateTime } from './format';
 import { AttachmentsPanel } from './AttachmentsPanel';
+import { CollectionsSection } from './CollectionsSection';
 
 /**
  * Vue contextuelle (§5.2) : relations entrantes et sortantes, ajout depuis n'importe quelle extrémité (CON-01),
@@ -20,7 +21,10 @@ export function LinksPanel({ obj, defaultKind = 'ASSOCIE_A' }: { obj: LocalObjec
     <section aria-label="Liens" className="byk-links">
       <div className="byk-toolbar byk-toolbar--between">
         <h3 className="byk-sub">Liens ({links?.filter((l) => l.other).length ?? 0})</h3>
-        <button className="byk-btn byk-btn--ghost" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>Ajouter un lien</button>
+        <span className="byk-toolbar">
+          {(links?.some((l) => l.other) ?? false) && <Link className="byk-btn byk-btn--ghost" to={`/graphe?id=${obj.id}`}>Graphe</Link>}
+          <button className="byk-btn byk-btn--ghost" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>Ajouter un lien</button>
+        </span>
       </div>
       {adding && <LinkPicker obj={obj} defaultKind={defaultKind} onDone={() => setAdding(false)} />}
       {links && links.length === 0 && !adding && <p className="byk-muted byk-small">Aucun lien.</p>}
@@ -36,6 +40,7 @@ export function LinksPanel({ obj, defaultKind = 'ASSOCIE_A' }: { obj: LocalObjec
           );
         })}
       </ul>
+      <CollectionsSection obj={obj} />
       <AttachmentsPanel obj={obj} />
     </section>
   );

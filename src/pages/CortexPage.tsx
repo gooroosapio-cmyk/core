@@ -4,7 +4,7 @@ import { useApp } from '../core/AppContext';
 import { useNatural, useToday } from '../core/hooks';
 import { ORGANS } from '../core/labels';
 import type { Data, LocalObject } from '../core/types';
-import { CONCEPT_STATUS_LABEL, usedValues, activateReviews, mergeConcepts, probableDuplicates, validationBlockers } from '../core/cortex';
+import { CONCEPT_STATUS_LABEL, usedValues, activateReviews, mergeConcepts, probableDuplicates, validationBlockers, setRevisionRule } from '../core/cortex';
 import { useCortex, type ConceptView } from '../core/useCortex';
 import { fmtDay } from '../domain/dates';
 import { LEVELS, RESULT_LABEL, type Schedule } from '../domain/revision';
@@ -74,6 +74,7 @@ export function CortexPage() {
       <header>
         <h1 className="byk-heading">{ORGANS.atlas.name}</h1>
         <p className="byk-muted">{ORGANS.atlas.tagline} · aucune fiche n'est marquée acquise à sa création.</p>
+        <p className="byk-small"><Link to="/collections">Collections</Link> · <Link to="/graphe">Graphe</Link></p>
         <div className="byk-tabs" role="tablist" aria-label="Sections">
           {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className="byk-btn" onClick={() => setP(t.id === 'bibliotheque' ? {} : { onglet: t.id })}>
             {t.label}{t.id === 'revisions' && data.queue.length > 0 ? ` (${data.queue.length})` : ''}</button>)}
@@ -233,7 +234,7 @@ function ConceptPanel({ v, data, today, onClose }: { v: ConceptView; data: CData
       ) : (
         <>
           <p className="byk-small">J0 : {fmtDay(String(d.j0))}{v.sched?.consolidationDue ? ` · consolidation ${v.sched.consolidationDue <= today ? 'due' : 'prévue'} le ${fmtDay(v.sched.consolidationDue)}` : ''}</p>
-          <ol className="byk-milestones">{v.sched?.milestones.map((m) => <li key={m.offset} className={`is-${m.state}`}><span>J+{m.offset}</span> <span>{fmtDay(m.date)}</span> <span className="byk-muted byk-small">{MS_STATE[m.state]}{m.lateDays > 0 ? ` · ${m.lateDays} j de retard` : ''}</span></li>)}</ol>
+          <ol className="byk-milestones">{v.sched?.milestones.map((m) => <li key={m.offset} className={`is-${m.state}`}><span>J+{m.offset}</span> <span>{fmtDay(m.date)}</span> <span className="byk-muted byk-small">{MS_STATE[m.state]}{m.lateDays > 0 ? ` · ${m.lateDays} j de retard` : ''}{m.adjusted ? ` · ajusté (prévu le ${fmtDay(m.adjusted.nominal)} : ${m.adjusted.reason})` : ''}</span></li>)}</ol>
           {v.sched?.due && <Link className="byk-btn byk-btn--primary" to={`/cortex/rappel?c=${c.id}`}>Commencer le rappel</Link>}
           {d.status === 'archived' && <p className="byk-muted byk-small">Concept archivé : aucune nouvelle relance.</p>}
         </>
@@ -302,6 +303,38 @@ function ApplicationForm({ value, onChange, onSave, onCancel }: { value: AppDraf
 }
 
 /** S14 — file : consolidations, retards (regroupés), dus du jour ; plafond réglable, sans simuler de validation. */
+function RevisionRule({ today }: { today: string }) {
+  const { repo } = useApp();
+  const rec = useNatural('setting', 'revision');
+  const on = rec?.data.adaptive === true;
+  const [f, setF] = useState({ longer: '', shorter: '' });
+  const [msg, setMsg] = useState<string | null>(null);
+  if (rec === undefined) return null;
+  const longer = f.longer || String(rec?.data.longer ?? '1.5').replace('.', ',');
+  const shorter = f.shorter || String(rec?.data.shorter ?? '0.6').replace('.', ',');
+  const versions = (rec?.data.versions as Record<string, unknown>[] | undefined) ?? [];
+  const save = (adaptive: boolean) => {
+    setMsg(null);
+    void setRevisionRule(repo, { adaptive, longer: Number(longer.replace(',', '.')), shorter: Number(shorter.replace(',', '.')), today })
+      .then(() => { setF({ longer: '', shorter: '' }); setMsg(adaptive ? 'Règle adaptative enregistrée (nouvelle version, effective dès aujourd’hui).' : 'Règle fixe rétablie (nouvelle version).'); }, (x: Error) => setMsg(x.message));
+  };
+  return (
+    <details className="byk-more"><summary>Règle de révision : {on ? `adaptative (v${String(rec?.data.version)}, depuis le ${fmtDay(String(rec?.data.since))})` : 'fixe J+1, 3, 7, 14, 30'}</summary>
+      <p className="byk-small">Option P1, désactivée par défaut. Activée, elle déplace seulement le <strong>prochain</strong> jalon à venir d'un concept selon tes derniers rappels faits depuis l'activation : deux rappels sans aide réussis d'affilée allongent l'écart, un rappel hésitant, partiel, incorrect ou avec aide le raccourcit. Les jalons validés, les tentatives passées et les consolidations ne changent jamais. Chaque changement de règle crée une version datée.</p>
+      <div className="byk-row">
+        <label className="byk-field byk-field--inline"><span>Allongement (× 1 à 3)</span><input className="byk-input byk-input--num" inputMode="decimal" value={longer} onChange={(e) => setF({ ...f, longer: e.target.value })} /></label>
+        <label className="byk-field byk-field--inline"><span>Raccourcissement (× 0,2 à 1)</span><input className="byk-input byk-input--num" inputMode="decimal" value={shorter} onChange={(e) => setF({ ...f, shorter: e.target.value })} /></label>
+      </div>
+      <div className="byk-toolbar">
+        <button className="byk-btn" onClick={() => save(true)}>{on ? 'Enregistrer une nouvelle version' : 'Activer la règle adaptative'}</button>
+        {on && <button className="byk-btn" onClick={() => save(false)}>Revenir à la règle fixe</button>}
+      </div>
+      {msg && <p className="byk-small" role="status">{msg}</p>}
+      {versions.length > 0 && <ul className="byk-list">{versions.map((x, i) => <li key={i} className="byk-small">v{String(x.version ?? '?')} · {x.adaptive ? `adaptative × ${String(x.longer).replace('.', ',')} / × ${String(x.shorter).replace('.', ',')}` : 'fixe'}{x.since ? ` · du ${fmtDay(String(x.since))}` : ''} au {fmtDay(String(x.until))}</li>)}</ul>}
+    </details>
+  );
+}
+
 function Queue({ data, today }: { data: CData; today: string }) {
   const { repo } = useApp();
   const settings = useNatural('setting', 'cortex');
@@ -328,6 +361,7 @@ function Queue({ data, today }: { data: CData; today: string }) {
         </div>
         <p className="byk-small">{doneToday} concept(s) révisé(s) aujourd'hui · durée proposée : environ {Math.min(20, Math.max(5, shown.length * 2))} min · {upcoming} révision(s) dans les 7 prochains jours.</p>
         {deferred > 0 && <p className="byk-warning">{deferred} révision(s) au-delà du plafond restent dues (non validées). Pense à limiter les nouvelles acquisitions.</p>}
+        <RevisionRule today={today} />
       </section>
       {shown.length === 0 ? <div className="byk-card"><p>{q.length === 0 ? 'Aucune révision due. ' : 'Plafond du jour atteint. '}Les révisions apparaissent ici à J+1, J+3, J+7, J+14 et J+30 après l'activation d'un concept.</p></div> : (
         <>

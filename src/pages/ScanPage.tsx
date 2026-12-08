@@ -27,6 +27,11 @@ const TYPES = [
   { id: 'review', label: 'Réexamens', field: 'actual' },
   { id: 'routine', label: 'Routines', field: 'title' },
   { id: 'occurrence', label: 'Occurrences (notes)', field: 'note' },
+  { id: 'variable', label: 'Indicateurs', field: 'title' },
+  { id: 'measure', label: 'Mesures (notes)', field: 'note' },
+  { id: 'principle', label: 'Principes', field: 'text' },
+  { id: 'profile_entry', label: 'CODEX', field: 'text' },
+  { id: 'core_exchange', label: 'Échanges NEXUS', field: 'question' },
 ] as const;
 
 const META = /(Id|Ids|At|Date)$|^(status|origin|state|kind|captureType|pillar|outcome|date|j0|targetType|parentType|fromType|toType|readingStatus|validation)$/;
@@ -40,7 +45,7 @@ const titleOf = (o: LocalObject) => {
   const v = t ? o.data[t.field] : null;
   return typeof v === 'string' && v ? v : o.type === 'journal' ? `Bilan ${String(o.data.date ?? '')}` : '(sans titre)';
 };
-const hrefOf = (o: LocalObject) => (o.type === 'journal' ? '/bilan' : o.type === 'question' ? `/cortex?c=${String(o.data.conceptId)}` : o.type === 'review' && o.data.targetType === 'decision' ? `/forge?onglet=decisions&d=${String(o.data.targetId)}` : o.type === 'occurrence' ? `/pulse?onglet=routines&r=${String(o.data.routineId)}` : linkHref(o));
+const hrefOf = (o: LocalObject) => (o.type === 'journal' ? '/bilan' : o.type === 'question' ? `/cortex?c=${String(o.data.conceptId)}` : o.type === 'review' && o.data.targetType === 'decision' ? `/forge?onglet=decisions&d=${String(o.data.targetId)}` : o.type === 'occurrence' ? `/pulse?onglet=routines&r=${String(o.data.routineId)}` : o.type === 'measure' ? `/prisme?v=${String(o.data.variableId)}` : linkHref(o));
 
 /** SCAN — recherche locale sur toutes les données de l'appareil (fonctionne hors ligne). */
 export function ScanPage() {

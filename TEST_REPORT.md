@@ -1,6 +1,6 @@
 # Rapport de tests
 
-Dernière exécution : 7 décembre 2026 — Lot 3 (v0.4.0). Environnement : conteneur Linux, Node 22, PostgreSQL 16 local, Chromium (Playwright).
+Dernière exécution : 8 décembre 2026 — Lot 4 (v0.5.0). Environnement : conteneur Linux, Node 22, PostgreSQL 16 local, Chromium (Playwright).
 
 > Un test simulant une largeur de Fold ne remplace pas un test sur l'appareil physique. Les tests marqués « Non testé » n'ont pas été exécutés.
 
@@ -8,13 +8,15 @@ Dernière exécution : 7 décembre 2026 — Lot 3 (v0.4.0). Environnement : cont
 
 | Suite | Commande | Résultat |
 |---|---|---|
-| Unitaires (dépôt local, FOCUS, sessions, HORIZON, AT-REV, relations, fusion, cadences, séries, occurrences, décisions) | `npm test` | 70/70 réussis |
-| Règles SQL SYN + isolation | `npm run test:sql` | 22/22 réussis |
+| Unitaires (dépôt local, FOCUS, sessions, HORIZON, AT-REV, relations, fusion, cadences, séries, occurrences, décisions, PRISME, CODEX, NEXUS, planificateur de rappels) | `npm test` | 83/83 réussis |
+| Règles SQL SYN + isolation + abonnements push | `npm run test:sql` | 27/27 réussis |
 | Synchronisation bout en bout | `npm run test:e2e` | 8/8 réussis |
 | Fumée navigateur hors ligne | `node tests/browser/offline-smoke.mjs` | 18/18 réussis |
 | Parcours Lot 1 (navigateur, hors ligne) | `node tests/browser/lot1-flow.mjs` | 23/23 réussis |
 | Parcours Lot 2 (navigateur, hors ligne, horloge avancée au lendemain midi) | `node tests/browser/lot2-flow.mjs` | 20/20 réussis |
 | Parcours Lot 3 (navigateur, hors ligne, horloge fixée au 7 puis au 10 déc. 2026) | `node tests/browser/lot3-flow.mjs` | 18/18 réussis |
+| Parcours Lot 4 (navigateur, hors ligne, horloge fixée au 8 déc. 2026, 7 écrans × 5 largeurs) | `node tests/browser/lot4-flow.mjs` | 14/14 réussis |
+| Fonction `byk-notify` déployée (appel depuis la base via `pg_net`) | GET, POST sans secret, passage du cron | Clé publique renvoyée ; 401 sans secret ; cron 200 (0 abonné) |
 | Vérification des types + build | `npm run build` | Réussi |
 
 ## Scénarios techniques du mandat (§19)
@@ -103,8 +105,29 @@ Dernière exécution : 7 décembre 2026 — Lot 3 (v0.4.0). Environnement : cont
 | Programme allégé au-delà de 7 jours | Code (libellé conditionnel) | Non automatisé |
 | Protection d'occurrence | Code (bouton si autorisé) | Non automatisé |
 
+## Lot 4 — critères vérifiés
+| Critère | Vérification | Statut |
+|---|---|---|
+| Aucune variable active par défaut ; activation idempotente | `lot4.test.ts` + navigateur | Réussi |
+| Jour sans donnée absent (pas de 0), couverture affichée, aucune interpolation | `lot4.test.ts` + navigateur | Réussi |
+| Taux : dénominateur réel, dû et repos exclus | `lot4.test.ts` | Réussi |
+| Mesure datée dans le futur ou hors échelle refusée ; dernière saisie du jour fait foi | `lot4.test.ts` + navigateur | Réussi |
+| Épisodes de reprise (durée, épisode en cours séparé) | `lot4.test.ts` | Réussi |
+| Finance : total manquant → « À renseigner », jamais 0 | `lot4.test.ts` + navigateur | Réussi |
+| Body : séance, progression par exercice | `lot4.test.ts` + navigateur | Réussi |
+| Bilan hebdomadaire : action créée seulement sur demande, en brouillon | Navigateur | Réussi |
+| R10 : 7 propositions, rien enregistré avant confirmation, confirmation idempotente, reformulation versionnée | `lot4.test.ts` + navigateur | Réussi |
+| NEXUS export : catégories exclues absentes, consentement tracé | `lot4.test.ts` + navigateur | Réussi |
+| NEXUS import : texte libre → note ; doublon, refus, inconnu, périmé ; application en brouillon ; second import sans doublon | `lot4.test.ts` + navigateur | Réussi |
+| ENGRAM : faits passés filtrables | Navigateur | Réussi |
+| Rappels : fenêtre de 30 min, une seule fois, pas si déjà validé, silence (y compris à cheval sur minuit), plafond | `lot4.test.ts` | Réussi |
+| Abonnements push isolés par compte ; journal et clés inaccessibles au client | `test:sql` | Réussi |
+| Réglages → Rappels : état honnête, préférences persistées | Navigateur | Réussi |
+| Réception réelle d'une notification sur téléphone | — | **Non testé** (nécessite un compte réel et un appareil) |
+| Bilan mensuel, variables personnelles, ENGRAM « aller au jour » | Code | Non automatisé |
+
 ## Recette T01–T55 et UX-01–UX-16
-Pas encore déroulée en entier ; elle est prévue au Lot 5. Les critères des Lots 1 à 3 sont couverts par les tableaux ci-dessus. Une recette sur Fold7 physique reste à faire.
+Pas encore déroulée en entier ; elle est prévue au Lot 5. Les critères des Lots 1 à 4 sont couverts par les tableaux ci-dessus. Une recette sur Fold7 physique reste à faire.
 
 ## Anomalies restantes
 - Pas encore de test sur Fold7 physique ni entre deux appareils réels avec le Supabase de production (nécessite la création du compte par le propriétaire).

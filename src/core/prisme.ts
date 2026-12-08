@@ -1,0 +1,132 @@
+import type { Repo } from '../db/repo';
+import type { LocalObject } from './types';
+import { evaluate } from './pulse';
+import { addDays } from '../domain/dates';
+import { CATALOG, financeDerived, median, ratePoints, recoveryEpisodes, type Point, type VarDef } from '../domain/metrics';
+import type { SlotState } from '../domain/rhythm';
+
+export interface PrismeCtx {
+  today: string;
+  sessions: LocalObject[]; actions: LocalObject[]; reviewLogs: LocalObject[]; proofs: LocalObject[]; projects: LocalObject[];
+  routines: LocalObject[]; occurrences: LocalObject[]; measures: LocalObject[]; variables: LocalObject[]; journals: LocalObject[];
+}
+
+export async function loadCtx(repo: Repo, today: string): Promise<PrismeCtx> {
+  const t = ['session', 'action', 'review_log', 'proof', 'project', 'routine', 'occurrence', 'measure', 'variable', 'journal'] as const;
+  const [sessions, actions, reviewLogs, proofs, projects, routines, occurrences, measures, variables, journals] = await Promise.all(t.map((x) => repo.list(x)));
+  return { today, sessions, actions, reviewLogs, proofs, projects, routines, occurrences, measures, variables, journals };
+}
+
+const sessDate = (s: LocalObject) => String(s.data.effectiveDate ?? String(s.data.startedAt ?? '').slice(0, 10));
+const closed = (s: LocalObject) => s.data.state !== 'running' && s.data.state !== 'paused';
+function sumBy(items: { date: string; v: number }[]): Point[] {
+  const m = new Map<string, number>();
+  for (const i of items) m.set(i.date, (m.get(i.date) ?? 0) + i.v);
+  return [...m.entries()].map(([date, value]) => ({ date, value }));
+}
+
+/** Variable de l'utilisateur (objet `variable`) : définition du catalogue ou variable personnelle. */
+export function defOf(v: LocalObject): VarDef {
+  const c = CATALOG.find((x) => x.code === v.data.code);
+  if (c) return c;
+  return {
+    code: String(v.data.code ?? v.id), pillar: (v.data.pillar as VarDef['pillar']) ?? 'cognition', title: String(v.data.title ?? 'Variable'), unit: String(v.data.unit ?? ''),
+    source: 'manual', agg: (v.data.agg as VarDef['agg']) ?? 'avg', freq: (v.data.freq as VarDef['freq']) ?? 'day', group: (v.data.group as VarDef['group']) ?? 'results',
+    method: String(v.data.method ?? 'Saisie manuelle.'),
+  };
+}
+
+/** Mesures manuelles : une par jour (la dernière saisie du jour fait foi pour les variables quotidiennes). */
+function manualPoints(ctx: PrismeCtx, varId: string, daily: boolean): Point[] {
+  const ms = ctx.measures.filter((m) => m.data.variableId === varId && typeof m.data.value === 'number' && !m.data.trashedAt)
+    .sort((a, b) => String(a.data.date).localeCompare(String(b.data.date)) || a.createdAt.localeCompare(b.createdAt));
+  if (!daily) return ms.map((m) => ({ date: String(m.data.date), value: m.data.value as number }));
+  const by = new Map<string, number>();
+  for (const m of ms) by.set(String(m.data.date), m.data.value as number);
+  return [...by.entries()].map(([date, value]) => ({ date, value }));
+}
+
+export const financeMonths = (ctx: PrismeCtx) => ctx.journals.filter((j) => j.data.kind === 'finance_month' && !j.data.trashedAt).sort((a, b) => String(a.data.month).localeCompare(String(b.data.month)));
+
+/** Séries datées d'une variable sur [from, to]. Les jours sans donnée restent absents (aucune interpolation). */
+export function seriesOf(ctx: PrismeCtx, v: LocalObject, from: string, to: string): { points: Point[]; note?: string } {
+  const d = defOf(v);
+  const pillarOf = (s: LocalObject) => ctx.actions.find((a) => a.id === s.data.actionId)?.data.pillar;
+  const inRange = (p: Point) => p.date >= from && p.date <= to;
+  switch (d.code) {
+    case 'COG01': return { points: sumBy(ctx.sessions.filter(closed).map((s) => ({ date: sessDate(s), v: Math.round(Number(s.data.effectiveSec ?? 0) / 60) }))).filter(inRange) };
+    case 'KNO05': return { points: sumBy(ctx.sessions.filter((s) => closed(s) && pillarOf(s) === 'knowledge').map((s) => ({ date: sessDate(s), v: Math.round(Number(s.data.effectiveSec ?? 0) / 60) }))).filter(inRange) };
+    case 'BUS05': return { points: sumBy(ctx.sessions.filter((s) => closed(s) && pillarOf(s) === 'business').map((s) => ({ date: sessDate(s), v: Math.round(Number(s.data.effectiveSec ?? 0) / 60) }))).filter(inRange) };
+    case 'KNO01': {
+      const by = new Map<string, { num: number; den: number }>();
+      for (const l of ctx.reviewLogs) {
+        if (l.data.result === 'unrated') continue;
+        const e = by.get(String(l.data.date)) ?? { num: 0, den: 0 };
+        e.den += 1; if (l.data.result === 'correct' && l.data.helpUsed !== true) e.num += 1;
+        by.set(String(l.data.date), e);
+      }
+      return { points: [...by.entries()].map(([date, e]) => ({ date, value: e.num, n: e.den })).filter(inRange) };
+    }
+    case 'KNO02': {
+      const seen = new Set<string>();
+      const pts: { date: string; v: number }[] = [];
+      for (const p of [...ctx.proofs].sort((a, b) => String(a.data.date).localeCompare(String(b.data.date)))) {
+        if (p.data.kind !== 'application' || p.data.status === 'rejected' || String(p.data.date) < from || String(p.data.date) > to) continue;
+        for (const t of (p.data.targetIds as string[] | undefined) ?? []) if (!seen.has(t)) { seen.add(t); pts.push({ date: String(p.data.date), v: 1 }); }
+      }
+      return { points: sumBy(pts) };
+    }
+    case 'KNO03': return { points: sumBy(ctx.reviewLogs.map((l) => ({ date: String(l.data.date), v: 1 }))).filter(inRange) };
+    case 'BUS01': {
+      const ids = new Set<string>();
+      const pts = ctx.proofs.filter((p) => [undefined, null, 'result', 'milestone', 'achievement'].includes(p.data.kind as string) && p.data.status !== 'rejected')
+        .filter((p) => !ids.has(p.id) && ids.add(p.id)).map((p) => ({ date: String(p.data.date ?? p.createdAt.slice(0, 10)), v: 1 }));
+      return { points: sumBy(pts).filter(inRange) };
+    }
+    case 'DIS05': return { points: [{ date: ctx.today, value: ctx.projects.filter((p) => p.data.status === 'active' && !p.data.trashedAt).length }], note: 'Valeur à date (pas d’historique reconstitué).' };
+    case 'DIS01': case 'BOD01': {
+      const views = evaluate(ctx.routines.filter((r) => d.code === 'DIS01' || r.data.pillar === 'body'), ctx.occurrences, ctx.today, to);
+      const slots = views.flatMap((v) => v.slots.filter((s) => !s.slot.week).map((s) => ({ date: s.slot.date, state: s.state, countsMinimal: v.rule.countsMinimal })));
+      return { points: ratePoints(slots, ctx.today).filter(inRange), note: d.code === 'BOD01' && !ctx.routines.some((r) => r.data.pillar === 'body') ? 'Aucune routine de pilier Body.' : undefined };
+    }
+    case 'DIS02': {
+      const views = evaluate(ctx.routines, ctx.occurrences, ctx.today, ctx.today).filter((v) => v.rule.essential);
+      const byDay = new Map<string, SlotState[]>();
+      for (const v of views) for (const s of v.slots) if (!s.slot.week) byDay.set(s.slot.date, [...(byDay.get(s.slot.date) ?? []), s.state]);
+      const ep = recoveryEpisodes([...byDay.entries()].map(([date, states]) => ({ date, states })));
+      const m = median(ep.done);
+      return { points: m == null ? [] : [{ date: ctx.today, value: m, n: ep.done.length }], note: `${ep.done.length} épisode(s) terminé(s)${ep.ongoing ? ` · épisode en cours : ${ep.ongoing} jour(s)` : ''}.` };
+    }
+    case 'FIN01': case 'FIN02': case 'FIN03': {
+      const months = financeMonths(ctx).filter((j) => j.data.status !== 'forecast');
+      return {
+        points: months.map((j) => {
+          const f = financeDerived(j.data as never);
+          const v = d.code === 'FIN01' ? f.savings : d.code === 'FIN02' ? f.netWorth : (typeof j.data.income === 'number' ? (j.data.income as number) : null);
+          return { date: `${String(j.data.month)}-01`, value: v };
+        }).filter(inRange),
+        note: d.code === 'FIN03' ? 'Série affichée : revenus ; les dépenses sont dans le volet Finance.' : undefined,
+      };
+    }
+    case 'BOD02': return { points: [], note: 'Comparaison par exercice dans le volet Body.' };
+    default: return { points: manualPoints(ctx, v.id, d.freq === 'day').filter(inRange) };
+  }
+}
+
+export async function activateVariable(repo: Repo, code: string) {
+  const def = CATALOG.find((c) => c.code === code);
+  if (!def) throw new Error('Variable inconnue.');
+  return repo.upsertNatural('variable', `catalog:${code}`, { code, title: def.title, pillar: def.pillar, unit: def.unit, active: true, activatedAt: new Date().toISOString(), trashedAt: null });
+}
+
+export async function addMeasure(repo: Repo, v: LocalObject, input: { date: string; value: number; method?: string | null; note?: string | null; today: string }) {
+  if (input.date > input.today) throw new Error('Une mesure ne peut pas être datée dans le futur.');
+  const d = defOf(v);
+  if (d.scale && (input.value < d.scale[0] || input.value > d.scale[1])) throw new Error(`Valeur attendue entre ${d.scale[0]} et ${d.scale[1]}.`);
+  if (d.unit === '%' && (input.value < 0 || input.value > 100)) throw new Error('Un pourcentage est compris entre 0 et 100.');
+  return repo.create('measure', { variableId: v.id, code: d.code, value: input.value, unit: d.unit, date: input.date, method: input.method?.trim() || 'manual', note: input.note?.trim() || null, source: 'manual' });
+}
+
+export const monthOf = (d: string) => d.slice(0, 7);
+export const prevMonth = (m: string) => { const [y, mo] = m.split('-').map(Number); const p = new Date(Date.UTC(y, mo - 2, 1)); return p.toISOString().slice(0, 7); };
+export const addMonthDays = addDays;

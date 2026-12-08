@@ -8,6 +8,8 @@
 - **Secrets** : seule la clé *publiable* est embarquée dans le client. Aucune clé `service_role` dans le code ni dans GitHub. `.env.local` est ignoré par git.
 - **En-têtes HTTP** (vercel.json) : CSP stricte (connexions limitées à Supabase), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
 - **Pas de télémétrie** ni de journalisation de contenus personnels.
+- **Notifications push** : les messages sont génériques (aucun titre de routine, de concept ni de décision ne transite par les services push de Google/Apple/Mozilla). Les clés VAPID sont générées par la fonction `byk-notify` et rangées dans le schéma `byk_private` (lecture réservée à `service_role`) ; l'appel planifié est authentifié par un secret Vault généré aléatoirement, jamais affiché. La fonction n'exige pas de JWT Supabase (`verify_jwt: false`) parce qu'elle s'authentifie elle-même : secret du cron, ou jeton utilisateur vérifié pour l'essai. `notification_log` n'a volontairement aucune politique RLS (accès serveur uniquement ; signalé « info » par l'outil d'audit).
+- **NEXUS** : le contexte exporté ne quitte l'appareil que par copie ou téléchargement manuel ; profil, finance et body sont exclus par défaut. Une réponse importée ne peut ni supprimer, ni modifier, ni toucher aux finances.
 
 ## À faire par le propriétaire (tableau de bord Supabase)
 1. Authentication → Sign In / Providers → **désactiver « Allow new users to sign up »**.
@@ -17,6 +19,7 @@
 ## Limites — à connaître
 - **Pas de chiffrement de bout en bout.** Les données sont chiffrées en transit (HTTPS) et au repos par l'hébergeur, mais lisibles par Supabase en tant qu'opérateur.
 - **Stockage local non chiffré** : sur un appareil déverrouillé, une personne ayant accès au navigateur peut lire la base IndexedDB. La protection repose sur le verrouillage du Fold (choix du propriétaire, pas de PIN applicatif).
+- Notifications : l'heure n'est pas garantie (passage toutes les 15 min, économie d'énergie du téléphone) ; sur iPhone/iPad elles exigent l'application installée sur l'écran d'accueil.
 - Le navigateur peut effacer le stockage local : demander la protection persistante dans Réglages et exporter régulièrement.
 - La purge définitive efface le contenu sur le serveur ; les exports déjà téléchargés et d'éventuelles sauvegardes de l'hébergeur ne sont pas concernés.
 - Un identifiant d'objet appartenant à un autre compte provoque un refus générique (fuite d'existence négligeable : UUID aléatoires).

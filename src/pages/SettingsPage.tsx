@@ -5,6 +5,7 @@ import { supabase } from '../auth/supabase';
 import { applyPrefs, loadPrefs, savePrefs, type Prefs } from '../ui/prefs';
 import { fmtDateTime } from '../ui/format';
 import { setMeta, getMeta } from '../db/db';
+import { RemindersSection } from '../ui/RemindersSection';
 
 export function SettingsPage() {
   const { db, userId, email } = useApp();
@@ -61,6 +62,8 @@ export function SettingsPage() {
         <label className="byk-radio"><input type="checkbox" checked={prefs.texture} onChange={(e) => setPrefs({ ...prefs, texture: e.target.checked })} /> Texture papier</label>
         <label className="byk-radio"><input type="checkbox" checked={prefs.largeText} onChange={(e) => setPrefs({ ...prefs, largeText: e.target.checked })} /> Texte agrandi</label>
       </section>
+
+      <RemindersSection />
 
       <section className="byk-card" aria-labelledby="data">
         <h2 id="data" className="byk-heading byk-heading--sm">Données et sauvegarde</h2>

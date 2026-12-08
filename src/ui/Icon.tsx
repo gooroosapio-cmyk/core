@@ -11,6 +11,9 @@ const P: Record<string, string> = {
   pulse: 'M2 13h4l3-8 5 15 3-8h5',
   prisme: 'M3 3v18h18M6 16l4-5 4 2 6-8',
   // pack V2 (utilitaires)
+  engram: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 3M17 3l4 4M21 3l-4 4',
+  codex: 'M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2ZM5 19a2 2 0 0 1 2-2h12M9 7h6M9 11h4',
+  nexus: 'M6 6a3 3 0 1 0 0 .01M18 18a3 3 0 1 0 0 .01M8 8l8 8M18 6a3 3 0 1 0 0 .01M6 18a3 3 0 1 0 0 .01',
   inbox: 'M5 3h14l3 11v7H2v-7ZM2 14h6l2 3h4l2-3h6',
   search: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M15 15l6 6',
   settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2',

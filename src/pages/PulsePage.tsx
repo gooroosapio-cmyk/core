@@ -1,3 +1,4 @@
+import { parseTime } from '../domain/notify';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../core/AppContext';
@@ -262,7 +263,7 @@ function RoutineEditor({ o, onDone }: { o?: LocalObject; onDone: (id: string | n
   const [f, setF] = useState({
     title: String(o?.data.title ?? ''), expectedResult: String(o?.data.expectedResult ?? ''), trigger: String(o?.data.trigger ?? ''), timeWindow: String(o?.data.timeWindow ?? ''),
     pillar: String(o?.data.pillar ?? ''), goalId: String(o?.data.goalId ?? ''), start: init?.start ?? today, end: init?.end ?? '',
-    essential: init?.essential ?? true, countsMinimal: init?.countsMinimal ?? false, allowProtection: o?.data.allowProtection === true, reminder: String(o?.data.reminder ?? ''),
+    essential: init?.essential ?? true, countsMinimal: init?.countsMinimal ?? false, allowProtection: o?.data.allowProtection === true, reminder: hhmm(o?.data.reminder),
   });
   const [cad, setCad] = useState<Cadence>(init?.versions[0]?.cadence ?? { kind: 'daily' });
   const [lv, setLv] = useState({ binary: init?.levels.binary ?? true, unit: init?.levels.unit ?? '', min: init?.levels.min?.toString() ?? '', std: init?.levels.std?.toString() ?? '', adv: init?.levels.adv?.toString() ?? '' });
@@ -322,8 +323,8 @@ function RoutineEditor({ o, onDone }: { o?: LocalObject; onDone: (id: string | n
         <label className="byk-field"><span>Plage horaire</span><input className="byk-input" value={f.timeWindow} onChange={set('timeWindow')} placeholder="ex. 7 h – 8 h" /></label>
         <label className="byk-field"><span>Pilier</span><select className="byk-input" value={f.pillar} onChange={set('pillar')}><option value="">Non précisé</option>{PILLARS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
         <label className="byk-field"><span>Objectif lié</span><select className="byk-input" value={f.goalId} onChange={set('goalId')}><option value="">Aucun</option>{(goals ?? []).map((g) => <option key={g.id} value={g.id}>{String(g.data.title)}</option>)}</select></label>
-        <label className="byk-field"><span>Rappel souhaité</span><input className="byk-input" value={f.reminder} onChange={set('reminder')} placeholder="ex. 7 h 30" />
-          <span className="byk-muted byk-small">Préférence enregistrée ; les notifications arriveront au Lot 4. En attendant, les routines dues s'affichent dans FOCUS.</span></label>
+        <label className="byk-field"><span>Rappel souhaité</span><input className="byk-input" type="time" value={f.reminder} onChange={set('reminder')} />
+          <span className="byk-muted byk-small">Notification envoyée dans la demi-heure qui suit, si la routine est encore due et si les rappels sont activés (Réglages → Rappels). Heure non garantie.</span></label>
       </details>
       {preview.length > 0 && <p className="byk-small">Aperçu : {preview.map((s) => s.week ? `semaine du ${fmtDay(s.date)}` : fmtDay(s.date)).join(' · ')}…</p>}
       <p className="byk-error" role={err ? 'alert' : undefined}>{err}</p>
@@ -394,3 +395,9 @@ function RoutinePanel({ o, view, today, onClose }: { o: LocalObject; view: Routi
 
 export { RoutineEditor };
 export type { SlotState, Slot };
+
+/** Heure de rappel normalisée pour un champ time (« 7 h 30 » → 07:30). */
+function hhmm(v: unknown): string {
+  const m = parseTime(v);
+  return m == null ? '' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}

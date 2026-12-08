@@ -2,20 +2,12 @@ import { naturalId, type Repo } from '../db/repo';
 import type { Data, LocalObject } from './types';
 import { addDays } from '../domain/dates';
 import {
-  dropoutDays, rates, slotState, slotsInRange, streak, isRestDay, inPause,
+  ruleFromData, dropoutDays, rates, slotState, slotsInRange, streak, isRestDay, inPause,
   type Levels, type OccStatus, type QuotaEvent, type RoutineRule, type Slot, type SlotState, type Version,
 } from '../domain/rhythm';
 
 export function toRule(o: LocalObject): RoutineRule {
-  const d = o.data;
-  const versions = (Array.isArray(d.versions) ? (d.versions as unknown as Version[]) : []).slice().sort((a, b) => (a.from < b.from ? -1 : 1));
-  const l = (d.levels ?? {}) as Partial<Levels>;
-  return {
-    id: o.id, start: String(d.start ?? versions[0]?.from ?? o.createdAt.slice(0, 10)), end: (d.end as string) ?? null, versions,
-    levels: { binary: l.binary !== false, unit: l.unit ?? null, min: l.min ?? null, std: l.std ?? null, adv: l.adv ?? null },
-    countsMinimal: d.countsMinimal === true, pauses: Array.isArray(d.pauses) ? (d.pauses as { from: string; to: string | null }[]) : [],
-    status: String(d.status ?? 'draft'), essential: d.essential !== false,
-  };
+  return ruleFromData(o.id, o.data, o.createdAt);
 }
 
 export const occKey = (routineId: string, slotKey: string) => `occ:${routineId}:${slotKey}`;

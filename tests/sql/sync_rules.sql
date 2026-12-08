@@ -99,3 +99,26 @@ exception when others then
   if sqlerrm like 'ÉCHEC%' then raise; end if;
   raise notice 'OK: push anonyme refusé';
 end $$;
+
+-- === Lot 4 : abonnements push (isolation) ===
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'A', false);
+insert into public.push_subscriptions(endpoint, p256dh, auth) values ('https://push.example/a', 'k', 'a');
+select pg_temp.check((select count(*) from public.push_subscriptions) = 1, 'PUSH abonnement créé par A');
+select set_config('request.jwt.claim.sub', :'B', false);
+select pg_temp.check((select count(*) from public.push_subscriptions) = 0, 'PUSH B ne voit pas les abonnements de A');
+do $$ begin
+  insert into public.push_subscriptions(owner_id, endpoint, p256dh, auth) values ('11111111-1111-1111-1111-111111111111', 'https://push.example/x', 'k', 'a');
+  raise exception 'ÉCHEC: B a créé un abonnement pour A';
+exception when insufficient_privilege or check_violation then raise notice 'OK: PUSH B ne peut pas abonner A';
+end $$;
+do $$ begin
+  perform count(*) from public.notification_log;
+  raise exception 'ÉCHEC: journal d''envoi lisible par un client';
+exception when insufficient_privilege then raise notice 'OK: PUSH journal d''envoi inaccessible au client';
+end $$;
+do $$ begin
+  perform public.byk_push_keys();
+  raise exception 'ÉCHEC: clés VAPID lisibles par un client';
+exception when insufficient_privilege then raise notice 'OK: PUSH clés serveur inaccessibles au client';
+end $$;

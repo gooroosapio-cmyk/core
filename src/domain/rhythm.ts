@@ -235,3 +235,15 @@ export function activationBlockers(title: string, l: Levels, v: Version | null):
   if (!l.binary && l.adv != null && l.std != null && l.adv < l.std) out.push('L’avancé doit être supérieur au standard');
   return out;
 }
+
+/** Règle de routine à partir des données stockées (partagé avec la fonction serveur des rappels). */
+export function ruleFromData(id: string, d: Record<string, unknown>, createdAt: string): RoutineRule {
+  const versions = (Array.isArray(d.versions) ? (d.versions as Version[]) : []).slice().sort((a, b) => (a.from < b.from ? -1 : 1));
+  const l = (d.levels ?? {}) as Partial<Levels>;
+  return {
+    id, start: String(d.start ?? versions[0]?.from ?? createdAt.slice(0, 10)), end: (d.end as string) ?? null, versions,
+    levels: { binary: l.binary !== false, unit: l.unit ?? null, min: l.min ?? null, std: l.std ?? null, adv: l.adv ?? null },
+    countsMinimal: d.countsMinimal === true, pauses: Array.isArray(d.pauses) ? (d.pauses as { from: string; to: string | null }[]) : [],
+    status: String(d.status ?? 'draft'), essential: d.essential !== false,
+  };
+}

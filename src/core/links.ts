@@ -56,6 +56,9 @@ export function hrefOf(o: { id: string; type: string }): string | null {
     case 'source': return `/cortex?onglet=sources&s=${o.id}`;
     case 'skill': return `/cortex?onglet=competences&k=${o.id}`;
     case 'vision': case 'goal': case 'project': case 'milestone': return `/horizon?sel=${o.type}:${o.id}`;
+    case 'variable': return `/prisme?v=${o.id}`;
+    case 'principle': case 'profile_entry': return '/codex';
+    case 'core_exchange': return '/nexus?onglet=historique';
     default: return null;
   }
 }

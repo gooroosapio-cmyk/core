@@ -9,7 +9,10 @@ import { FocusPage } from './pages/FocusPage';
 import { InboxPage } from './pages/InboxPage';
 import { SyncPage } from './pages/SyncPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { ComingPage } from './pages/ComingPage';
+import { PrismePage } from './pages/PrismePage';
+import { CodexPage } from './pages/CodexPage';
+import { NexusPage } from './pages/NexusPage';
+import { EngramPage } from './pages/EngramPage';
 import { MorePage } from './pages/MorePage';
 import { ActionsPage } from './pages/ActionsPage';
 import { SessionPage } from './pages/SessionPage';
@@ -70,7 +73,10 @@ export function App() {
             <Route path="/cortex/rappel" element={<RecallPage />} />
             <Route path="/forge" element={<ForgePage />} />
             <Route path="/pulse" element={<PulsePage />} />
-            <Route path="/prisme" element={<ComingPage organ="evolution" />} />
+            <Route path="/prisme" element={<PrismePage />} />
+            <Route path="/codex" element={<CodexPage />} />
+            <Route path="/nexus" element={<NexusPage />} />
+            <Route path="/engram" element={<EngramPage />} />
             <Route path="/sync" element={<SyncPage />} />
             <Route path="/reglages" element={<SettingsPage />} />
             <Route path="/plus" element={<MorePage />} />

@@ -13,6 +13,9 @@ export function MorePage() {
     { to: '/horizon', icon: 'horizon', ...ORGANS.vision },
     { to: '/forge', icon: 'forge', ...ORGANS.ideas },
     { to: '/prisme', icon: 'prisme', ...ORGANS.evolution },
+    { to: '/engram', icon: 'engram', ...FUNCTIONS.memory },
+    { to: '/codex', icon: 'codex', ...FUNCTIONS.profile },
+    { to: '/nexus', icon: 'nexus', ...FUNCTIONS.coreLink },
     { to: '/sync', icon: 'sync', name: 'Synchronisation', tagline: 'État, conflits' },
     { to: '/reglages', icon: 'settings', name: 'Réglages', tagline: 'Apparence, export, compte' },
   ];

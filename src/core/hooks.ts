@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { loadCtx } from './prisme';
 import { useEffect, useState } from 'react';
 import { useApp } from './AppContext';
 import { toAction, type Action } from '../domain/action';
@@ -19,7 +20,7 @@ export function useActions(): Action[] | undefined {
   return useLiveQuery(async () => (await repo.list('action', { includeTrashed: true })).map((o) => toAction(o.id, o.data, o.createdAt)), [repo]);
 }
 
-export function useNatural(type: 'mission' | 'journal' | 'setting', key: string): LocalObject | null | undefined {
+export function useNatural(type: import('./types').ObjectType, key: string): LocalObject | null | undefined {
   const { repo, userId } = useApp();
   return useLiveQuery(async () => (await repo.get(naturalId(userId, type, key))) ?? null, [repo, userId, type, key]);
 }
@@ -53,4 +54,10 @@ export function usePulse(today: string, until: string) {
     const views = evaluate(routines, occ, today, until);
     return { routines, views, dropout: dropout(views, today) };
   }, [repo, today, until]);
+}
+
+/** Contexte PRISME : toutes les sources de calcul (recalcul à chaque modification). */
+export function usePrismeCtx(today: string) {
+  const { repo } = useApp();
+  return useLiveQuery(() => loadCtx(repo, today), [repo, today]);
 }

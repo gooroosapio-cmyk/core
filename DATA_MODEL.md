@@ -76,7 +76,7 @@ Aucun objet « révision » n'est stocké : l'échéancier se calcule à partir 
 ### Livré au Lot 3
 | Type | Clé métier | Champs |
 |---|---|---|
-| `routine` | — | `title`, `expectedResult`, `trigger`, `timeWindow`, `pillar`, `goalId`, `start`, `end` (inclus), `versions[] {from, cadence}` (cadence : `kind` ∈ `daily|weekdays|multi|quota|weekly|monthly|yearly|every|once|conditional` + paramètres), `levels {binary, unit, min, std, adv}`, `countsMinimal`, `essential`, `allowProtection`, `reminder` (préférence ; envoi au Lot 4), `pauses[] {from, to}`, `status` ∈ `draft|active|paused|ended|archived`, `activatedAt`, `history` |
+| `routine` | — | `title`, `expectedResult`, `trigger`, `timeWindow`, `pillar`, `goalId`, `start`, `end` (inclus), `versions[] {from, cadence}` (cadence : `kind` ∈ `daily|weekdays|multi|quota|weekly|monthly|yearly|every|once|conditional` + paramètres), `levels {binary, unit, min, std, adv}`, `countsMinimal`, `essential`, `allowProtection`, `reminder` (heure HH:MM ; notification au Lot 4), `pauses[] {from, to}`, `status` ∈ `draft|active|paused|ended|archived`, `activatedAt`, `history` |
 | `occurrence` (saisie d'un créneau) | `occ:<routineId>:v<n>|D:<date>#<créneau>` ou `…|W:<lundi>` | `routineId`, `slotKey`, `date`, `slot`, `week`, `status` ∈ `standard|advanced|minimal|done|partial|rest|protected|missed|cancelled`, `quantity`, `note`, `recordedAt`, `history` (corrections motivées) |
 | `occurrence` (séance de quota) | `occ:<routineId>:<semaine>:E:<date>#<n>` | `routineId`, `slotKey`, `weekKey`, `date`, `event: true`, `status` (`done`), `trashedAt` |
 | `decision` | — | `title`, `problem`, `context`, `options`, `criteria`, `facts`, `hypotheses`, `confidence` (1–5), `risks`, `consequences`, `choice`, `justification`, `expected`, `reviewDate`, `status` ∈ `to_decide|decided|superseded|abandoned`, `decidedAt`, `frozen` (copie figée du raisonnement), `revises`, `supersededBy`, `actionId`, `lastReviewAt`, `origin`, `sourceThoughtId`, `history` |
@@ -87,3 +87,23 @@ Aucun objet « révision » n'est stocké : l'échéancier se calcule à partir 
 | `knowledge` | — | `domain` : texte libre (suggestions = domaines déjà saisis) |
 
 Les états de créneau (`due`, `upcoming`, `unknown`, `paused`), les séries et les taux sont calculés, jamais stockés.
+
+### Livré au Lot 4
+| Type | Clé métier | Champs |
+|---|---|---|
+| `variable` (catalogue) | `catalog:<code>` | `code` (COG01…BOD04), `title`, `pillar`, `unit`, `active`, `activatedAt`, `target` (facultatif), `trashedAt` |
+| `variable` (personnelle) | — | `code` (`USR-…`), `title`, `pillar`, `unit`, `agg` ∈ `avg|sum|last`, `freq`, `method`, `active` |
+| `measure` (ajout) | — | `variableId`, `code`, `value`, `unit`, `date`, `method`, `note`, `source: manual` (les mesures d'objectif HORIZON gardent `goalId`) |
+| `journal` (finance) | `finance:<AAAA-MM>:<real|forecast>` | `kind: finance_month`, `month`, `status`, `currency: XOF`, `income`, `expenses`, `assets`, `liabilities` (null = à renseigner), `scope`, `note`, `recordedAt` |
+| `journal` (séance Body) | — | `kind: workout`, `date`, `type`, `durationMin`, `routineId`, `notes`, `sets[] {exercise, reps, load, loadEstimated}` |
+| `journal` (bilans) | `weekly:<lundi>` / `monthly:<AAAA-MM>` | `kind: weekly|monthly`, `from`, `to`, `facts`, `obstacles`, `adjust`, `decisions[]` (≤ 3), `createdActions`, `validatedAt` |
+| `principle` (R10) | `r10:proposal:<i>` si issu d'une proposition | `text`, `status: confirmed`, `source`, `proposalIndex`, `date`, `versions[]`, `history` |
+| `profile_entry` (R01, R02, R04, R05) | — | `ref`, `text`, `status`, `source`, `date`, `versions[]`, `history` |
+| `setting` | `codex` | `dismissedR10[]` (propositions écartées) |
+| `core_exchange` | `in:<responseId>` pour un import | sortie : `direction: out`, `packageId`, `kind`, `from`, `to`, `question`, `included[]`, `generatedAt` ; entrée : `direction: in`, `packageId`, `responseId`, `date`, `receivedAt`, `synthesis`, `report`, `proposalCount`, `decisions {id: accepted|modified|rejected}` |
+| objets créés par NEXUS | `core:<responseId>:<propositionId>` | champs du type + `origin: core`, `coreResponseId`, `coreProposalId`, `coreJustification`, `coreRefs` ; statut brouillon |
+| `notification_pref` | `main` | `routines`, `reviews`, `decisions`, `endOfDay`, `recovery` (booléens), `morningTime`, `endOfDayTime`, `quietFrom`, `quietTo` (HH:MM), `dailyCap` |
+
+Tables serveur hors synchro : `push_subscriptions` (abonnement par appareil, RLS propriétaire : lecture, ajout, suppression), `notification_log` (journal d'envoi, accès serveur uniquement), `byk_private.push_keys` (clés VAPID, accès `service_role` uniquement).
+
+Les valeurs, couvertures, taux, épisodes de reprise et dérivés financiers PRISME sont calculés, jamais stockés.

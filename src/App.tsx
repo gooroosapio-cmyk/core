@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
-import { lastUser, rememberUser, supabase, supabaseConfigured } from './auth/supabase';
+import { LOCAL_USER, lastUser, openAccess, rememberUser, supabase, supabaseConfigured } from './auth/supabase';
 import { Login } from './auth/Login';
 import { AppProvider } from './core/AppContext';
 import { Shell } from './ui/Shell';
@@ -32,7 +32,7 @@ const PulsePage = lazy(() => import('./pages/PulsePage').then((m) => ({ default:
 
 
 type Gate = { state: 'loading' } | { state: 'login' } | { state: 'recovery' }
-  | { state: 'ready'; userId: string; email: string; hasSession: boolean };
+  | { state: 'ready'; userId: string; email: string; hasSession: boolean; localOnly?: boolean };
 
 export function App() {
   const [gate, setGate] = useState<Gate>({ state: 'loading' });
@@ -43,6 +43,8 @@ export function App() {
       // Hors ligne avec un compte déjà ouvert sur cet appareil : accès local, synchro à la reconnexion.
       const lu = lastUser();
       if (lu && !navigator.onLine) return { state: 'ready', userId: lu.id, email: lu.email, hasSession: false };
+      // Mode découverte : pas de compte, profil local sans synchronisation.
+      if (openAccess) return { state: 'ready', userId: LOCAL_USER.id, email: LOCAL_USER.email, hasSession: false, localOnly: true };
       return { state: 'login' };
     };
     supabase.auth.getSession().then(({ data }) => setGate(fromSession(data.session))).catch(() => setGate(fromSession(null)));
@@ -63,7 +65,7 @@ export function App() {
   if (gate.state === 'recovery') return <Login recovery onDone={() => location.assign('/')} />;
 
   return (
-    <AppProvider userId={gate.userId} email={gate.email} hasSession={gate.hasSession}>
+    <AppProvider userId={gate.userId} email={gate.email} hasSession={gate.hasSession} localOnly={gate.localOnly ?? false}>
       <BrowserRouter>
         <Shell>
           <UpdateBanner />

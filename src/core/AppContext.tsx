@@ -11,6 +11,7 @@ interface Ctx {
   userId: string;
   email: string;
   online: boolean; // true si une session serveur est active (sinon mode local)
+  localOnly: boolean; // mode découverte : aucun compte, aucune synchronisation
   db: BykDB;
   repo: Repo;
   engine: SyncEngine;
@@ -33,17 +34,19 @@ export function useSyncStatus(): SyncStatus {
 const PERIODIC_MS = 60_000;
 const AFTER_WRITE_MS = 1_500;
 
-export function AppProvider({ userId, email, hasSession, children }: { userId: string; email: string; hasSession: boolean; children: ReactNode }) {
+export function AppProvider({ userId, email, hasSession, localOnly = false, children }: { userId: string; email: string; hasSession: boolean; localOnly?: boolean; children: ReactNode }) {
   const value = useMemo(() => {
     const db = new BykDB(dbNameFor(userId));
     const repo = new Repo(db, userId);
     const engine = new SyncEngine(db, new SupabaseTransport(supabase));
-    return { userId, email, online: hasSession, db, repo, engine };
-  }, [userId, email, hasSession]);
+    return { userId, email, online: hasSession, localOnly, db, repo, engine };
+  }, [userId, email, hasSession, localOnly]);
 
   useEffect(() => {
     const { engine, repo } = value;
     void engine.refreshStatus();
+    // Mode découverte : rien ne part vers le serveur.
+    if (value.localOnly) return;
     // Déclencheurs : ouverture, retour réseau, premier plan, après écriture, périodique.
     // Les fichiers joints partent après la synchro des métadonnées, seulement avec une session serveur.
     const run = () => { void engine.sync().then(() => (value.online && navigator.onLine !== false ? flushUploads(repo, supabase) : 0)).catch(() => undefined); };

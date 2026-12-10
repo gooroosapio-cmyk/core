@@ -9,7 +9,7 @@ import { setMeta, getMeta } from '../db/db';
 import { RemindersSection } from '../ui/RemindersSection';
 
 export function SettingsPage() {
-  const { db, userId, email } = useApp();
+  const { db, userId, email, localOnly } = useApp();
   const s = useSyncStatus();
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs());
   const [persisted, setPersisted] = useState<boolean | null>(null);
@@ -82,9 +82,11 @@ export function SettingsPage() {
 
       <section className="byk-card" aria-labelledby="acc">
         <h2 id="acc" className="byk-heading byk-heading--sm">Compte</h2>
-        <p>Connecté en tant que <strong>{email}</strong>.</p>
+        {localOnly
+          ? <p>Mode découverte : aucun compte. Les données sont enregistrées dans ce navigateur uniquement, sans synchronisation ni notifications push. Les comptes arriveront avec le volet sécurité.</p>
+          : <p>Connecté en tant que <strong>{email}</strong>.</p>}
         <p className="byk-muted byk-small">Les données locales sont rangées dans une base propre à ce compte. Sur un appareil déverrouillé, elles sont lisibles par quiconque y a accès : aucun chiffrement de bout en bout n'est appliqué.</p>
-        <button className="byk-btn" onClick={() => void signOut()}>Se déconnecter</button>
+        {!localOnly && <button className="byk-btn" onClick={() => void signOut()}>Se déconnecter</button>}
         <p className="byk-muted byk-small">Version {__APP_VERSION__}</p>
       </section>
     </div>

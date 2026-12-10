@@ -15,14 +15,14 @@ const CATS: { k: keyof NotifyPrefs; label: string; hint: string }[] = [
 
 /** Rappels (S37) : état réel de l'appareil, préférences synchronisées, aucune promesse d'exactitude. */
 export function RemindersSection() {
-  const { repo } = useApp();
+  const { repo, localOnly } = useApp();
   const stored = useNatural('notification_pref', 'main');
   const [f, setF] = useState<NotifyPrefs | null>(null);
   const [subscribed, setSubscribed] = useState<boolean | null>(null);
   const [perm, setPerm] = useState(permission());
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const support = pushSupport();
+  const support = localOnly ? 'local-only' as const : pushSupport();
 
   useEffect(() => { if (stored !== undefined && f === null) setF({ ...DEFAULT_PREFS, ...((stored?.data ?? {}) as Partial<NotifyPrefs>) }); }, [stored, f]);
   useEffect(() => { void currentSubscription().then((s) => setSubscribed(!!s)); }, []);
@@ -46,6 +46,7 @@ export function RemindersSection() {
     unsupported: 'Ce navigateur ne prend pas en charge les notifications push.',
     'ios-not-installed': 'Sur iPhone/iPad, installe d’abord BYAKUGAN sur l’écran d’accueil (Partager → Sur l’écran d’accueil), puis ouvre-le depuis l’icône.',
     'not-configured': 'Synchronisation non configurée sur cette version : les notifications serveur sont indisponibles.',
+    'local-only': 'Mode découverte : les notifications push demandent un compte. Elles arriveront avec le volet sécurité.',
   }[support];
 
   return (

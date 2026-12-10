@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom';
-import { useSyncStatus } from '../core/AppContext';
+import { useApp, useSyncStatus } from '../core/AppContext';
 import { fmtRelative } from './format';
 
 /** État de synchronisation honnête : « Synchronisé » uniquement après confirmation serveur. */
-export function describeSync(s: ReturnType<typeof useSyncStatus>) {
+export function describeSync(s: ReturnType<typeof useSyncStatus>, localOnly = false) {
+  if (localOnly) return { tone: 'info', label: 'Mode découverte · données sur cet appareil' };
   if (s.conflicts > 0) return { tone: 'error', label: `${s.conflicts} conflit${s.conflicts > 1 ? 's' : ''} à résoudre` };
   if (s.phase === 'auth') return { tone: 'error', label: 'Session expirée — reconnexion requise' };
   if (s.phase === 'error') return { tone: 'error', label: 'Erreur de synchronisation' };
@@ -17,7 +18,8 @@ export function describeSync(s: ReturnType<typeof useSyncStatus>) {
 
 export function SyncBadge() {
   const s = useSyncStatus();
-  const d = describeSync(s);
+  const { localOnly } = useApp();
+  const d = describeSync(s, localOnly);
   return (
     <Link to="/sync" className={`byk-sync byk-sync--${d.tone}`} aria-live="polite" title="État de synchronisation">
       <span className="byk-sync__dot" aria-hidden /> <span>{d.label}</span>

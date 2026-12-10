@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.10.1 — 10 décembre 2026 — Mode découverte
+- Nouveau mode découverte pour la première mise en ligne : avec `VITE_OPEN_ACCESS=1`, l'app s'ouvre directement, sans compte ni écran de connexion, sur un profil local (`local-decouverte`).
+- Dans ce mode, rien n'est envoyé au serveur : pas de synchronisation, pas d'envoi de pièces jointes, pas de temps réel, pas de notifications push. Les données restent dans le navigateur de l'appareil ; l'export JSON reste disponible.
+- Le badge affiche « Mode découverte · données sur cet appareil » ; les écrans Synchronisation, Réglages (Compte) et Rappels l'expliquent.
+- Sans la variable, rien ne change : l'écran de connexion Supabase reste en place. À retirer au moment du volet sécurité (comptes Supabase).
+- Le dépôt est désormais `gooroosapio-cmyk/core`, déployé sur Vercel (projet `byakugan`).
+
 ## 0.10.0 — 8 décembre 2026 — P2
 - Recherche par proximité (SCAN) : case « Correspondance » avec « Exacte (tous les mots) » (inchangée, par défaut) ou « Par proximité ». La proximité classe les résultats par vocabulaire commun : formes voisines d'un même mot (planifier, planification), mots vides français ignorés, titres et alias pondérés, mots rares favorisés (TF-IDF). Chaque résultat affiche son score et les mots qui l'ont fait remonter. Le calcul se fait entièrement sur l'appareil, hors ligne, sans téléchargement de modèle ni service externe. C'est une approximation lexicale : elle ne comprend pas le sens, et l'écran le dit.
 - Connexions suggérées (fiche, rubrique « Liens ») : rubrique repliée, calculée seulement à l'ouverture. Elle propose jusqu'à 5 objets qui partagent du vocabulaire avec la fiche, avec la proximité et les mots communs. Les objets déjà reliés, fusionnés ou à la corbeille sont exclus, ainsi que les paires écartées. Rien n'est relié sans validation : « Relier » crée la relation choisie (justification « Suggestion validée — mots communs : … », origine `suggestion`) et « Écarter » mémorise le refus. « Proposer de nouveau les suggestions écartées » annule les refus.

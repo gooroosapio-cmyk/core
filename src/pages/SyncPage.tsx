@@ -7,11 +7,11 @@ import { fmtDateTime } from '../ui/format';
 const show = (v: Json | undefined) => (v === undefined || v === null ? '(vide)' : typeof v === 'string' ? v : JSON.stringify(v));
 
 export function SyncPage() {
-  const { db, engine } = useApp();
+  const { db, engine, localOnly } = useApp();
   const s = useSyncStatus();
   const conflicts = useLiveQuery(() => db.conflicts.toArray().then((l) => l.filter((c) => !c.resolvedAt)), [db]);
   const rejected = useLiveQuery(() => db.outbox.where('status').equals('rejected').toArray(), [db]);
-  const d = describeSync(s);
+  const d = describeSync(s, localOnly);
   return (
     <div className="byk-stack">
       <h1 className="byk-heading">Synchronisation</h1>
@@ -23,7 +23,9 @@ export function SyncPage() {
           <dt>Conflits ouverts</dt><dd>{s.conflicts}</dd>
           {s.lastError && (<><dt>Dernière erreur</dt><dd className="byk-error">{s.lastError}</dd></>)}
         </dl>
-        <button className="byk-btn byk-btn--primary" onClick={() => void engine.sync()} disabled={s.phase === 'syncing'}>Synchroniser maintenant</button>
+        {localOnly
+          ? <p className="byk-muted">Mode découverte : aucun compte n'est ouvert, rien n'est envoyé au serveur. Tes données restent dans ce navigateur ; pense à l'export JSON (Réglages) pour en garder une copie.</p>
+          : <button className="byk-btn byk-btn--primary" onClick={() => void engine.sync()} disabled={s.phase === 'syncing'}>Synchroniser maintenant</button>}
         <p className="byk-muted byk-small">Tes modifications sont d'abord écrites sur cet appareil. La synchronisation reprend automatiquement à l'ouverture, au retour du réseau et au retour au premier plan. Une application fermée ne se synchronise pas en arrière-plan de façon garantie.</p>
       </section>
       {conflicts && conflicts.length > 0 && (

@@ -15,7 +15,7 @@
 
 ## Environnements
 - Supabase : projet `byakugan` (`jupdwgskmfpgrffbhctt`), migrations 0001–0009 appliquées (0005 = bucket `attachments` ; 0006 = type `cycle` ; 0007 = publication Realtime de `objects` ; 0008 = type `collection` ; 0009 = types P1 `account`, `transaction`, `experiment`, `hypothesis`, `board`), fonction `byk-notify` déployée (version 2).
-- Variables : `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (voir `.env.example`).
+- Variables : `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (voir `.env.example`). `VITE_OPEN_ACCESS=1` active le mode découverte (sans compte, données locales uniquement) ; actif en production pour la première version, à retirer au volet sécurité.
 - Branche de travail : voir l'historique git.
 
 ## Prochaine étape

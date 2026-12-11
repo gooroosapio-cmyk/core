@@ -28,6 +28,13 @@
 - **Listes associées** : crée une liste pour l'objectif ou associe une liste existante ; ses tâches restent dans Mes listes. Le champ en bas de **Prochaines actions** ajoute une tâche dans la liste choisie.
 - Quand la cible est atteinte, un bandeau propose de valider l'objectif et d'en faire le bilan. Menu ⋯ : pause, abandon, réouverture, archivage.
 
+## Ressources
+- **Ressources** (navigation) › **Nouvelle ressource** : choisis Outil, Compte ou Abonnement. Ne saisis jamais de mot de passe, phrase de récupération, code MFA ou clé API : l'application les refuse, garde-les dans un gestionnaire de mots de passe.
+- Dans la fiche, **Tâches liées** : écris une action et valide (elle va dans « Tâches » ou la liste choisie), ou **Associer une tâche** existante. Depuis une tâche, la section **Ressources** fait l'inverse.
+- Abonnement : l'onglet **Abonnements** affiche la synthèse (coûts mensuel et annuel estimés, renouvellements à venir, catégories). Avec plusieurs devises, **Taux de conversion** permet d'obtenir un total en FCFA.
+- Quand un renouvellement a réellement eu lieu : **Confirmer le renouvellement…** (montant réel, la date avance d'une période). **Tâche de renouvellement** ou **de réévaluation** crée une tâche liée, une seule à la fois. **Évaluer** : note sur 5 et décision ; résilier se fait chez le fournisseur (lien de gestion).
+- **Catégories** (en haut du catalogue) : ajouter, renommer, retirer.
+
 ## Notes enrichies
 - Dans une fiche, **Ajouter une note** ouvre l'éditeur. La barre d'outils met en forme la sélection ou la ligne : titre, gras, italique, listes, cases à cocher, citation, code, lien.
 - **Image** ou **Document** joint un fichier ; une image peut aussi être collée. **Aperçu** montre le rendu, et les cases s'y cochent directement.

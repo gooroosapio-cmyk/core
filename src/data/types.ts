@@ -117,7 +117,9 @@ export interface Settings {
   largeText: boolean;
   timeZone: string;
   arbitrationTime: string;   // HH:MM
-  notify: { reminders: boolean; due: boolean; arbitration: boolean; reviews: boolean; goals: boolean };
+  notify: { reminders: boolean; due: boolean; arbitration: boolean; reviews: boolean; goals: boolean; renewals: boolean };
+  resourceCategories: string[];  // catégories de ressources, modifiables
+  rates: CurrencyRate[];         // taux de conversion saisis (jamais en temps réel)
   reviewLimit: number;       // nombre maximal de fiches par session (reprise réaliste en cas de retard)
   deviceNotifications: boolean;
   viewPrefs: Record<string, ViewPref>;
@@ -131,7 +133,9 @@ export const DEFAULT_SETTINGS: Settings = {
   largeText: false,
   timeZone: 'Africa/Abidjan',
   arbitrationTime: '21:00',
-  notify: { reminders: true, due: true, arbitration: true, reviews: true, goals: true },
+  notify: { reminders: true, due: true, arbitration: true, reviews: true, goals: true, renewals: true },
+  resourceCategories: ['Intelligence artificielle', 'Finance', 'Trading', 'Formation', 'Productivité', 'Stockage', 'Communication', 'Développement', 'Administration'],
+  rates: [],
   reviewLimit: 15,
   deviceNotifications: false,
   viewPrefs: {},
@@ -147,6 +151,7 @@ export interface Attachment {
   noteId: string;
   taskId: string;
   goalId?: string;   // image de visualisation d'un objectif (noteId et taskId vides)
+  resourceId?: string; // logo d'une ressource
   name: string;
   type: string;      // type MIME
   size: number;      // octets
@@ -274,4 +279,65 @@ export interface GoalMeasure {
   comment: string;
   at: string;                  // instant de saisie
   editedAt: string | null;     // dernière correction
+}
+
+// ---------- Ressources et abonnements (phase 5) ----------
+
+export type ResourceKind = 'tool' | 'account' | 'subscription';
+/** Statut d'un outil ou d'un compte (un abonnement a son propre cycle de vie). */
+export type ResourceStatus = 'active' | 'occasional' | 'unused' | 'closed';
+export type SubStatus = 'active' | 'trial' | 'suspended' | 'cancelling' | 'expired' | 'cancelled';
+export type BillingFrequency = 'weekly' | 'monthly' | 'quarterly' | 'semiannual' | 'annual' | 'custom';
+export type SubDecision = 'keep' | 'review' | 'cancel';
+
+/** Taux saisi par l'utilisateur : 1 unité de `currency` = `rate` FCFA, à la date indiquée. */
+export interface CurrencyRate { currency: string; rate: number; date: string }
+
+export interface SubEvaluation { id: string; date: string; score: number; comment: string; decision: SubDecision | null }
+
+/** Prélèvement réellement constaté (confirmé par l'utilisateur ; aucun accès aux paiements). */
+export interface SubPayment { id: string; date: string; amount: number; currency: string; note: string; at: string }
+
+/** Propriétés complémentaires d'une ressource de type abonnement. */
+export interface Subscription {
+  plan: string;
+  price: number | null;
+  currency: string;               // code ISO (XOF = FCFA)
+  frequency: BillingFrequency;
+  every: number;                  // fréquence personnalisée : toutes les `every` `unit`
+  unit: 'day' | 'week' | 'month' | 'year';
+  startDate: string | null;
+  nextRenewal: string | null;     // prochaine date de renouvellement (ou fin d'essai)
+  autoRenew: boolean;
+  status: SubStatus;
+  reminderDate: string | null;
+  manageUrl: string;
+  evaluations: SubEvaluation[];
+  payments: SubPayment[];
+  renewalTaskId: string | null;   // tâche de renouvellement ou de réévaluation générée
+}
+
+export interface Resource {
+  id: string;
+  name: string;
+  kind: ResourceKind;
+  logoId: string | null;          // image dans `files` (resourceId renseigné)
+  icon: string;                   // emoji facultatif si aucun logo
+  category: string;
+  description: string;
+  utility: string;
+  website: string;
+  appUrl: string;
+  accountId: string;              // identifiant NON secret
+  email: string;
+  status: ResourceStatus;
+  comment: string;
+  taskIds: string[];              // plusieurs-à-plusieurs avec les tâches
+  goalIds: string[];              // objectifs associés
+  sub: Subscription | null;
+  archived: boolean;
+  archivedAt: string | null;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
 }

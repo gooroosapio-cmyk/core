@@ -12,18 +12,23 @@ src/
   data/      types.ts, db.ts (schéma Dexie), actions.ts (toutes les écritures),
              backup.ts (export/import, reprise V1), hooks.ts, save.ts,
              atlas.ts (connaissances, révisions, pièces jointes), useAtlas.ts,
-             goals.ts (objectifs, listes associées, mesures), useGoals.ts
+             goals.ts (objectifs, listes associées, mesures), useGoals.ts,
+             resources.ts (ressources, abonnements, renouvellements, catégories, taux), useResources.ts
   domain/    dates.ts (fuseau, périodes), recurrence.ts, views.ts (filtres, tri,
              suggestions, arbitrage, recherche), notifications.ts, review.ts (cycle
              J+1/3/7/14/30), atlas.ts (domaines, filtres), markdown.ts, goals.ts (complétude
-             SMART, deux progressions, formats) — logique pure, testée
+             SMART, deux progressions, formats), resources.ts (normalisation des coûts, devises,
+             renouvellements, garde-fou secrets) — logique pure, testée
   ui/        primitives (Icon, Dialog, Menu, toasts, AutoField), TaskRow, TaskDetail,
              QuickAdd, Notes (éditeur enrichi), Markdown (rendu), KnowledgeDialog,
-             TaskKnowledge, GoalWizard, GoalProgress, MeasureChart, ListDialogs, nav
+             TaskKnowledge, GoalWizard, GoalProgress, MeasureChart, GoalImages, GoalResources,
+             ResourceDialog, ResourceParts (logo, synthèse, taux, catégories, renouvellement,
+             évaluation), TaskResources, ListDialogs, nav
   views/     MyDay, ListView (Important, Planifié, Tâches, Toutes, Terminées, liste),
              SearchView, HistoryView, TrashView, NotificationsView, SettingsView,
              AtlasView, KnowledgeView (/atlas/:id), ReviewView (/reviser),
-             GoalsView (/objectifs), GoalView (/objectifs/:id)
+             GoalsView (/objectifs), GoalView (/objectifs/:id),
+             ResourcesView (/ressources), ResourceView (/ressources/:id)
   App.tsx    coque : navigation, barre haute, dispositions 1/2/3 panneaux
   sw.ts      service worker (cache versionné, navigation hors ligne, clic sur rappel)
   styles.css thèmes, papier, lignes, onglets, surligneur, ruban
@@ -38,7 +43,7 @@ src/
 
 La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écran conserve la vue et la fiche.
 
-## Schéma de données (IndexedDB `byakugan-v2`, version 3)
+## Schéma de données (IndexedDB `byakugan-v2`, version 4)
 | Table | Clé | Index | Contenu |
 |---|---|---|---|
 | `tasks` | `id` | listId, status, important, dueDate, seriesId, deletedAt, updatedAt | titre, liste, description, statut (`todo`/`done`/`cancelled`/`archived`), importance, échéance (jour `AAAA-MM-JJ`), rappel (instant UTC ISO), récurrence, série, étapes, tags, résultat attendu/obtenu, ordre, horodatages, historique des reports, `deletedAt` (corbeille) |
@@ -52,6 +57,7 @@ La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écr
 | `reviews` | `id` | knowledgeId, date | historique : date, cycle, étape, date prévue, évaluation, réponse donnée, prochaine date |
 | `goals` | `id` | state, deadline, updatedAt | objectif : titre, description, domaine, priorité, état (et état avant archivage), critères S/M/A/R/T, indicateur, unité, valeurs initiale et cible, début, échéance, ordre des listes, dates de réalisation et de clôture, bilan |
 | `measures` | `id` | goalId, date | mesure : date, valeur, commentaire, instant de saisie, date de correction |
+| `resources` | `id` | kind, category, *taskIds, *goalIds, updatedAt | ressource : nom, type (`tool`/`account`/`subscription`), logo (`files`) ou emoji, catégorie, description, utilité, liens, identifiant non secret, e-mail, statut, commentaire, tâches et objectifs associés, archivée ; `sub` pour un abonnement : offre, prix, devise, fréquence, souscription, prochain renouvellement, automatique, statut, rappel, lien de gestion, évaluations, prélèvements confirmés, tâche de renouvellement |
 | `settings` | `id` (`main`) | — | thème, texture, grand texte, fuseau (défaut `Africa/Abidjan`), heure d'arbitrage (défaut 21:00), notifications, préférences de tri, notifications lues |
 
 ## Règles du moteur

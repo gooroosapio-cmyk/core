@@ -1,6 +1,6 @@
-# Rapport de tests — v2.2.1
+# Rapport de tests — v2.3.0
 
-## Tests unitaires (`npm test`) — 61/61 réussis
+## Tests unitaires (`npm test`) — 74/74 réussis
 
 ### Moteur de tâches (22)
 Moteur testé sur IndexedDB simulée (fake-indexeddb) :
@@ -31,7 +31,17 @@ Moteur testé sur IndexedDB simulée (fake-indexeddb) :
 - Recherche, suggestions de Ma journée, notifications, sauvegarde aller-retour et anciennes sauvegardes.
 - Images de visualisation : première image en fond, cadrage borné, retrait du fond, suppression, refus d'un fichier non image, limite de 8 ; images conservées par la sauvegarde et supprimées avec l'objectif.
 
-## Parcours navigateur (`npm run test:e2e`) — 58/58 réussis (trois passes consécutives)
+### Phase 5 — ressources et abonnements (13)
+- **Test F** : une ressource liée à deux tâches, une seconde ressource sur l'une d'elles ; relations vérifiées dans les deux sens (index multi-valeurs) ; association idempotente ; retrait ; suppression de la ressource sans perte de tâches.
+- Action créée depuis une ressource : vraie tâche, liste Tâches par défaut, liste choisie, Ma journée facultative, tags.
+- Déplacement, duplication (ressources conservées) et purge d'une tâche (association retirée, ressource conservée) ; objectifs concernés directs et par liste ; suppression d'objectif ; archivage ; recherche (archives filtrées).
+- Garde-fou : mot de passe, clés API (plusieurs formats), phrase de 12 mots, secret MFA refusés à la création, à la modification et dans l'offre ; textes ordinaires acceptés ; liens `javascript:` refusés.
+- **Test G** : normalisation de chaque fréquence (mensuelle × 12, annuelle ÷ 12, trimestrielle, semestrielle, hebdomadaire, personnalisée, sans prix) ; synthèse avec actifs, résiliation programmée, essai, suspendu, résilié, expiré, archivé ; FCFA et USD jamais additionnés sans taux, total converti avec le taux le plus récent ; répartition par catégorie.
+- Renouvellements : prochaines dates et fin d'essai, notifications (date de rappel, 7 jours, désactivables), confirmation qui avance la date, décale le rappel et historise le prélèvement, passage de l'essai en actif, rattrapage de périodes manquées, fin de mois.
+- Tâche de renouvellement liée sans doublon ; décision « Résilier » sans effet automatique ; note hors 1–5 refusée ; confirmation qui termine la tâche.
+- Catégories (renommage propagé, retrait sans suppression), taux datés ; sauvegarde aller-retour et anciennes sauvegardes sans ressources.
+
+## Parcours navigateur (`npm run test:e2e`) — 80/80 réussis (deux passes consécutives)
 Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journal : `docs/e2e-last-run.txt`.
 - Image de visualisation chargée par le sélecteur de fichiers : fond fondu de l'en-tête, image réduite en JPEG avant stockage, marquée « En fond », cadrage appliqué, axe sans violation (captures `1280-objectif-image`, `1280-objectif-galerie`, `412-objectifs`).
 - Ouverture sans compte, ajout rapide en rafale (focus conservé), tags.
@@ -44,6 +54,7 @@ Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journa
 - Phase 3 : note enrichie (titre, texte, case à cocher, image jointe), aperçu et case cochée ; transformation en connaissance (domaine VALUE, catégorie, question, réponse, J0 = hier) ; badge sur la note ; liste ATLAS « J+1 · aujourd'hui » ; fiche avec frise de 5 étapes ; session de révision en 412 (réponse masquée avant « Afficher la réponse », Maîtrisé → J+3) ; recherche « epargne » trouvant la connaissance.
 - Audit axe supplémentaire : éditeur de note, ATLAS, fiche ATLAS, session de révision.
 - Phase 4 (Test C dans le navigateur) : assistant SMART complet, objectif actif, « non calculable » sans tâche, deux listes associées, 0/3 puis 1/3 tâches avec résultat inchangé, mesure à 25 % avec actions inchangées, graphique et tableau des mesures, objectif affiché dans la fiche tâche, catalogue à deux barres en 412, bilan pré-rempli, clôture sans perte de listes, recherche « precaution ». Audit axe : assistant, fiche objectif, catalogue 412, bilan 412.
+- Phase 5 (Tests F et G dans le navigateur) : mot de passe saisi dans le commentaire signalé et création refusée ; ressource créée ; deux actions créées depuis la fiche ; seconde ressource (abonnement mensuel) créée depuis la fiche d'une tâche ; relations dans les deux sens ; abonnement annuel en USD ; synthèse « 12 000 FCFA + 10,00 $US » sans addition, puis total converti de 18 000 FCFA par mois avec un taux saisi ; notification de renouvellement à 3 jours ; tâche de renouvellement sans doublon ; confirmation (prélèvement historisé, tâche terminée) ; évaluation 4/5 « Conserver » ; suppression de la ressource avec tâches conservées ; recherche. Audit axe : formulaire, taux, confirmation, catalogue 1280 et 412, fiche.
 - Aucune erreur console.
 
 ## Défauts trouvés et corrigés pendant les tests
@@ -54,10 +65,12 @@ Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journa
 - Contraste insuffisant des textes secondaires. Corrigé (passe axe).
 - **Phase 3 — texte perdu pendant une longue saisie dans une note** : les dialogues replaçaient le focus sur leur premier champ à chaque mise à jour de l'écran (défaut présent depuis la v2.0.0, touchant tous les dialogues). Corrigé. De plus, après un bouton de mise en forme, le curseur est placé en fin de zone au lieu de sélectionner la ligne, et les champs ne sont jamais resynchronisés depuis la base pendant la saisie.
 - Contraste du bouton d'accent et du bouton « Partiellement maîtrisé ». Corrigé.
+- **Phase 5** : message d'erreur du formulaire qui restait affiché après correction ; date de renouvellement répétée deux fois dans la fiche ; libellés de la synthèse coupés en 412. Corrigés.
 - **Phase 4** : graphique des mesures jamais redimensionné (affiché d'abord vide) et points empilés quand les mesures tombent le même jour ; titre de l'objectif tronqué dans l'en-tête ; modification des critères pouvant écraser l'état ou l'ordre des listes changés entre-temps. Corrigés.
 
 ## Captures (`docs/screenshots/`)
 412×960 : `412-ma-journee`, `412-fiche`, `412-navigation`, `412-recherche` · 832×750 : `832-ma-journee`, `832-fiche` · 1280×800 : `1280-ivoire`, `1280-graphite`, `1280-suggestions`, `1280-arbitrage`.
+Phase 5 : `1280-ressource-creation`, `1280-ressources`, `1280-ressource`, `412-ressources`, `412-ressource`.
 Phase 4 : `1280-objectif-creation`, `1280-objectif`, `1280-objectif-mesures`, `412-objectifs`, `412-objectif`.
 Phase 3 : `1280-note-enrichie`, `1280-transformer`, `1280-atlas`, `1280-fiche-atlas`, `412-revision-question`, `412-revision-reponse`, `412-atlas`.
 

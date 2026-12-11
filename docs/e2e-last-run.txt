@@ -55,6 +55,28 @@
 ✓ axe bilan 412
 ✓ Clôture : listes conservées
 ✓ Recherche : l’objectif est trouvé
+✓ Garde-fou : secret signalé dans le formulaire
+✓ Garde-fou : création refusée tant que le secret est présent
+✓ axe nouvelle ressource 1280
+✓ Test F : ressource liée à deux tâches (liste Tâches par défaut)
+✓ Abonnement : estimation normalisée affichée
+✓ Test F : la tâche utilise deux ressources (sens tâche → ressources)
+✓ Test F : sens ressource → tâches
+✓ Test G : coûts normalisés par devise, sans addition FCFA + USD — Synthèse des abonnementsTaux de conversionCoût mensuel estimé12 000 FCFA + 10,00 $USCoût annuel estimé144 000 FCFA + 120,00 $USAbonnements actifs2Plusieurs devi
+✓ axe taux de conversion
+✓ Test G : total converti avec un taux daté (non présenté comme temps réel)
+✓ Synthèse : prochains renouvellements et répartition par catégorie
+✓ axe ressources 1280
+✓ Test G : notification de renouvellement (7 jours)
+✓ Tâche de renouvellement liée ; le bouton de création disparaît (pas de doublon)
+✓ axe confirmation de renouvellement
+✓ Renouvellement confirmé : prélèvement réel historisé, date avancée
+✓ Tâche de renouvellement terminée avec la confirmation
+✓ Évaluation de l’utilité (note, date, décision)
+✓ axe fiche ressource 1280
+✓ Test F : suppression de la ressource, tâches conservées
+✓ Recherche : la ressource est trouvée
+✓ axe ressources 412
 ✓ Aucune erreur console
 
-58/58 vérifications réussies
+80/80 vérifications réussies

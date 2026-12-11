@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type Arbitration, type Attachment, type Goal, type GoalMeasure, type DayEntry, type Knowledge, type ReviewLog, type ListGroup, type Note, type Settings, type Task, type TaskList } from './types';
+import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type Arbitration, type Attachment, type Goal, type GoalMeasure, type DayEntry, type Knowledge, type ReviewLog, type Resource, type ListGroup, type Note, type Settings, type Task, type TaskList } from './types';
 
 /**
  * Base locale V2 (IndexedDB). Nom distinct de la V1 (`byakugan_*`) : les données V1
@@ -18,6 +18,7 @@ export class BykDB extends Dexie {
   reviews!: Table<ReviewLog, string>;
   goals!: Table<Goal, string>;
   measures!: Table<GoalMeasure, string>;
+  resources!: Table<Resource, string>;
 
   constructor(name = 'byakugan-v2') {
     super(name);
@@ -41,6 +42,10 @@ export class BykDB extends Dexie {
       lists: 'id, groupId, order, goalId',
       goals: 'id, state, deadline, updatedAt',
       measures: 'id, goalId, date',
+    });
+    // Phase 5 : ressources (outils, comptes, abonnements) ; associations multiples avec tâches et objectifs.
+    this.version(4).stores({
+      resources: 'id, kind, category, *taskIds, *goalIds, updatedAt',
     });
     this.on('populate', (tx) => {
       const now = new Date().toISOString();

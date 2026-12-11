@@ -9,6 +9,7 @@ import { AutoField, Dialog, Icon, IconButton, Menu, StarFilled, toast } from './
 import { completeWithFeedback } from './TaskRow';
 import { NotesSection } from './Notes';
 import { TaskKnowledge } from './TaskKnowledge';
+import { TaskResources } from './TaskResources';
 import { useNavigate } from 'react-router-dom';
 import { useGoals } from '../data/useGoals';
 import { goalChangeMessage } from '../domain/goals';
@@ -123,6 +124,7 @@ export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; tod
 
         <NotesSection taskId={t.id} />
 
+        <TaskResources task={t} />
         <TaskKnowledge task={t} />
 
         <section className="byk-sheet">

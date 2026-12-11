@@ -360,6 +360,135 @@ try {
   await page.getByRole('searchbox', { name: 'Rechercher' }).fill('precaution');
   await page.getByText(/Objectif · atteint/).waitFor({ timeout: 5000 }).then(() => check('Recherche : l’objectif est trouvé', true), () => check('Recherche : l’objectif est trouvé', false));
 
+  // ================= Phase 5 : ressources et abonnements (Tests F et G) =================
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const iso = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+  await page.goto(`${BASE}/ressources`);
+  await page.getByRole('button', { name: 'Nouvelle ressource' }).click();
+  let rd = page.getByRole('dialog', { name: 'Nouvelle ressource' });
+  await rd.getByLabel('Nom', { exact: true }).fill('Outil de graphiques');
+  await rd.getByRole('combobox', { name: 'Catégorie' }).selectOption('Trading');
+  await rd.getByLabel('Utilité').fill('Analyse des marchés');
+  await rd.getByLabel('Site web').fill('exemple.com');
+  await rd.getByLabel('Commentaire libre').fill('mot de passe : Azerty123');
+  check('Garde-fou : secret signalé dans le formulaire', (await rd.getByRole('alert').filter({ hasText: /gestionnaire de mots de passe/ }).count()) === 1);
+  await rd.getByRole('button', { name: 'Créer la ressource' }).click();
+  check('Garde-fou : création refusée tant que le secret est présent', await rd.isVisible() && (await page.evaluate(() => new Promise((res) => { const rq = indexedDB.open('byakugan-v2'); rq.onsuccess = () => { const q = rq.result.transaction('resources').objectStore('resources').count(); q.onsuccess = () => res(q.result); }; }))) === 0);
+  await rd.getByLabel('Commentaire libre').fill('Compte gratuit suffisant pour l’instant');
+  await page.screenshot({ path: `${SHOTS}/1280-ressource-creation.png` });
+  await axe(page, 'nouvelle ressource 1280');
+  await rd.getByRole('button', { name: 'Créer la ressource' }).click();
+  await page.waitForURL(/\/ressources\/[^/]+$/);
+  const toolUrl = page.url();
+  const nt = page.getByRole('textbox', { name: 'Nouvelle tâche liée à Outil de graphiques' });
+  await nt.fill('Préparer un graphique'); await nt.press('Enter');
+  await page.getByRole('button', { name: 'Ouvrir « Préparer un graphique »' }).waitFor();
+  await nt.fill('Identifier les zones techniques'); await nt.press('Enter');
+  await page.getByRole('button', { name: 'Ouvrir « Identifier les zones techniques »' }).waitFor();
+  check('Test F : ressource liée à deux tâches (liste Tâches par défaut)', (await page.getByRole('heading', { name: 'Tâches liées (2)' }).count()) === 1);
+
+  // seconde ressource créée depuis la fiche d'une des tâches : un abonnement mensuel
+  await page.getByRole('button', { name: 'Ouvrir « Identifier les zones techniques »' }).click();
+  const resSec = page.locator('.byk-detail section').filter({ has: page.getByRole('heading', { name: /^Ressources/ }) });
+  await resSec.getByRole('button', { name: 'Nouvelle' }).click();
+  rd = page.getByRole('dialog', { name: 'Nouvelle ressource' });
+  await rd.getByRole('radio', { name: 'Abonnement' }).check();
+  await rd.getByLabel('Nom', { exact: true }).fill('Assistant IA');
+  await rd.getByRole('combobox', { name: 'Catégorie' }).selectOption('Intelligence artificielle');
+  await rd.getByLabel('Prix').fill('12 000');
+  await rd.getByLabel('Prochain renouvellement').fill(iso(3));
+  check('Abonnement : estimation normalisée affichée', (await rd.getByText(/Estimation normalisée : 12\s000 FCFA par mois · 144\s000 FCFA par an/).count()) === 1);
+  await rd.getByRole('button', { name: 'Créer la ressource' }).click();
+  await resSec.getByRole('heading', { name: 'Ressources (2)' }).waitFor({ timeout: 5000 }).then(() => check('Test F : la tâche utilise deux ressources (sens tâche → ressources)', true), () => check('Test F : la tâche utilise deux ressources (sens tâche → ressources)', false));
+  await page.goto(toolUrl);
+  await page.getByRole('button', { name: 'Ouvrir « Identifier les zones techniques »' }).waitFor();
+  check('Test F : sens ressource → tâches', (await page.getByRole('button', { name: /^Ouvrir « (Préparer un graphique|Identifier les zones techniques) »$/ }).count()) === 2);
+
+  // abonnement annuel en dollars, puis synthèse
+  await page.goto(`${BASE}/ressources`);
+  await page.getByRole('tab', { name: /Abonnements/ }).click();
+  await page.getByRole('button', { name: 'Nouvelle ressource' }).click();
+  rd = page.getByRole('dialog', { name: 'Nouvelle ressource' });
+  await rd.getByLabel('Nom', { exact: true }).fill('Hébergement web');
+  await rd.getByRole('combobox', { name: 'Catégorie' }).selectOption('Développement');
+  await rd.getByLabel('Prix').fill('120');
+  await rd.getByRole('combobox', { name: 'Devise' }).selectOption('USD');
+  await rd.getByRole('combobox', { name: 'Facturation' }).selectOption('annual');
+  await rd.getByLabel('Prochain renouvellement').fill(iso(200));
+  await rd.getByRole('button', { name: 'Créer la ressource' }).click();
+  await page.waitForURL(/\/ressources\/[^/]+$/);
+  await page.goto(`${BASE}/ressources`);
+  const cost = page.locator('.byk-cost');
+  await cost.waitFor();
+  const costText = (await cost.textContent()).replace(/\s/g, ' ');
+  check('Test G : coûts normalisés par devise, sans addition FCFA + USD', /12 000 FCFA \+ 10,00 \$US/.test(costText) && /ne sont pas additionnés/.test(costText), costText.slice(0, 160));
+  await cost.getByRole('button', { name: 'Taux de conversion' }).click();
+  const rdlg = page.getByRole('dialog', { name: 'Taux de conversion' });
+  await rdlg.getByRole('combobox', { name: 'Devise' }).selectOption('USD');
+  await rdlg.getByLabel(/1 USD = … FCFA/).fill('600');
+  await rdlg.getByRole('button', { name: 'Enregistrer le taux' }).click();
+  await rdlg.getByText(/1 USD = 600 FCFA/).waitFor();
+  await axe(page, 'taux de conversion');
+  await rdlg.getByRole('button', { name: 'Fermer', exact: true }).last().click();
+  await cost.getByText(/Total converti : 18\s000 FCFA par mois/).waitFor({ timeout: 3000 }).then(() => check('Test G : total converti avec un taux daté (non présenté comme temps réel)', true), () => check('Test G : total converti avec un taux daté (non présenté comme temps réel)', false));
+  check('Synthèse : prochains renouvellements et répartition par catégorie', (await cost.getByText('Assistant IA').count()) >= 1 && (await cost.locator('.byk-catbar').count()) === 2);
+  await page.evaluate(() => document.querySelectorAll('.byk-toast button[aria-label="Fermer le message"]').forEach((b) => b.click()));
+  await page.screenshot({ path: `${SHOTS}/1280-ressources.png`, fullPage: false });
+  await axe(page, 'ressources 1280');
+
+  // renouvellement : notification, confirmation, tâche liée sans doublon, évaluation
+  await page.goto(`${BASE}/notifications`);
+  await page.getByText(/Renouvellement automatique dans 3 jours/).waitFor({ timeout: 5000 }).then(() => check('Test G : notification de renouvellement (7 jours)', true), () => check('Test G : notification de renouvellement (7 jours)', false));
+  await page.getByRole('button', { name: /Assistant IA/ }).first().click();
+  await page.waitForURL(/\/ressources\/[^/]+$/);
+  await page.getByRole('button', { name: 'Tâche de renouvellement' }).click();
+  await page.getByRole('button', { name: /^Ouvrir « Renouveler ou résilier Assistant IA »$/ }).first().waitFor();
+  check('Tâche de renouvellement liée ; le bouton de création disparaît (pas de doublon)', (await page.getByRole('button', { name: 'Tâche de renouvellement' }).count()) === 0);
+  await page.getByRole('button', { name: 'Confirmer le renouvellement…' }).first().click();
+  const rnd = page.getByRole('dialog', { name: 'Confirmer le renouvellement' });
+  await axe(page, 'confirmation de renouvellement');
+  await rnd.getByRole('button', { name: 'Confirmer' }).click();
+  await page.getByText('Prélèvements confirmés (1)').waitFor({ timeout: 3000 }).then(() => check('Renouvellement confirmé : prélèvement réel historisé, date avancée', true), () => check('Renouvellement confirmé : prélèvement réel historisé, date avancée', false));
+  check('Tâche de renouvellement terminée avec la confirmation', (await page.getByRole('button', { name: 'Tâche de renouvellement' }).count()) === 1);
+  await page.getByRole('button', { name: 'Évaluer' }).click();
+  const ed = page.getByRole('dialog', { name: /Évaluer l'utilité/ });
+  await ed.getByRole('radio', { name: '4 ★' }).check();
+  await ed.getByRole('radio', { name: 'Conserver' }).check();
+  await ed.getByRole('button', { name: "Enregistrer l'évaluation" }).click();
+  await page.getByText(/4\/5 · évaluée/).waitFor({ timeout: 3000 }).then(() => check('Évaluation de l’utilité (note, date, décision)', true), () => check('Évaluation de l’utilité (note, date, décision)', false));
+  await page.evaluate(() => document.querySelectorAll('.byk-toast button[aria-label="Fermer le message"]').forEach((b) => b.click()));
+  await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll('*').forEach((el) => { if (el.scrollTop > 0) el.scrollTop = 0; }); });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `${SHOTS}/1280-ressource.png` });
+  await axe(page, 'fiche ressource 1280');
+
+  // suppression : les tâches restent
+  await page.goto(toolUrl);
+  await page.getByRole('button', { name: 'Options de la ressource' }).click();
+  await page.getByRole('menuitem', { name: 'Supprimer…' }).click();
+  await page.getByRole('dialog', { name: /Supprimer « Outil de graphiques »/ }).getByRole('button', { name: 'Supprimer la ressource' }).click();
+  await page.waitForURL(/\/ressources$/);
+  await page.goto(`${BASE}/toutes`);
+  await page.getByRole('button', { name: 'Ouvrir « Identifier les zones techniques »' }).waitFor({ timeout: 5000 }).catch(() => {});
+  check('Test F : suppression de la ressource, tâches conservées', (await page.getByRole('button', { name: /^Ouvrir « (Préparer un graphique|Identifier les zones techniques) »$/ }).count()) === 2);
+
+  await page.goto(`${BASE}/recherche`);
+  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('assistant');
+  await page.getByText(/Ressource · abonnement · Intelligence artificielle/).waitFor({ timeout: 5000 }).then(() => check('Recherche : la ressource est trouvée', true), () => check('Recherche : la ressource est trouvée', false));
+
+  // Fold7 plié
+  await page.setViewportSize({ width: 412, height: 960 });
+  await page.goto(`${BASE}/ressources`);
+  await page.getByRole('tab', { name: /Abonnements/ }).click();
+  await page.locator('.byk-cost').waitFor();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/412-ressources.png` });
+  await axe(page, 'ressources 412');
+  await page.locator('.byk-rcard__main').filter({ hasText: 'Assistant IA' }).click();
+  await page.waitForURL(/\/ressources\/[^/]+$/);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/412-ressource.png` });
+
   check('Aucune erreur console', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 } catch (e) {

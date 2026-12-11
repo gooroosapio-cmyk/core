@@ -14,6 +14,7 @@ import { isOpen, myDayEntries, sortTasks } from '../domain/views';
 import { ActionBar, ResultBar } from '../ui/GoalProgress';
 import { GoalCover, GoalImagePicker, VisionSection, type ImagePickerHandle } from '../ui/GoalImages';
 import { GoalWizard } from '../ui/GoalWizard';
+import { GoalResources } from '../ui/GoalResources';
 import { KnowledgeDialog } from '../ui/KnowledgeDialog';
 import { MeasureChart } from '../ui/MeasureChart';
 import { AutoField, Dialog, EmptyState, Icon, IconButton, Menu, toast, type MenuItem } from '../ui/primitives';
@@ -215,10 +216,7 @@ function GoalSheet({ g }: { g: Goal }) {
           <MeasureTable g={g} ms={ms} today={today} />
         </details>
 
-        <details className="byk-sheet byk-details">
-          <summary className="byk-hand byk-sheet__title">Ressources</summary>
-          <p className="byk-muted">Les ressources (outils, comptes, abonnements) et leur association aux objectifs arrivent avec la phase 5.</p>
-        </details>
+        <GoalResources g={g} />
 
         {g.review && (
           <section className="byk-sheet" aria-labelledby="g-review">

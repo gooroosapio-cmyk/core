@@ -31,16 +31,16 @@ export function b64ToBytes(s: string): Uint8Array {
 export interface FileRecord { id: string; noteId: string; taskId: string; name: string; type: string; size: number; createdAt: string; data: string }
 
 export async function buildBackup() {
-  const [tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, rawFiles, goals, measures] = await Promise.all([
+  const [tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, rawFiles, goals, measures, resources] = await Promise.all([
     db.tasks.toArray(), db.lists.toArray(), db.groups.toArray(), db.days.toArray(), db.arbitrations.toArray(), db.notes.toArray(), db.settings.toArray(),
-    db.knowledge.toArray(), db.reviews.toArray(), db.files.toArray(), db.goals.toArray(), db.measures.toArray(),
+    db.knowledge.toArray(), db.reviews.toArray(), db.files.toArray(), db.goals.toArray(), db.measures.toArray(), db.resources.toArray(),
   ]);
   const files: FileRecord[] = [];
   for (const f of rawFiles) {
     const { blob, ...meta } = f;
     files.push({ ...meta, data: bytesToB64(new Uint8Array(await blob.arrayBuffer())) });
   }
-  return { format: BACKUP_FORMAT, version: __APP_VERSION__, exportedAt: nowIso(), data: { tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, files, goals, measures } };
+  return { format: BACKUP_FORMAT, version: __APP_VERSION__, exportedAt: nowIso(), data: { tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, files, goals, measures, resources } };
 }
 export type Backup = Awaited<ReturnType<typeof buildBackup>>;
 
@@ -82,6 +82,19 @@ export async function exportCsv() {
     const ms = await db.measures.toArray();
     if (ms.length) download(`byakugan-mesures-${stamp()}.csv`, toCsv(ms.map((m) => ({ ...m, objectif: gname.get(m.goalId) ?? '' })), ['objectif', 'date', 'value', 'comment', 'at', 'editedAt']), 'text/csv');
   }
+  const res = await db.resources.toArray();
+  if (res.length) {
+    const tname = new Map(tasks.map((t) => [t.id, t.title]));
+    const gn = new Map(goals.map((g) => [g.id, g.title]));
+    download(`byakugan-ressources-${stamp()}.csv`, toCsv(res.map((r) => ({
+      ...r, taches: r.taskIds.map((id) => tname.get(id) ?? id).join(' | '), objectifs: r.goalIds.map((id) => gn.get(id) ?? id).join(' | '), archivee: r.archived ? 'oui' : '',
+      offre: r.sub?.plan ?? '', prix: r.sub?.price ?? '', devise: r.sub?.currency ?? '', frequence: r.sub?.frequency ?? '', statut_abonnement: r.sub?.status ?? '',
+      souscription: r.sub?.startDate ?? '', renouvellement: r.sub?.nextRenewal ?? '', automatique: r.sub ? (r.sub.autoRenew ? 'oui' : 'non') : '', rappel: r.sub?.reminderDate ?? '', gestion: r.sub?.manageUrl ?? '',
+    })), ['id', 'name', 'kind', 'category', 'status', 'description', 'utility', 'website', 'appUrl', 'accountId', 'email', 'comment', 'taches', 'objectifs', 'archivee',
+      'offre', 'prix', 'devise', 'frequence', 'statut_abonnement', 'souscription', 'renouvellement', 'automatique', 'rappel', 'gestion']), 'text/csv');
+    const pays = res.flatMap((r) => (r.sub?.payments ?? []).map((p) => ({ ...p, ressource: r.name })));
+    if (pays.length) download(`byakugan-prelevements-${stamp()}.csv`, toCsv(pays, ['ressource', 'date', 'amount', 'currency', 'note', 'at']), 'text/csv');
+  }
   download(`byakugan-listes-${stamp()}.csv`, toCsv(lists.map((l) => ({ ...l, objectif: l.goalId ? (goals.find((g) => g.id === l.goalId)?.title ?? '') : '' })) as unknown as Record<string, unknown>[], ['id', 'title', 'description', 'groupId', 'objectif', 'archived', 'createdAt']), 'text/csv');
 }
 
@@ -94,7 +107,7 @@ export function parseBackup(text: string): Backup {
 
 /** Restauration contrôlée : remplace toutes les données (l'appelant a déjà fait confirmer et exporter l'état actuel). */
 export const restoreBackup = (b: Backup) => saving(async () => {
-  const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.settings, db.knowledge, db.reviews, db.files, db.goals, db.measures];
+  const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.settings, db.knowledge, db.reviews, db.files, db.goals, db.measures, db.resources];
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()));
     await db.lists.bulkPut(b.data.lists);
@@ -114,6 +127,8 @@ export const restoreBackup = (b: Backup) => saving(async () => {
     // Sauvegardes antérieures à la phase 4 : pas d'objectifs ni de mesures.
     await db.goals.bulkPut(b.data.goals ?? []);
     await db.measures.bulkPut(b.data.measures ?? []);
+    // Sauvegardes antérieures à la phase 5 : pas de ressources.
+    await db.resources.bulkPut(b.data.resources ?? []);
   });
 });
 

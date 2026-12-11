@@ -55,8 +55,9 @@ export const closeGoal = (id: string, outcome: 'achieved' | 'abandoned', review:
 
 /** Supprimer un objectif : ses listes redeviennent indépendantes (tâches intactes), ses mesures sont effacées. */
 export const deleteGoal = (id: string) => saving(async () => {
-  await db.transaction('rw', [db.goals, db.measures, db.lists, db.files], async () => {
+  await db.transaction('rw', [db.goals, db.measures, db.lists, db.files, db.resources], async () => {
     const g = await db.goals.get(id);
+    await db.resources.where('goalIds').equals(id).modify((r) => { r.goalIds = r.goalIds.filter((x) => x !== id); });
     if (g?.images?.length) await db.files.bulkDelete(g.images);
     await db.lists.where('goalId').equals(id).modify({ goalId: null });
     await db.measures.where('goalId').equals(id).delete();

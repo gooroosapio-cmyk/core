@@ -104,7 +104,11 @@ export const duplicateTask = (id: string) => saving(async () => {
     recurrence: t.recurrence, tags: [...t.tags], expected: t.expected,
     steps: t.steps.map((s) => ({ id: uid(), title: s.title, done: false })), order: t.order + 1,
   };
-  await db.tasks.add(copy);
+  await db.transaction('rw', db.tasks, db.resources, async () => {
+    await db.tasks.add(copy);
+    // la copie utilise les mêmes ressources (association, jamais de copie de ressource)
+    await db.resources.where('taskIds').equals(id).modify((r) => { r.taskIds = [...r.taskIds, copy.id]; });
+  });
   return copy;
 });
 
@@ -120,8 +124,10 @@ export const restoreTask = (id: string) => saving(async () => {
 /** Suppression définitive : la tâche, ses sélections et (sur choix explicite) ses notes. */
 export const purgeTask = (id: string, keepNotes: boolean) => saving(async () => {
   // Les connaissances ATLAS liées ne sont jamais supprimées : elles gardent la trace de leur tâche d'origine.
-  await db.transaction('rw', [db.tasks, db.days, db.notes, db.files], async () => {
+  await db.transaction('rw', [db.tasks, db.days, db.notes, db.files, db.resources], async () => {
     await db.tasks.delete(id);
+    // les ressources sont conservées : seule l'association disparaît
+    await db.resources.where('taskIds').equals(id).modify((r) => { r.taskIds = r.taskIds.filter((x) => x !== id); });
     await db.days.where('taskId').equals(id).delete();
     if (!keepNotes) {
       await db.notes.where('taskId').equals(id).delete();

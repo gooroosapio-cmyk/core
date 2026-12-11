@@ -96,6 +96,7 @@ export function SettingsView() {
           <label className="byk-switch"><input type="checkbox" checked={n.arbitration} onChange={(e) => set({ notify: { ...n, arbitration: e.target.checked } })} /> Arbitrage du soir</label>
           <label className="byk-switch"><input type="checkbox" checked={n.reviews} onChange={(e) => set({ notify: { ...n, reviews: e.target.checked } })} /> Révisions ATLAS du jour</label>
           <label className="byk-switch"><input type="checkbox" checked={n.goals} onChange={(e) => set({ notify: { ...n, goals: e.target.checked } })} /> Échéances d'objectifs (7 jours) et cibles atteintes</label>
+          <label className="byk-switch"><input type="checkbox" checked={n.renewals} onChange={(e) => set({ notify: { ...n, renewals: e.target.checked } })} /> Renouvellements d'abonnements (date de rappel, sinon 7 jours avant)</label>
           <div className="byk-set__row">
             <span>Notifications de l'appareil : {perm === 'granted' ? (s.deviceNotifications ? 'activées' : 'autorisées, désactivées') : perm === 'denied' ? 'bloquées par le navigateur' : perm === 'unsupported' ? 'non prises en charge' : 'non demandées'}</span>
             {perm === 'default' && <button type="button" className="byk-btn" onClick={() => void askPermission()}>Autoriser</button>}

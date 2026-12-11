@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import * as S from '../sync/controller';
 import { AuthForm, NewPassword } from '../ui/SyncPanel';
 import { Icon, toast } from '../ui/primitives';
-import { Scenery } from '../ui/Scenery';
 
 export const WELCOMED_KEY = 'byk-welcomed';
 export const markWelcomed = () => { try { localStorage.setItem(WELCOMED_KEY, '1'); } catch { /* stockage indisponible */ } };
@@ -16,7 +15,7 @@ export function WelcomeView() {
   const skip = () => { markWelcomed(); nav('/', { replace: true }); };
   return (
     <div className="byk-welcome">
-      <div className="byk-welcome__scene" aria-hidden><Scenery /></div>
+      <div className="byk-welcome__bg" aria-hidden />
       <div className="byk-welcome__card">
         <h1 className="byk-welcome__title"><BrandLogo variant="full" height={52} className="byk-welcome__logo" title="B.I.KUGAN" /></h1>
         <p className="byk-welcome__tag">Think. Act. Remember. Evolve.</p>
@@ -43,7 +42,7 @@ export function LoginView() {
   }, [s.user, s.recovery, nav]);
   return (
     <div className="byk-welcome byk-welcome--login">
-      <div className="byk-welcome__scene" aria-hidden><Scenery /></div>
+      <div className="byk-welcome__bg" aria-hidden />
       <div className="byk-welcome__login">
         {!s.configured ? <p className="byk-welcome__card">La synchronisation n'est pas configurée sur cette installation : l'application fonctionne sans compte.</p>
           : s.recovery ? <div className="byk-welcome__card"><NewPassword /></div>

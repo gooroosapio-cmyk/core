@@ -1,5 +1,9 @@
 # Fonctionnalités, limites et suite
 
+## v3.7.3
+
+- Accueil : illustration plein écran (`public/art/welcome.webp`, version 960 px sur mobile) derrière la carte en verre dépoli, placée à gauche sur grand écran, centrée sur mobile, assombrie sur les thèmes sombres. La page de connexion ne change pas.
+
 ## v3.7.2
 
 - L’application est renommée B.I.KUGAN dans tout ce qui s’affiche (onglet, application installée, accueil, rapport, offre Pro, copyright). Les identifiants techniques (base locale `byakugan-v2`, format de sauvegarde, schéma du rapport JSON) ne changent pas, pour que les données et sauvegardes existantes restent lisibles.

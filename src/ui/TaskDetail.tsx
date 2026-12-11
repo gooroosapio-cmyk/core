@@ -8,6 +8,7 @@ import { describeRecurrence, RECURRENCE_LABEL } from '../domain/recurrence';
 import { AutoField, Dialog, Icon, IconButton, Menu, StarFilled, toast } from './primitives';
 import { completeWithFeedback } from './TaskRow';
 import { NotesSection } from './Notes';
+import { TaskKnowledge } from './TaskKnowledge';
 
 export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; today: string; tz: string; onClose: () => void; onOpen: (id: string) => void }) {
   const t = useLiveQuery(() => db.tasks.get(id), [id]);
@@ -111,6 +112,8 @@ export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; tod
         </section>
 
         <NotesSection taskId={t.id} />
+
+        <TaskKnowledge task={t} />
 
         <section className="byk-sheet">
           <details className="byk-details" open={!!(t.expected || t.result)}>

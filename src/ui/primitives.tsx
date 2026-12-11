@@ -6,7 +6,7 @@ export type IconName =
   | 'chevron-down' | 'chevron-right' | 'clock' | 'close' | 'copy' | 'download' | 'edit' | 'error' | 'eye' | 'eye-off'
   | 'filter' | 'grip' | 'help' | 'ideas' | 'inbox' | 'info' | 'layers' | 'link' | 'more' | 'moon' | 'plus' | 'repeat'
   | 'restore' | 'save' | 'search' | 'settings' | 'sort' | 'star' | 'sun' | 'trash' | 'upload' | 'warning' | 'decision'
-  | 'quote' | 'offline' | 'evolution';
+  | 'quote' | 'offline' | 'evolution' | 'attachment' | 'atlas' | 'brain' | 'graph' | 'source' | 'play' | 'pause';
 
 /** Icône du jeu BYAKUGAN (sprite SVG injecté une fois). */
 export function Icon({ name, size = 24, label, className }: { name: IconName; size?: number; label?: string; className?: string }) {
@@ -38,14 +38,18 @@ export function IconButton({ icon, label, onClick, active, className, size = 22,
 export function Dialog({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
+  // onClose change d'identité à chaque rendu du parent : on le garde dans une référence pour que
+  // le focus ne soit posé qu'à l'ouverture (sinon chaque enregistrement le ramenait au premier champ).
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const first = ref.current?.querySelector<HTMLElement>('input, textarea, select, button:not(.byk-dialog__close)');
     (first ?? ref.current)?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); closeRef.current(); } };
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('keydown', onKey); prev?.focus?.(); };
-  }, [onClose]);
+  }, []);
   return createPortal(
     <div className="byk-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={ref} className={`byk-dialog ${wide ? 'byk-dialog--wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}>
@@ -145,19 +149,21 @@ export function Toasts() {
 }
 
 /** Champ de texte enregistré à la sortie du champ (et après une courte pause de frappe). */
-export function AutoField({ value, onSave, multiline, placeholder, label, className, rows = 3 }: { value: string; onSave: (v: string) => void; multiline?: boolean; placeholder?: string; label: string; className?: string; rows?: number }) {
+export function AutoField({ value, onSave, multiline, placeholder, label, className, rows = 3, list }: { value: string; onSave: (v: string) => void; multiline?: boolean; placeholder?: string; label: string; className?: string; rows?: number; list?: string }) {
   const [v, setV] = useState(value);
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => { if (!dirty.current) setV(value); }, [value]);
+  const el = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  // La valeur enregistrée ne remplace pas une saisie en cours (champ actif ou modifications non enregistrées).
+  useEffect(() => { if (!dirty.current && document.activeElement !== el.current) setV(value); }, [value]);
   const flush = (next = v) => { clearTimeout(timer.current); if (dirty.current) { dirty.current = false; if (next !== value) onSave(next); } };
   useEffect(() => () => flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
   const change = (next: string) => { setV(next); dirty.current = true; clearTimeout(timer.current); timer.current = setTimeout(() => flush(next), 700); };
-  const common = { className: `byk-input ${className ?? ''}`, value: v, placeholder, 'aria-label': label, onBlur: () => flush() };
+  const common = { ref: el, className: `byk-input ${className ?? ''}`, value: v, placeholder, 'aria-label': label, onBlur: () => flush() };
   return multiline
     ? <textarea {...common} rows={rows} onChange={(e) => change(e.target.value)}
         onKeyDown={rows === 1 ? (e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } } : undefined} />
-    : <input {...common} onChange={(e) => change(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />;
+    : <input {...common} list={list} onChange={(e) => change(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />;
 }
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {

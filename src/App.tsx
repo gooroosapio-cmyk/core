@@ -9,6 +9,8 @@ import { Icon, IconButton, Menu, Toasts, type IconName } from './ui/primitives';
 import { TaskDetail } from './ui/TaskDetail';
 import { useOpenTask, viewPath } from './ui/nav';
 import { useNotifications } from './ui/useNotifications';
+import { useKnowledge } from './data/useAtlas';
+import { isDue } from './domain/review';
 import { ListView } from './views/ListView';
 import { MyDay } from './views/MyDay';
 
@@ -16,6 +18,9 @@ const SearchView = lazy(() => import('./views/SearchView').then((m) => ({ defaul
 const HistoryView = lazy(() => import('./views/HistoryView').then((m) => ({ default: m.HistoryView })));
 const TrashView = lazy(() => import('./views/TrashView').then((m) => ({ default: m.TrashView })));
 const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ default: m.SettingsView })));
+const AtlasView = lazy(() => import('./views/AtlasView').then((m) => ({ default: m.AtlasView })));
+const KnowledgeView = lazy(() => import('./views/KnowledgeView').then((m) => ({ default: m.KnowledgeView })));
+const ReviewView = lazy(() => import('./views/ReviewView').then((m) => ({ default: m.ReviewView })));
 const NotificationsView = lazy(() => import('./views/NotificationsView').then((m) => ({ default: m.NotificationsView })));
 
 export type Layout = 'narrow' | 'medium' | 'wide';
@@ -69,6 +74,9 @@ export function App() {
             <Route path="/toutes" element={<ListView kind="all" />} />
             <Route path="/terminees" element={<ListView kind="completed" />} />
             <Route path="/liste/:id" element={<ListView kind="list" />} />
+            <Route path="/atlas" element={<AtlasView />} />
+            <Route path="/atlas/:id" element={<KnowledgeView />} />
+            <Route path="/reviser" element={<ReviewView />} />
             <Route path="/recherche" element={<SearchView />} />
             <Route path="/historique" element={<HistoryView />} />
             <Route path="/corbeille" element={<TrashView />} />
@@ -170,6 +178,9 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
     return () => document.removeEventListener('keydown', esc);
   }, [onClose]);
 
+  const knowledge = useKnowledge();
+  const knowledgeCount = knowledge.filter((k) => !k.archived).length;
+  const reviewDue = knowledge.filter((k) => !k.archived && isDue(k.review, today)).length;
   const liveIds = new Set(lists.filter((l) => !l.archived).map((l) => l.id));
   const live = tasks.filter(isLive);
   const myDayIds = new Set(myDayEntries(days, today).map((e) => e.taskId));
@@ -214,6 +225,11 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
             </NavLink>
           </li>
         ))}
+      </ul>
+
+      <ul className="byk-nav byk-nav--atlas">
+        <li className="byk-nav__row"><NavLink to="/atlas" end={false} className={({ isActive }) => `byk-nav__item ${isActive ? 'active' : ''}`}><span className="byk-nav__ico" aria-hidden><Icon name="atlas" size={20} /></span><span className="byk-nav__label">ATLAS</span>{knowledgeCount > 0 && <span className="byk-count">{knowledgeCount}</span>}</NavLink></li>
+        <li className="byk-nav__row"><NavLink to="/reviser" className="byk-nav__item"><span className="byk-nav__ico" aria-hidden><Icon name="brain" size={20} /></span><span className="byk-nav__label">Réviser</span>{reviewDue > 0 && <span className="byk-badge">{reviewDue}</span>}</NavLink></li>
       </ul>
 
       <div className="byk-sidebar__lists">

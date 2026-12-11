@@ -1,4 +1,4 @@
-import type { DayEntry, Note, SortKey, Task, TaskList } from '../data/types';
+import type { Knowledge, DayEntry, Note, SortKey, Task, TaskList } from '../data/types';
 import { addDays, daysBetween, periodOf, type Period } from './dates';
 
 /** Tâche visible dans les vues actives (ni supprimée, ni archivée). */
@@ -107,7 +107,7 @@ export function arbitrationCandidates(tasks: Task[], entries: DayEntry[], date: 
 
 export const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-export interface SearchHit { kind: 'task' | 'step' | 'note' | 'list' | 'tag'; id: string; taskId?: string; title: string; excerpt: string; origin: string; archived: boolean }
+export interface SearchHit { kind: 'task' | 'step' | 'note' | 'list' | 'tag' | 'knowledge'; id: string; taskId?: string; title: string; excerpt: string; origin: string; archived: boolean }
 
 function excerpt(text: string, q: string): string {
   const n = normalize(text);
@@ -118,7 +118,7 @@ function excerpt(text: string, q: string): string {
 }
 
 /** Recherche globale insensible aux accents et à la casse ; tous les mots doivent être présents. */
-export function search(query: string, data: { tasks: Task[]; notes: Note[]; lists: TaskList[] }, includeArchived: boolean): SearchHit[] {
+export function search(query: string, data: { tasks: Task[]; notes: Note[]; lists: TaskList[]; knowledge?: Knowledge[] }, includeArchived: boolean): SearchHit[] {
   const words = normalize(query).trim().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const has = (s: string) => { const n = normalize(s); return words.every((w) => n.includes(w)); };
@@ -139,6 +139,12 @@ export function search(query: string, data: { tasks: Task[]; notes: Note[]; list
     const arch = n.archived || !t || archivedTask(t);
     if (arch && !includeArchived) continue;
     if (has(`${n.title}\n${n.body}`)) hits.push({ kind: 'note', id: n.id, taskId: n.taskId, title: n.title || 'Note sans titre', excerpt: excerpt(n.body, words[0]), origin: t ? `Note de « ${t.title} »` : 'Note', archived: arch });
+  }
+  // Les connaissances restent trouvables même si leur tâche d'origine est terminée, archivée ou supprimée.
+  for (const k of data.knowledge ?? []) {
+    if (k.archived && !includeArchived) continue;
+    const blob = [k.title, k.category, k.tags.map((x) => '#' + x).join(' '), k.definition, k.explanation, k.examples, k.application, k.sources, k.question, k.answer].join('\n');
+    if (has(blob)) hits.push({ kind: 'knowledge', id: k.id, title: k.title, excerpt: excerpt(k.definition || k.explanation || blob, words[0]), origin: `ATLAS${k.category ? ` · ${k.category}` : ''}`, archived: k.archived });
   }
   for (const l of data.lists) {
     if (l.archived && !includeArchived) continue;

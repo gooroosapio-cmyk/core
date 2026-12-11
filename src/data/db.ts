@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type Arbitration, type DayEntry, type ListGroup, type Note, type Settings, type Task, type TaskList } from './types';
+import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type Arbitration, type Attachment, type DayEntry, type Knowledge, type ReviewLog, type ListGroup, type Note, type Settings, type Task, type TaskList } from './types';
 
 /**
  * Base locale V2 (IndexedDB). Nom distinct de la V1 (`byakugan_*`) : les données V1
@@ -13,6 +13,9 @@ export class BykDB extends Dexie {
   arbitrations!: Table<Arbitration, string>;
   notes!: Table<Note, string>;
   settings!: Table<Settings, string>;
+  files!: Table<Attachment, string>;
+  knowledge!: Table<Knowledge, string>;
+  reviews!: Table<ReviewLog, string>;
 
   constructor(name = 'byakugan-v2') {
     super(name);
@@ -24,6 +27,12 @@ export class BykDB extends Dexie {
       arbitrations: 'date',
       notes: 'id, taskId, updatedAt',
       settings: 'id',
+    });
+    // Phase 3 : pièces jointes, connaissances ATLAS et historique des révisions (aucune donnée existante modifiée).
+    this.version(2).stores({
+      files: 'id, noteId, taskId',
+      knowledge: 'id, domain, category, *tags, *taskIds, originTaskId, originNoteId, review.next, updatedAt',
+      reviews: 'id, knowledgeId, date',
     });
     this.on('populate', (tx) => {
       const now = new Date().toISOString();

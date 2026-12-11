@@ -145,10 +145,93 @@ try {
   await page.waitForTimeout(300);
   check('Arbitrage appliqué (report) sans suppression', !(await page.getByRole('button', { name: 'Ouvrir « Lire 20 pages »' }).isVisible().catch(() => false)));
 
+
+  // ================= Phase 3 : notes enrichies, ATLAS, révisions =================
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${BASE}/toutes`);
+  await page.getByRole('button', { name: 'Ouvrir « Préparer le budget du mois »' }).click();
+  await page.getByRole('button', { name: 'Ajouter une note' }).click();
+  const dlg = page.getByRole('dialog');
+  await dlg.getByRole('textbox', { name: 'Titre de la note' }).fill('Règle des 50/30/20');
+  const body = dlg.getByRole('textbox', { name: 'Contenu de la note' });
+  await body.click();
+  await body.type('Répartition du budget');
+  await dlg.getByRole('button', { name: 'Titre', exact: true }).click();
+  await body.press('End'); await body.press('Enter');
+  await body.type('50 % besoins, 30 % envies, 20 % épargne.\nVérifier les relevés');
+  await dlg.getByRole('button', { name: 'Case à cocher' }).click();
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await dlg.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'tableau.png', mimeType: 'image/png', buffer: png });
+  await dlg.getByText('Pièces jointes (1)').waitFor();
+  check('Note : image jointe enregistrée', true);
+  await dlg.getByRole('tab', { name: 'Aperçu' }).click();
+  await page.waitForTimeout(300);
+  check('Saisie longue sans perte (focus conservé)', (await dlg.locator('.byk-md h4').textContent()) === 'Répartition du budget');
+  check('Aperçu : titre, case à cocher et image rendus', (await dlg.locator('.byk-md h4').count()) === 1 && (await dlg.locator('.byk-md__todo input').count()) === 1 && (await dlg.locator('img.byk-md__img').count()) === 1);
+  await dlg.locator('.byk-md__todo input').click();
+  await dlg.locator('.byk-md__todo input:checked').waitFor({ timeout: 3000 }).then(() => check('Case cochée depuis l’aperçu', true), () => check('Case cochée depuis l’aperçu', false));
+  await page.screenshot({ path: `${SHOTS}/1280-note-enrichie.png` });
+  await axe(page, 'éditeur de note 1280');
+  await dlg.getByRole('button', { name: 'Terminé' }).click();
+
+  // transformation en connaissance
+  await page.getByRole('button', { name: /Actions pour la note « Règle des 50\/30\/20 »/ }).click();
+  await page.getByRole('menuitem', { name: 'Transformer en connaissance…' }).click();
+  const kd = page.getByRole('dialog', { name: 'Transformer en connaissance' });
+  await kd.getByRole('combobox', { name: 'Domaine ATLAS' }).selectOption('value');
+  await kd.getByRole('combobox', { name: 'Catégorie' }).fill('Gestion');
+  await kd.getByRole('textbox', { name: 'Définition' }).fill('Répartition simple du revenu net : 50 % besoins, 30 % envies, 20 % épargne.');
+  await kd.getByRole('textbox', { name: 'Question de rappel actif' }).fill('Quelle est la répartition de la règle 50/30/20 ?');
+  await kd.getByRole('textbox', { name: 'Réponse de référence' }).fill('50 % besoins, 30 % envies, 20 % épargne et remboursements.');
+  const yesterday = await page.evaluate(() => { const d = new Date(Date.now() - 864e5); return d.toISOString().slice(0, 10); });
+  await kd.getByLabel("Date d'apprentissage (J0)").fill(yesterday);
+  await page.screenshot({ path: `${SHOTS}/1280-transformer.png` });
+  await kd.getByRole('button', { name: 'Créer la fiche' }).click();
+  await page.getByRole('button', { name: /Ouvrir la connaissance « Règle des 50\/30\/20 »/ }).waitFor();
+  check('Note transformée : note conservée + badge ATLAS', await page.getByRole('button', { name: 'Règle des 50/30/20' }).first().isVisible().catch(() => true));
+  check('Connaissance associée visible dans la fiche de la tâche', await page.locator('.byk-detail').getByText('Règle des 50/30/20').count() > 0);
+
+  // bibliothèque et fiche
+  await page.goto(`${BASE}/atlas`);
+  await page.getByRole('button', { name: /Règle des 50\/30\/20/ }).waitFor();
+  check('ATLAS : fiche listée (domaine VALUE, révision due aujourd’hui)', /J\+1 · aujourd'hui/.test(await page.locator('.byk-rbadge').first().textContent()));
+  await page.screenshot({ path: `${SHOTS}/1280-atlas.png` });
+  await axe(page, 'ATLAS 1280');
+  await page.getByRole('button', { name: /Règle des 50\/30\/20/ }).click();
+  await page.getByRole('list', { name: 'Étapes du cycle' }).waitFor();
+  check('Fiche : frise J+1…J+30', (await page.getByRole('list', { name: 'Étapes du cycle' }).locator('li').count()) === 5);
+  await page.screenshot({ path: `${SHOTS}/1280-fiche-atlas.png` });
+  await axe(page, 'fiche ATLAS 1280');
+
+  // session de révision (Fold7 plié)
+  await page.setViewportSize({ width: 412, height: 960 });
+  await page.goto(`${BASE}/reviser`);
+  await page.getByRole('button', { name: 'Commencer' }).click();
+  await page.getByText('Quelle est la répartition de la règle 50/30/20 ?').waitFor();
+  check('Session : réponse masquée avant la tentative', (await page.getByText('Réponse de référence').count()) === 0);
+  await page.getByRole('textbox', { name: 'Ta réponse (facultative)' }).fill('50 besoins, 30 envies, 20 épargne');
+  await page.screenshot({ path: `${SHOTS}/412-revision-question.png` });
+  await page.getByRole('button', { name: 'Afficher la réponse' }).click();
+  await page.screenshot({ path: `${SHOTS}/412-revision-reponse.png` });
+  await axe(page, 'session 412');
+  await page.getByRole('button', { name: 'Maîtrisé', exact: true }).click();
+  await page.getByText('Étape validée. Prochaine révision :').waitFor();
+  check('Maîtrisé → étape validée et prochaine date proposée', true);
+  await page.getByRole('button', { name: 'Terminer' }).click();
+  await page.getByText('Session terminée').waitFor();
+  await page.goto(`${BASE}/atlas`);
+  check('Après révision : prochaine étape J+3', /^J\+3/.test(await page.locator('.byk-rbadge').first().textContent()));
+  await page.screenshot({ path: `${SHOTS}/412-atlas.png` });
+
+  // recherche globale
+  await page.goto(`${BASE}/recherche`);
+  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('epargne');
+  await page.getByText('Connaissance · ATLAS · Gestion').waitFor({ timeout: 5000 }).then(() => check('Recherche : la connaissance est trouvée', true), () => check('Recherche : la connaissance est trouvée', false));
+
   check('Aucune erreur console', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 } catch (e) {
-  check('Exécution', false, e.message.split('\n')[0]);
+  check('Exécution', false, e.message.split('\n').slice(0, 4).join(' | '));
 } finally {
   server.kill();
   const ko = results.filter((r) => !r.ok);

@@ -7,7 +7,7 @@ import { useNotifications } from '../ui/useNotifications';
 import { useNavigate } from 'react-router-dom';
 import type { NotifKind } from '../domain/notifications';
 
-const ICON: Record<NotifKind, IconName> = { reminder: 'bell', due: 'calendar', overdue: 'warning', arbitration: 'decision' };
+const ICON: Record<NotifKind, IconName> = { reminder: 'bell', due: 'calendar', overdue: 'warning', arbitration: 'decision', review: 'brain' };
 
 export function NotificationsView() {
   const { list, unread } = useNotifications();
@@ -33,7 +33,7 @@ export function NotificationsView() {
         <ul className="byk-plain byk-history">
           {list.map((n) => (
             <li key={n.id} className={`byk-history__row byk-notif ${unreadIds.has(n.id) ? 'is-unread' : ''}`}>
-              <button type="button" className="byk-result" onClick={() => { markOne(n.id); if (n.taskId) open(n.taskId); else nav('/'); }}>
+              <button type="button" className="byk-result" onClick={() => { markOne(n.id); if (n.taskId) open(n.taskId); else nav(n.kind === 'review' ? '/reviser' : '/'); }}>
                 <Icon name={ICON[n.kind]} size={20} />
                 <span className="byk-result__body">
                   <span className="byk-result__title">{n.title}</span>

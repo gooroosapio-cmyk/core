@@ -83,10 +83,18 @@ export function SettingsView() {
         </section>
 
         <section className="byk-set">
+          <h2 className="byk-set__title">Révisions</h2>
+          <label className="byk-field"><span>Nombre maximal de fiches par session</span>
+            <input type="number" className="byk-input" min={1} max={100} value={s.reviewLimit} onChange={(e) => { const v = Math.round(Number(e.target.value)); if (v >= 1 && v <= 100) set({ reviewLimit: v }); }} /></label>
+          <p className="byk-hint">En cas de retard, les fiches restantes sont reportées aux sessions suivantes plutôt qu'imposées en une fois.</p>
+        </section>
+
+        <section className="byk-set">
           <h2 className="byk-set__title">Notifications</h2>
           <label className="byk-switch"><input type="checkbox" checked={n.reminders} onChange={(e) => set({ notify: { ...n, reminders: e.target.checked } })} /> Rappels</label>
           <label className="byk-switch"><input type="checkbox" checked={n.due} onChange={(e) => set({ notify: { ...n, due: e.target.checked } })} /> Échéances du jour et retards</label>
           <label className="byk-switch"><input type="checkbox" checked={n.arbitration} onChange={(e) => set({ notify: { ...n, arbitration: e.target.checked } })} /> Arbitrage du soir</label>
+          <label className="byk-switch"><input type="checkbox" checked={n.reviews} onChange={(e) => set({ notify: { ...n, reviews: e.target.checked } })} /> Révisions ATLAS du jour</label>
           <div className="byk-set__row">
             <span>Notifications de l'appareil : {perm === 'granted' ? (s.deviceNotifications ? 'activées' : 'autorisées, désactivées') : perm === 'denied' ? 'bloquées par le navigateur' : perm === 'unsupported' ? 'non prises en charge' : 'non demandées'}</span>
             {perm === 'default' && <button type="button" className="byk-btn" onClick={() => void askPermission()}>Autoriser</button>}

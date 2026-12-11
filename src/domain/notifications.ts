@@ -1,7 +1,8 @@
-import type { DayEntry, Settings, Task } from '../data/types';
+import type { DayEntry, Knowledge, Settings, Task } from '../data/types';
+import { isDue } from './review';
 import { arbitrationDue, isOpen } from './views';
 
-export type NotifKind = 'reminder' | 'due' | 'overdue' | 'arbitration';
+export type NotifKind = 'reminder' | 'due' | 'overdue' | 'arbitration' | 'review';
 export interface Notif { id: string; kind: NotifKind; taskId?: string; date?: string; title: string; detail: string; at: string }
 
 /**
@@ -11,7 +12,7 @@ export interface Notif { id: string; kind: NotifKind; taskId?: string; date?: st
  */
 export function computeNotifications(
   tasks: Task[], days: DayEntry[], closedDates: Set<string>, settings: Settings,
-  now: Date, today: string, nowTime: string,
+  now: Date, today: string, nowTime: string, knowledge: Knowledge[] = [],
 ): Notif[] {
   const out: Notif[] = [];
   const nowIso = now.toISOString();
@@ -28,6 +29,10 @@ export function computeNotifications(
   if (settings.notify.arbitration) {
     const a = arbitrationDue(tasks, days, closedDates, today, nowTime, settings.arbitrationTime);
     if (a) out.push({ id: `a:${a.date}`, kind: 'arbitration', date: a.date, title: 'Arbitrage du soir', detail: `${a.count} tâche${a.count > 1 ? 's' : ''} à décider`, at: `${a.date}T${settings.arbitrationTime}` });
+  }
+  if (settings.notify.reviews) {
+    const n = knowledge.filter((k) => !k.archived && isDue(k.review, today)).length;
+    if (n) out.push({ id: `v:${today}`, kind: 'review', title: 'Révisions ATLAS', detail: `${n} connaissance${n > 1 ? 's' : ''} à réviser`, at: `${today}T00:01` });
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));
 }

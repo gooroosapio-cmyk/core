@@ -119,10 +119,14 @@ export const restoreTask = (id: string) => saving(async () => {
 });
 /** Suppression définitive : la tâche, ses sélections et (sur choix explicite) ses notes. */
 export const purgeTask = (id: string, keepNotes: boolean) => saving(async () => {
-  await db.transaction('rw', db.tasks, db.days, db.notes, async () => {
+  // Les connaissances ATLAS liées ne sont jamais supprimées : elles gardent la trace de leur tâche d'origine.
+  await db.transaction('rw', [db.tasks, db.days, db.notes, db.files], async () => {
     await db.tasks.delete(id);
     await db.days.where('taskId').equals(id).delete();
-    if (!keepNotes) await db.notes.where('taskId').equals(id).delete();
+    if (!keepNotes) {
+      await db.notes.where('taskId').equals(id).delete();
+      await db.files.where('taskId').equals(id).delete();
+    }
   });
 });
 
@@ -164,7 +168,7 @@ export function reminderToday(tz: string, now = new Date()): { day: string; time
 
 // ---------- Ma journée ----------
 
-async function putDay(date: string, taskId: string) {
+export async function putDay(date: string, taskId: string) {
   const id = `${date}|${taskId}`;
   const cur = await db.days.get(id);
   if (cur) { if (cur.removed || cur.decision) await db.days.update(id, { removed: false, decision: null }); return; }
@@ -315,4 +319,7 @@ export const createNote = (taskId: string) => saving(async () => {
   return n;
 });
 export const updateNote = (id: string, patch: Partial<Note>) => saving(async () => { await db.notes.update(id, { ...patch, updatedAt: nowIso() }); });
-export const deleteNote = (id: string) => saving(async () => { await db.notes.delete(id); });
+/** Supprime la note et ses pièces jointes. Une connaissance issue de cette note est conservée. */
+export const deleteNote = (id: string) => saving(async () => {
+  await db.transaction('rw', db.notes, db.files, async () => { await db.files.where('noteId').equals(id).delete(); await db.notes.delete(id); });
+});

@@ -10,13 +10,17 @@
 ```
 src/
   data/      types.ts, db.ts (schéma Dexie), actions.ts (toutes les écritures),
-             backup.ts (export/import, reprise V1), hooks.ts, save.ts
+             backup.ts (export/import, reprise V1), hooks.ts, save.ts,
+             atlas.ts (connaissances, révisions, pièces jointes), useAtlas.ts
   domain/    dates.ts (fuseau, périodes), recurrence.ts, views.ts (filtres, tri,
-             suggestions, arbitrage, recherche), notifications.ts — logique pure, testée
+             suggestions, arbitrage, recherche), notifications.ts, review.ts (cycle
+             J+1/3/7/14/30), atlas.ts (domaines, filtres), markdown.ts — logique pure, testée
   ui/        primitives (Icon, Dialog, Menu, toasts, AutoField), TaskRow, TaskDetail,
-             QuickAdd, Notes, ListDialogs, nav (tâche ouverte dans l'URL)
+             QuickAdd, Notes (éditeur enrichi), Markdown (rendu), KnowledgeDialog,
+             TaskKnowledge, ListDialogs, nav (tâche ouverte dans l'URL)
   views/     MyDay, ListView (Important, Planifié, Tâches, Toutes, Terminées, liste),
-             SearchView, HistoryView, TrashView, NotificationsView, SettingsView
+             SearchView, HistoryView, TrashView, NotificationsView, SettingsView,
+             AtlasView, KnowledgeView (/atlas/:id), ReviewView (/reviser)
   App.tsx    coque : navigation, barre haute, dispositions 1/2/3 panneaux
   sw.ts      service worker (cache versionné, navigation hors ligne, clic sur rappel)
   styles.css thèmes, papier, lignes, onglets, surligneur, ruban
@@ -31,7 +35,7 @@ src/
 
 La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écran conserve la vue et la fiche.
 
-## Schéma de données (IndexedDB `byakugan-v2`, version 1)
+## Schéma de données (IndexedDB `byakugan-v2`, version 2)
 | Table | Clé | Index | Contenu |
 |---|---|---|---|
 | `tasks` | `id` | listId, status, important, dueDate, seriesId, deletedAt, updatedAt | titre, liste, description, statut (`todo`/`done`/`cancelled`/`archived`), importance, échéance (jour `AAAA-MM-JJ`), rappel (instant UTC ISO), récurrence, série, étapes, tags, résultat attendu/obtenu, ordre, horodatages, historique des reports, `deletedAt` (corbeille) |
@@ -40,6 +44,9 @@ La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écr
 | `days` | `${date}|${taskId}` | date, taskId | sélection Ma journée : ordre, retirée, décision d'arbitrage |
 | `arbitrations` | `date` | — | journée arbitrée et heure de clôture |
 | `notes` | `id` | taskId, updatedAt | plusieurs notes par tâche : titre, corps, type, épinglée, archivée |
+| `files` | `id` | noteId, taskId | pièces jointes : nom, type, taille, contenu (Blob) |
+| `knowledge` | `id` | domain, category, *tags, *taskIds, originTaskId, originNoteId, review.next, updatedAt | fiche ATLAS : champs de contenu, question/réponse, maîtrise, J0, tâche et note d'origine, tâches associées, plan de révision (`enabled`, `j0`, `step`, `next`, `retry`, `doneAt`, `cycle`), archivée |
+| `reviews` | `id` | knowledgeId, date | historique : date, cycle, étape, date prévue, évaluation, réponse donnée, prochaine date |
 | `settings` | `id` (`main`) | — | thème, texture, grand texte, fuseau (défaut `Africa/Abidjan`), heure d'arbitrage (défaut 21:00), notifications, préférences de tri, notifications lues |
 
 ## Règles du moteur
@@ -50,3 +57,7 @@ La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écr
 - **Suggestions** : règles fixes (non terminées hier, échéance du jour, retards, importantes, récurrentes, récentes). Chaque tâche n'apparaît qu'une fois et rien n'est ajouté automatiquement.
 - **Corbeille** : aucune purge automatique. Une tâche dont la liste a disparu est restaurée dans « Tâches ». La suppression définitive demande s'il faut garder les notes.
 - **Écritures atomiques** : étapes et tags sont modifiés à partir de l'état enregistré, dans une transaction. Deux saisies rapides ne s'écrasent pas.
+- **Notes** : le corps est un sous-ensemble de Markdown, analysé en arbre puis rendu en éléments React. Aucun HTML n'est injecté. Les liens n'acceptent que `https:` et `mailto:` ; les images ne pointent que vers des pièces jointes locales (`file:<id>`).
+- **Révisions** : les étapes tombent à J0 + 1, 3, 7, 14 et 30 jours (non cumulés). Maîtrisé valide l'étape ; si sa date idéale est dépassée, la suivante est placée à aujourd'hui + l'écart prévu entre les deux étapes (rattrapage réaliste). Partiel ou Oublié : nouvel essai le lendemain sans perdre l'étape ; après Oublié, un nouveau cycle (nouveau J0) peut être relancé sur confirmation. Chaque évaluation est historisée. Après J+30 le cycle est terminé et peut être relancé.
+- **Tâche « Réviser »** : identifiant déterministe `review-AAAA-MM-JJ`, donc une seule par jour.
+- **Connaissances durables** : supprimer définitivement une tâche ou une note supprime ses pièces jointes, jamais les connaissances qui en sont issues.

@@ -17,6 +17,22 @@
 ✓ axe 1280 graphite
 ✓ Arbitrage : choix explicites (reporter/retirer/terminer/annuler)
 ✓ Arbitrage appliqué (report) sans suppression
+✓ Note : image jointe enregistrée
+✓ Saisie longue sans perte (focus conservé)
+✓ Aperçu : titre, case à cocher et image rendus
+✓ Case cochée depuis l’aperçu
+✓ axe éditeur de note 1280
+✓ Note transformée : note conservée + badge ATLAS
+✓ Connaissance associée visible dans la fiche de la tâche
+✓ ATLAS : fiche listée (domaine VALUE, révision due aujourd’hui)
+✓ axe ATLAS 1280
+✓ Fiche : frise J+1…J+30
+✓ axe fiche ATLAS 1280
+✓ Session : réponse masquée avant la tentative
+✓ axe session 412
+✓ Maîtrisé → étape validée et prochaine date proposée
+✓ Après révision : prochaine étape J+3
+✓ Recherche : la connaissance est trouvée
 ✓ Aucune erreur console
 
-20/20 vérifications réussies
+36/36 vérifications réussies

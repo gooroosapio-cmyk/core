@@ -21,15 +21,33 @@
 - Les groupes (icône calques) se replient. Une liste peut être archivée, dupliquée ou supprimée (ses tâches vont alors à la corbeille).
 - Listes intelligentes : Important, Planifié (par période, plus les rappels programmés), Toutes, Terminées, Tâches.
 
+## Notes enrichies
+- Dans une fiche, **Ajouter une note** ouvre l'éditeur. La barre d'outils met en forme la sélection ou la ligne : titre, gras, italique, listes, cases à cocher, citation, code, lien.
+- **Image** ou **Document** joint un fichier ; une image peut aussi être collée. **Aperçu** montre le rendu, et les cases s'y cochent directement.
+- Tout est enregistré automatiquement sur l'appareil.
+
+## ATLAS (connaissances)
+- Menu **⋯** d'une note › **Transformer en connaissance…** : la fiche est pré-remplie, tu la complètes (domaine, catégorie, question, réponse, date d'apprentissage) puis **Créer la fiche**. La note reste en place.
+- Section **Connaissances** d'une tâche : créer une fiche ou associer une fiche existante.
+- **ATLAS** (navigation) : toutes les fiches par domaine, recherche, filtres. Une fiche s'ouvre en lecture ; **Modifier** pour l'éditer.
+
+## Réviser
+- Les révisions tombent à J+1, J+3, J+7, J+14 et J+30 de la date d'apprentissage. Le badge **Réviser** de la navigation compte celles du jour et en retard.
+- **Commencer** : pour chaque fiche, lis la question, écris ta réponse si tu veux, **Afficher la réponse**, puis évalue-toi.
+  - **Maîtrisé** : étape suivante (date modifiable).
+  - **Partiellement maîtrisé** : nouvel essai demain, puis le cycle reprend.
+  - **Oublié** : relis la fiche ; tu peux relancer un cycle depuis aujourd'hui après confirmation.
+- **Ajouter à Ma journée** crée une seule tâche « Réviser N connaissances ». Le cycle se désactive ou se relance depuis la fiche.
+
 ## Fold7
 - **Plié** : une colonne. ☰ ouvre la navigation ; la fiche s'ouvre en plein écran.
 - **Déplié** : navigation + liste. Avec une fiche ouverte : liste + fiche côte à côte.
 - Plier ou déplier conserve la liste et la fiche ouvertes.
 
 ## Recherche, historique, corbeille
-- 🔍 : recherche dans les titres, étapes, notes, tags et listes, sans tenir compte des accents ni des majuscules. Option pour inclure les archives et la corbeille.
+- 🔍 : recherche dans les titres, étapes, notes, tags, listes et connaissances ATLAS, sans tenir compte des accents ni des majuscules. Option pour inclure les archives et la corbeille.
 - **Historique** : terminées, annulées, reportées, archivées.
 - **Corbeille** : restaurer, supprimer définitivement (avec choix de garder les notes), vider.
 
 ## Paramètres
-Thème (Automatique, Ivoire, Sauge, Lavande, Graphite, Minuit, Forêt), texture papier, grand texte, fuseau horaire, heure d'arbitrage, notifications, export/restauration, reprise V1, protection du stockage.
+Thème (Automatique, Ivoire, Sauge, Lavande, Graphite, Minuit, Forêt), texture papier, grand texte, fuseau horaire, heure d'arbitrage, notifications (dont les révisions du jour), nombre de révisions par session, export/restauration, reprise V1, protection du stockage.

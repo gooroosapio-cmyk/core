@@ -5,11 +5,42 @@ import { SYSTEM_LIST_ID, type Task, type TaskList } from './types';
 
 export const BACKUP_FORMAT = 'byakugan-v2-backup';
 
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+/** Base64 sans dépendance (navigateur et tests). */
+export function bytesToB64(u: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < u.length; i += 3) {
+    const n = (u[i] << 16) | ((u[i + 1] ?? 0) << 8) | (u[i + 2] ?? 0);
+    out += B64[(n >> 18) & 63] + B64[(n >> 12) & 63] + (i + 1 < u.length ? B64[(n >> 6) & 63] : '=') + (i + 2 < u.length ? B64[n & 63] : '=');
+  }
+  return out;
+}
+export function b64ToBytes(s: string): Uint8Array {
+  const clean = s.replace(/[^A-Za-z0-9+/]/g, '');
+  const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
+  let o = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const n = (B64.indexOf(clean[i]) << 18) | (B64.indexOf(clean[i + 1]) << 12) | ((B64.indexOf(clean[i + 2] ?? 'A') & 63) << 6) | (B64.indexOf(clean[i + 3] ?? 'A') & 63);
+    out[o++] = (n >> 16) & 255;
+    if (i + 2 < clean.length) out[o++] = (n >> 8) & 255;
+    if (i + 3 < clean.length) out[o++] = n & 255;
+  }
+  return out.slice(0, o);
+}
+
+export interface FileRecord { id: string; noteId: string; taskId: string; name: string; type: string; size: number; createdAt: string; data: string }
+
 export async function buildBackup() {
-  const [tasks, lists, groups, days, arbitrations, notes, settings] = await Promise.all([
+  const [tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, rawFiles] = await Promise.all([
     db.tasks.toArray(), db.lists.toArray(), db.groups.toArray(), db.days.toArray(), db.arbitrations.toArray(), db.notes.toArray(), db.settings.toArray(),
+    db.knowledge.toArray(), db.reviews.toArray(), db.files.toArray(),
   ]);
-  return { format: BACKUP_FORMAT, version: __APP_VERSION__, exportedAt: nowIso(), data: { tasks, lists, groups, days, arbitrations, notes, settings } };
+  const files: FileRecord[] = [];
+  for (const f of rawFiles) {
+    const { blob, ...meta } = f;
+    files.push({ ...meta, data: bytesToB64(new Uint8Array(await blob.arrayBuffer())) });
+  }
+  return { format: BACKUP_FORMAT, version: __APP_VERSION__, exportedAt: nowIso(), data: { tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, files } };
 }
 export type Backup = Awaited<ReturnType<typeof buildBackup>>;
 
@@ -38,6 +69,11 @@ export async function exportCsv() {
     ...t, liste: name.get(t.listId) ?? '', etapes: t.steps.map((s) => `${s.done ? '[x]' : '[ ]'} ${s.title}`).join(' | '), tags: t.tags.join(' '),
     recurrence: t.recurrence?.kind ?? '', corbeille: t.deletedAt ? 'oui' : '',
   })), ['id', 'title', 'liste', 'status', 'important', 'dueDate', 'reminderAt', 'recurrence', 'etapes', 'tags', 'description', 'expected', 'result', 'createdAt', 'completedAt', 'corbeille']), 'text/csv');
+  const kn = await db.knowledge.toArray();
+  if (kn.length) {
+    download(`byakugan-atlas-${stamp()}.csv`, toCsv(kn.map((k) => ({ ...k, tags: k.tags.join(' '), prochaine: k.review.next ?? '', etape: k.review.step, cycle_termine: k.review.doneAt ?? '' })),
+      ['id', 'title', 'domain', 'category', 'tags', 'definition', 'explanation', 'examples', 'application', 'sources', 'question', 'answer', 'mastery', 'learnedOn', 'prochaine', 'etape', 'cycle_termine', 'originTaskId', 'originNoteId']), 'text/csv');
+  }
   download(`byakugan-listes-${stamp()}.csv`, toCsv(lists as unknown as Record<string, unknown>[], ['id', 'title', 'description', 'groupId', 'archived', 'createdAt']), 'text/csv');
 }
 
@@ -50,8 +86,9 @@ export function parseBackup(text: string): Backup {
 
 /** Restauration contrôlée : remplace toutes les données (l'appelant a déjà fait confirmer et exporter l'état actuel). */
 export const restoreBackup = (b: Backup) => saving(async () => {
-  await db.transaction('rw', [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.settings], async () => {
-    await Promise.all([db.tasks.clear(), db.lists.clear(), db.groups.clear(), db.days.clear(), db.arbitrations.clear(), db.notes.clear(), db.settings.clear()]);
+  const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.settings, db.knowledge, db.reviews, db.files];
+  await db.transaction('rw', tables, async () => {
+    await Promise.all(tables.map((t) => t.clear()));
     await db.lists.bulkPut(b.data.lists);
     if (!b.data.lists.some((l) => l.id === SYSTEM_LIST_ID)) {
       await db.lists.put({ id: SYSTEM_LIST_ID, title: 'Tâches', description: '', icon: '', color: '', groupId: null, order: 0, archived: false, system: true, createdAt: nowIso(), updatedAt: nowIso() });
@@ -62,6 +99,10 @@ export const restoreBackup = (b: Backup) => saving(async () => {
     await db.arbitrations.bulkPut(b.data.arbitrations ?? []);
     await db.notes.bulkPut(b.data.notes ?? []);
     if (b.data.settings?.length) await db.settings.bulkPut(b.data.settings);
+    // Sauvegardes antérieures à la phase 3 : ces tables sont simplement absentes.
+    await db.knowledge.bulkPut(b.data.knowledge ?? []);
+    await db.reviews.bulkPut(b.data.reviews ?? []);
+    await db.files.bulkPut((b.data.files ?? []).map(({ data, ...m }) => ({ ...m, blob: new Blob([b64ToBytes(data) as BlobPart], { type: m.type }) })));
   });
 });
 

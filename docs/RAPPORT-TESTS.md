@@ -1,6 +1,8 @@
-# Rapport de tests — v2.0.0
+# Rapport de tests — v2.1.0
 
-## Tests unitaires (`npm test`) — 22/22 réussis
+## Tests unitaires (`npm test`) — 37/37 réussis
+
+### Moteur de tâches (22)
 Moteur testé sur IndexedDB simulée (fake-indexeddb) :
 - Ma journée datée et changement de jour.
 - Arbitrage : report sans modifier l'échéance, report avec échéance, retirer, terminer, annuler, clôture, arbitrage en attente d'une journée passée.
@@ -13,7 +15,14 @@ Moteur testé sur IndexedDB simulée (fake-indexeddb) :
 - **Saisie rapide simultanée** : étapes et tags, aucune perte.
 - Notifications internes selon les réglages.
 
-## Parcours navigateur (`npm run test:e2e`) — 20/20 réussis
+### Phase 3 — ATLAS et révisions (15)
+- **Test E (révisions)** : J0 = 1er janvier → 2, 4, 8, 15 et 31 janvier ; cycle complet Maîtrisé ; Partiel (essai le lendemain puis reprise) ; Oublié puis nouveau cycle ; retard (J+1 fait le 20 janvier → J+3 le 22, J+7 le 26) ; activation/désactivation ; limite de session ; historique ; une seule tâche « Réviser » par jour.
+- **Test D (capitalisation)** : note avec pièce jointe → connaissance ; tâche terminée, mise à la corbeille puis purgée → pièces jointes supprimées, connaissance conservée et toujours trouvée par la recherche.
+- Associations multiples tâches ↔ connaissances, filtres ATLAS.
+- Sauvegarde aller-retour avec fichier binaire, encodage base64.
+- Markdown : analyse, liens non sûrs refusés, cases à cocher, mise en forme par la barre d'outils, texte brut.
+
+## Parcours navigateur (`npm run test:e2e`) — 36/36 réussis (deux passes consécutives)
 Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journal : `docs/e2e-last-run.txt`.
 - Ouverture sans compte, ajout rapide en rafale (focus conservé), tags.
 - Fiche : deux étapes saisies vite sans perte, échéance « demain », tâche ouverte dans l'URL.
@@ -22,6 +31,8 @@ Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journa
 - 832×750 : navigation + liste, puis liste + fiche ; repli à 412 avec la fiche conservée.
 - Thème Graphite en trois panneaux ; dialogues Suggestions et Arbitrage ; report appliqué.
 - **Audit axe (WCAG 2 A/AA)** sans violation : fiche 412, Ma journée 412, fiche 832, Graphite 1280.
+- Phase 3 : note enrichie (titre, texte, case à cocher, image jointe), aperçu et case cochée ; transformation en connaissance (domaine VALUE, catégorie, question, réponse, J0 = hier) ; badge sur la note ; liste ATLAS « J+1 · aujourd'hui » ; fiche avec frise de 5 étapes ; session de révision en 412 (réponse masquée avant « Afficher la réponse », Maîtrisé → J+3) ; recherche « epargne » trouvant la connaissance.
+- Audit axe supplémentaire : éditeur de note, ATLAS, fiche ATLAS, session de révision.
 - Aucune erreur console.
 
 ## Défauts trouvés et corrigés pendant les tests
@@ -30,9 +41,12 @@ Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journa
 - Dialogue d'arbitrage ouvert sans sélection (données arrivées après l'ouverture). Corrigé : tout est sélectionné par défaut.
 - Tâches reportées encore affichées comme à faire aujourd'hui. Corrigé : elles passent dans la section « Reportées ».
 - Contraste insuffisant des textes secondaires. Corrigé (passe axe).
+- **Phase 3 — texte perdu pendant une longue saisie dans une note** : les dialogues replaçaient le focus sur leur premier champ à chaque mise à jour de l'écran (défaut présent depuis la v2.0.0, touchant tous les dialogues). Corrigé. De plus, après un bouton de mise en forme, le curseur est placé en fin de zone au lieu de sélectionner la ligne, et les champs ne sont jamais resynchronisés depuis la base pendant la saisie.
+- Contraste du bouton d'accent et du bouton « Partiellement maîtrisé ». Corrigé.
 
 ## Captures (`docs/screenshots/`)
 412×960 : `412-ma-journee`, `412-fiche`, `412-navigation`, `412-recherche` · 832×750 : `832-ma-journee`, `832-fiche` · 1280×800 : `1280-ivoire`, `1280-graphite`, `1280-suggestions`, `1280-arbitrage`.
+Phase 3 : `1280-note-enrichie`, `1280-transformer`, `1280-atlas`, `1280-fiche-atlas`, `412-revision-question`, `412-revision-reponse`, `412-atlas`.
 
 ## Non testé
 - Fold7 physique, Samsung Internet, iOS Safari.

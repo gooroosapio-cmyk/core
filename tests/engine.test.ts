@@ -298,7 +298,7 @@ describe('Notifications internes', () => {
     expect(list.find((x) => x.taskId === a.id)?.kind).toBe('reminder');
     expect(list.find((x) => x.taskId === b.id)?.kind).toBe('due');
     expect(list.find((x) => x.taskId === c.id)?.kind).toBe('overdue');
-    const off = computeNotifications(tasks, [], new Set(), { ...DEFAULT_SETTINGS, notify: { reminders: false, due: false, arbitration: false } }, now, D, '10:00');
+    const off = computeNotifications(tasks, [], new Set(), { ...DEFAULT_SETTINGS, notify: { reminders: false, due: false, arbitration: false, reviews: false } }, now, D, '10:00');
     expect(off).toHaveLength(0);
   });
 });

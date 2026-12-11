@@ -17,7 +17,7 @@ export function KnowledgeView() {
   const { id } = useParams();
   const k = useKnowledgeItem(id);
   const nav = useNavigate();
-  if (k === undefined) return <div className="byk-view"><div className="byk-page"><EmptyState title="Fiche introuvable"><button type="button" className="byk-link" onClick={() => nav('/connaissances')}>Retour aux connaissances</button></EmptyState></div></div>;
+  if (k === undefined) return <div className="byk-view"><div className="byk-page"><EmptyState title="Fiche introuvable"><button type="button" className="byk-link" onClick={() => nav('/savoirs')}>Retour aux savoirs</button></EmptyState></div></div>;
   return <KnowledgeSheet key={k.id} k={k} />;
 }
 
@@ -43,7 +43,7 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
     <div className="byk-view">
       <header className={`byk-viewhead byk-kdomainhead byk-kdomainhead--${k.domain || 'none'}`}>
         <div className="byk-viewhead__row">
-          <IconButton icon="arrow-left" label="Retour aux connaissances" onClick={() => nav('/connaissances')} />
+          <IconButton icon="arrow-left" label="Retour aux savoirs" onClick={() => nav('/savoirs')} />
           <div>
             <AutoField value={k.title} label="Titre de la connaissance" className="byk-ktitle byk-hand" onSave={(v) => v.trim() && up({ title: v.trim() })} />
             <p className="byk-viewhead__date">Apprise le {longDay(k.learnedOn).toLowerCase()} · <ReviewBadge k={k} today={today} />{k.archived ? ' · archivée' : ''}</p>
@@ -52,7 +52,7 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
             <button type="button" className="byk-btn byk-btn--ghost" aria-pressed={edit} onClick={() => setEdit((e) => !e)}><Icon name={edit ? 'eye' : 'edit'} size={20} />{edit ? 'Lire' : 'Modifier'}</button>
             <Menu label="Options de la fiche" items={[
               { label: 'Copier la fiche', icon: 'copy', onSelect: () => void navigator.clipboard.writeText(`${k.title}\n\n${KNOWLEDGE_FIELDS.filter((f) => k[f.key]).map((f) => `${f.label} :\n${k[f.key]}`).join('\n\n')}`).then(() => toast('Fiche copiée.'), () => toast('Copie impossible.')) },
-              { label: k.archived ? 'Désarchiver' : 'Archiver', icon: 'archive', onSelect: () => { up({ archived: !k.archived }); toast(k.archived ? 'Fiche restaurée.' : 'Fiche archivée (filtre « Archives » des connaissances).'); } },
+              { label: k.archived ? 'Désarchiver' : 'Archiver', icon: 'archive', onSelect: () => { up({ archived: !k.archived }); toast(k.archived ? 'Fiche restaurée.' : 'Fiche archivée (filtre « Archives » des savoirs).'); } },
               { label: 'Supprimer…', icon: 'trash', danger: true, onSelect: () => setConfirm('delete') },
             ]} />
           </div>
@@ -155,7 +155,7 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
       {confirm === 'delete' && (
         <Dialog title="Supprimer la fiche ?" onClose={() => setConfirm(null)} footer={<>
           <button type="button" className="byk-btn" onClick={() => setConfirm(null)}>Annuler</button>
-          <button type="button" className="byk-btn byk-btn--danger" onClick={() => { void K.deleteKnowledge(k.id); nav('/connaissances', { replace: true }); toast('Fiche supprimée.'); }}>Supprimer définitivement</button>
+          <button type="button" className="byk-btn byk-btn--danger" onClick={() => { void K.deleteKnowledge(k.id); nav('/savoirs', { replace: true }); toast('Fiche supprimée.'); }}>Supprimer définitivement</button>
         </>}>
           <p>« {k.title} » et son historique de révisions seront effacés. Les tâches et notes associées ne sont pas touchées.</p>
           <p className="byk-hint">Pour la mettre de côté, préfère « Archiver ».</p>

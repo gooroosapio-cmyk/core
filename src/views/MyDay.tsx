@@ -11,6 +11,7 @@ import { TaskRow } from '../ui/TaskRow';
 import { useOpenTask, viewPath } from '../ui/nav';
 import { useGoals } from '../data/useGoals';
 import { goalDeadlineByList } from '../domain/goals';
+import { Planner } from '../ui/Planner';
 
 export function MyDay() {
   const tasks = useTasks();
@@ -25,6 +26,8 @@ export function MyDay() {
   const { open } = useOpenTask();
   const nav = useNavigate();
   const [showDone, setShowDone] = useState(true);
+  const [mode, setModeState] = useState<'list' | 'planner'>(() => { try { return localStorage.getItem('byk-myday-mode') === 'planner' ? 'planner' : 'list'; } catch { return 'list'; } });
+  const setMode = (m: 'list' | 'planner') => { setModeState(m); try { localStorage.setItem('byk-myday-mode', m); } catch { /* indisponible */ } };
   const [dialog, setDialog] = useState<null | 'suggest' | { arbitrate: string }>(null);
 
   const byId = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
@@ -75,8 +78,15 @@ export function MyDay() {
             ]} />
           </div>
         </div>
+        <div className="byk-tabs byk-tabs--sm byk-modes" role="tablist" aria-label="Affichage de Ma journée">
+          <button type="button" role="tab" aria-selected={mode === 'list'} className={`byk-tabbtn ${mode === 'list' ? 'is-on' : ''}`} onClick={() => setMode('list')}><Icon name="list" size={15} />Liste</button>
+          <button type="button" role="tab" aria-selected={mode === 'planner'} className={`byk-tabbtn ${mode === 'planner' ? 'is-on' : ''}`} onClick={() => setMode('planner')}><Icon name="planner" size={15} />Planner</button>
+        </div>
       </header>
 
+      {mode === 'planner' ? (
+        <div className="byk-page"><Planner tasks={tasks} days={days} today={today} nowMin={(() => { const [h, m] = timeOf(now, settings.timeZone).split(':').map(Number); return h * 60 + m; })()} onOpen={(id) => open(id)} /></div>
+      ) : (
       <div className="byk-page">
         {due && (
           <div className="byk-banner" role="status">
@@ -118,6 +128,7 @@ export function MyDay() {
           </details>
         )}
       </div>
+      )}
 
       <div className="byk-dock"><QuickAdd opts={{ myDay: today }} placeholder="Ajouter une tâche à Ma journée" /></div>
 

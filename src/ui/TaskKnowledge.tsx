@@ -30,7 +30,7 @@ export function TaskKnowledge({ task }: { task: Task }) {
       </div>
       <ul className="byk-plain">{linked.map((k) => (
         <li key={k.id} className="byk-history__row">
-          <button type="button" className="byk-result" onClick={() => nav(`/connaissances/${k.id}`)}>
+          <button type="button" className="byk-result" onClick={() => nav(`/savoirs/${k.id}`)}>
             <Icon name="atlas" size={18} />
             <span className="byk-result__body"><span className="byk-result__title">{k.title}</span>
               <span className="byk-result__origin">{DOMAIN_LABEL[k.domain]}{k.category ? ` · ${k.category}` : ''} · <ReviewBadge k={k} today={today} /></span></span>

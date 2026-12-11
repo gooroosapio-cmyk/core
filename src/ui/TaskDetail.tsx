@@ -92,11 +92,28 @@ export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; tod
               { label: 'Choisir une date…', icon: 'calendar', onSelect: () => setPicker('due') },
               !!t.dueDate && { label: "Supprimer l'échéance", icon: 'trash', danger: true, onSelect: () => void A.setDue(t.id, null) },
             ]} />
+          <div className={`byk-prop byk-prop--slot ${t.startTime ? 'is-set' : ''}`}>
+            <Icon name="planner" size={20} />
+            <span className="byk-prop__text">{t.startTime ? `Planner : ${fmtSlot(t.startTime, t.durationMin)}` : 'Horaire (planner)'}</span>
+            <input type="time" className="byk-input byk-slot__time" aria-label="Heure de début" value={t.startTime ?? ''} onChange={(e) => void A.updateTask(t.id, { startTime: e.target.value || null, durationMin: e.target.value ? t.durationMin ?? 30 : t.durationMin })} />
+            <select className="byk-input byk-slot__dur" aria-label="Durée" value={t.durationMin ?? ''} disabled={!t.startTime} onChange={(e) => void A.updateTask(t.id, { durationMin: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">Durée</option>{DURATIONS.map((m) => <option key={m} value={m}>{fmtDur(m)}</option>)}
+            </select>
+            {t.startTime && <IconButton icon="close" label="Retirer l'horaire" size={18} onClick={() => void A.updateTask(t.id, { startTime: null, durationMin: null })} />}
+          </div>
           <PropMenu icon="repeat" set={!!t.recurrence} text={t.recurrence ? describeRecurrence(t.recurrence) : 'Répéter'} items={[
             ...(['daily', 'weekdays', 'weekly', 'monthly', 'yearly'] as const).map((k) => ({ label: RECURRENCE_LABEL[k], onSelect: () => void A.setRecurrence(t, { kind: k, interval: 1, unit: 'day' }, today) })),
             { label: 'Personnalisée…', icon: 'settings', onSelect: () => setPicker('repeat') },
             t.recurrence && { label: 'Ne plus répéter', icon: 'close', danger: true, onSelect: () => void A.setRecurrence(t, null, today) },
           ]} />
+          {t.recurrence && (
+            <div className="byk-seg byk-seg--sm" role="radiogroup" aria-label="Pointage dans le tracker">
+              <span className="byk-seg__lead"><Icon name="tracker" size={16} />Tracker</span>
+              {([['check', 'Oui / non'], ['measure', 'Mesure %']] as const).map(([k, l]) => (
+                <label key={k} className={`byk-seg__opt ${(t.trackKind ?? 'check') === k ? 'is-on' : ''}`}><input type="radio" name={`tk-${t.id}`} checked={(t.trackKind ?? 'check') === k} onChange={() => void A.updateTask(t.id, { trackKind: k })} />{l}</label>
+              ))}
+            </div>
+          )}
           {t.recurrence && <p className="byk-hint">À la clôture, l'occurrence suivante est créée avec les étapes remises à zéro. Les modifications faites ici s'appliquent à cette occurrence et aux suivantes.</p>}
         </section>
 
@@ -157,6 +174,11 @@ export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; tod
     </aside>
   );
 }
+
+const DURATIONS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480];
+export const fmtDur = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`);
+const addMin = (hhmm: string, m: number) => { const [h, mi] = hhmm.split(':').map(Number); const x = (h * 60 + mi + m) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+export const fmtSlot = (start: string, dur?: number | null) => (dur ? `${start} – ${addMin(start, dur)} · ${fmtDur(dur)}` : start);
 
 function PropMenu({ icon, text, set, late, items }: { icon: 'bell' | 'calendar' | 'repeat'; text: string; set: boolean; late?: boolean; items: Parameters<typeof Menu>[0]['items'] }) {
   return (

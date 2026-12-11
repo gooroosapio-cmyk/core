@@ -192,7 +192,7 @@ try {
   check('Connaissance associée visible dans la fiche de la tâche', await page.locator('.byk-detail').getByText('Règle des 50/30/20').count() > 0);
 
   // bibliothèque et fiche
-  await page.goto(`${BASE}/connaissances`);
+  await page.goto(`${BASE}/savoirs`);
   await page.getByRole('button', { name: /Règle des 50\/30\/20/ }).waitFor();
   check('ATLAS : fiche listée (domaine VALUE, révision due aujourd’hui)', /J\+1 · aujourd'hui/.test(await page.locator('.byk-rbadge').first().textContent()));
   await page.screenshot({ path: `${SHOTS}/1280-atlas.png` });
@@ -219,14 +219,14 @@ try {
   check('Maîtrisé → étape validée et prochaine date proposée', true);
   await page.getByRole('button', { name: 'Terminer' }).click();
   await page.getByText('Session terminée').waitFor();
-  await page.goto(`${BASE}/connaissances`);
+  await page.goto(`${BASE}/savoirs`);
   check('Après révision : prochaine étape J+3', /^J\+3/.test(await page.locator('.byk-rbadge').first().textContent()));
   await page.screenshot({ path: `${SHOTS}/412-atlas.png` });
 
   // recherche globale
   await page.goto(`${BASE}/recherche`);
   await page.getByRole('searchbox', { name: 'Rechercher' }).fill('epargne');
-  await page.getByText('Connaissance · Connaissances · Gestion').waitFor({ timeout: 5000 }).then(() => check('Recherche : la connaissance est trouvée', true), () => check('Recherche : la connaissance est trouvée', false));
+  await page.getByText('Connaissance · Savoirs · Gestion').waitFor({ timeout: 5000 }).then(() => check('Recherche : la connaissance est trouvée', true), () => check('Recherche : la connaissance est trouvée', false));
 
   // ================= Phase 4 : objectifs SMART (Test C) =================
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -511,12 +511,15 @@ try {
   await page.getByRole('link', { name: /Récurrentes/ }).click();
   await page.getByRole('heading', { name: 'Récurrentes' }).waitFor();
   check('Vue Récurrentes accessible depuis la navigation', true);
-  check('Espaces en boutons circulaires 2 × 2', (await page.locator('.byk-mods .byk-mod__circle').count()) === 4);
+  check('Espaces : Objectifs et Ressources en boutons ronds, puis Savoirs · Tracker · Journal', (await page.locator('.byk-mods .byk-mod__circle').count()) === 2 && (await page.locator('.byk-tools .byk-tool').count()) === 3);
   await page.screenshot({ path: `${SHOTS}/1280-navigation.png`, clip: { x: 0, y: 0, width: 330, height: 800 } });
   await page.goto(`${BASE}/atlas`);
-  await page.waitForURL(/\/connaissances$/);
-  check('Ancienne adresse /atlas → /connaissances', true);
-  check('Navigation : « Connaissances » remplace ATLAS', (await page.locator('.byk-mods').getByText('Connaissances').count()) === 1 && (await page.locator('.byk-sidebar').getByText('ATLAS').count()) === 0);
+  await page.waitForURL(/\/savoirs$/);
+  await page.goto(`${BASE}/connaissances`);
+  await page.waitForURL(/\/savoirs$/);
+  check('Anciennes adresses /atlas et /connaissances → /savoirs', true);
+  check('Navigation : « Savoirs » remplace ATLAS et Connaissances', (await page.locator('.byk-tools').getByText('Savoirs').count()) === 1 && (await page.locator('.byk-sidebar').getByText(/ATLAS|Connaissances/).count()) === 0);
+  check('Savoirs : 3 catégories avec icône et familles en étiquettes', (await page.locator('.byk-tabbtn svg').count()) >= 4 && (await page.locator('.byk-family').count()) >= 9);
   await page.locator('.byk-tabbtn').first().waitFor();
   const tabH = await page.locator('.byk-tabbtn').first().evaluate((el) => el.getBoundingClientRect().height);
   check('Filtres compacts', tabH <= 34, `${Math.round(tabH)} px`);
@@ -534,6 +537,91 @@ try {
   await page.screenshot({ path: `${SHOTS}/412-navigation.png` });
   await axe(page, 'navigation 412');
   await page.keyboard.press('Escape');
+
+  // --- 3.0 lot A : tracker, planner, thèmes papier ---
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${BASE}/`);
+  await page.getByRole('link', { name: /^Tracker/ }).click();
+  await page.getByRole('heading', { name: 'Tracker' }).waitFor();
+  await page.getByRole('button', { name: 'Nouvelle habitude' }).click();
+  let hd = page.getByRole('dialog', { name: 'Nouvelle habitude' });
+  await hd.getByRole('textbox', { name: 'Nom' }).fill("Boire 2 L d'eau");
+  await hd.getByRole('textbox', { name: 'Icône' }).fill('💧');
+  await hd.getByRole('button', { name: "Créer l'habitude" }).click();
+  await page.getByRole('button', { name: 'Nouvelle habitude' }).click();
+  hd = page.getByRole('dialog', { name: 'Nouvelle habitude' });
+  await hd.getByRole('textbox', { name: 'Nom' }).fill('Sport');
+  await hd.locator('label').filter({ hasText: 'Certains jours' }).click();
+  await hd.getByRole('button', { name: "Créer l'habitude" }).click();
+  await page.getByRole('button', { name: 'Nouvelle habitude' }).click();
+  hd = page.getByRole('dialog', { name: 'Nouvelle habitude' });
+  await hd.getByRole('textbox', { name: 'Nom' }).fill('Lecture');
+  await hd.locator('label').filter({ hasText: 'Mesure en %' }).click();
+  await hd.getByRole('button', { name: "Créer l'habitude" }).click();
+  await page.locator('.byk-trk__card').nth(2).waitFor();
+  check('Tracker : 3 habitudes créées', (await page.locator('.byk-trk__card').count()) === 3);
+  await page.getByRole('button', { name: "Marquer « Boire 2 L d'eau » comme fait" }).click();
+  await page.locator('.byk-trk__check.is-on').first().waitFor();
+  check('Tracker : coché aujourd’hui (oui/non)', (await page.locator('.byk-trk__check.is-on').count()) === 1);
+  await page.getByRole('button', { name: 'Mesurer « Lecture »' }).click();
+  const md = page.getByRole('dialog', { name: /Lecture/ });
+  await md.getByRole('button', { name: '50 %', exact: true }).click();
+  await md.getByRole('button', { name: 'Enregistrer 50 %' }).click();
+  await page.getByText('50 %', { exact: true }).first().waitFor();
+  check('Tracker : mesure partielle (50 %)', (await page.locator('.byk-cell.is-partial').count()) === 1);
+  // Sport lundi/mercredi/vendredi : les autres jours sont neutres, pas « non faits »
+  const offCells = await page.locator('.byk-trk__card').filter({ hasText: 'Sport' }).locator('.byk-cell.is-off').count();
+  const missedCells = await page.locator('.byk-trk__card').filter({ hasText: 'Sport' }).locator('.byk-cell.is-missed').count();
+  check('Tracker : jours non programmés neutres', offCells > 100 && missedCells === 0, `${offCells} neutres, ${missedCells} non faits`);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SHOTS}/1280-tracker.png` });
+  await axe(page, 'tracker 1280');
+
+  // planner : une tâche de Ma journée reçoit un horaire
+  await page.goto(`${BASE}/`);
+  await page.getByRole('heading', { name: 'Ma journée' }).waitFor();
+  const firstOpen = page.locator('.byk-tasks button[aria-label^="Ouvrir «"]').first();
+  const firstTitle = (await firstOpen.getAttribute('aria-label')).replace(/^Ouvrir « | »$/g, '');
+  await firstOpen.click();
+  await page.getByLabel('Heure de début').fill('09:30');
+  await page.getByLabel('Durée', { exact: true }).selectOption('60');
+  await page.getByText('Planner : 09:30 – 10:30 · 1 h').waitFor();
+  check('Fiche : horaire du planner (début + durée)', true);
+  await page.getByRole('button', { name: 'Fermer la fiche' }).click();
+  await page.getByRole('tab', { name: 'Planner' }).click();
+  await page.locator('.byk-plan__item').first().waitFor();
+  check('Planner : la tâche horodatée est placée sur la frise', (await page.locator('.byk-plan__item').filter({ hasText: firstTitle }).count()) === 1);
+  check('Planner : tâches sans horaire listées à part', (await page.locator('.byk-plan__untimed li').count()) >= 1);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/1280-planner.png` });
+  await axe(page, 'planner 1280');
+
+  // thèmes papier
+  for (const [name, key, shot] of [['Papier blanc', 'white', '1280-papier-blanc'], ['Papier beige', 'beige', '1280-papier-beige']]) {
+    await page.goto(`${BASE}/parametres`);
+    await page.getByRole('radio', { name, exact: true }).click();
+    await page.waitForFunction((k) => document.documentElement.dataset.theme === k, key);
+    await page.goto(`${BASE}/tracker`);
+    await page.locator('.byk-trk__card').first().waitFor();
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${SHOTS}/${shot}.png` });
+    await axe(page, `thème ${name}`);
+  }
+  await page.goto(`${BASE}/parametres`);
+  await page.getByRole('radio', { name: 'Ivoire', exact: true }).click();
+
+  await page.setViewportSize({ width: 412, height: 960 });
+  await page.goto(`${BASE}/`);
+  await page.getByRole('tab', { name: 'Planner' }).waitFor();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/412-planner.png` });
+  await axe(page, 'planner 412');
+  await page.getByRole('tab', { name: 'Liste' }).click();
+  await page.goto(`${BASE}/tracker`);
+  await page.locator('.byk-trk__card').first().waitFor();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/412-tracker.png` });
+  await axe(page, 'tracker 412');
 
   check('Aucune erreur console', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

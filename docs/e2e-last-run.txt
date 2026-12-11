@@ -84,12 +84,26 @@
 ✓ axe tableau de bord 1280
 ✓ Indicateur cliquable → vue En retard
 ✓ Vue Récurrentes accessible depuis la navigation
-✓ Espaces en boutons circulaires 2 × 2
-✓ Ancienne adresse /atlas → /connaissances
-✓ Navigation : « Connaissances » remplace ATLAS
+✓ Espaces : Objectifs et Ressources en boutons ronds, puis Savoirs · Tracker · Journal
+✓ Anciennes adresses /atlas et /connaissances → /savoirs
+✓ Navigation : « Savoirs » remplace ATLAS et Connaissances
+✓ Savoirs : 3 catégories avec icône et familles en étiquettes
 ✓ Filtres compacts — 30 px
 ✓ axe tableau de bord 412
 ✓ axe navigation 412
+✓ Tracker : 3 habitudes créées
+✓ Tracker : coché aujourd’hui (oui/non)
+✓ Tracker : mesure partielle (50 %)
+✓ Tracker : jours non programmés neutres — 139 neutres, 0 non faits
+✓ axe tracker 1280
+✓ Fiche : horaire du planner (début + durée)
+✓ Planner : la tâche horodatée est placée sur la frise
+✓ Planner : tâches sans horaire listées à part
+✓ axe planner 1280
+✓ axe thème Papier blanc
+✓ axe thème Papier beige
+✓ axe planner 412
+✓ axe tracker 412
 ✓ Aucune erreur console
 
-93/93 vérifications réussies
+107/107 vérifications réussies

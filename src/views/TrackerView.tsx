@@ -1,0 +1,226 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useLists, useTasks, useToday } from '../data/hooks';
+import { blankHabit, clearDay, createHabit, deleteHabit, markDay, setTrackKind, updateHabit, useHabits, useTrackLogs } from '../data/tracker';
+import { SYSTEM_LIST_ID, type Habit, type HabitSchedule } from '../data/types';
+import { longDay, relDay } from '../domain/dates';
+import { dayState, dayValue, logMap, scheduleText, streak, successRate, trackItems, weekGrid, WEEKDAY_SHORT, type DayState, type TrackItem } from '../domain/tracker';
+import { Dialog, EmptyState, Icon, Menu, toast } from '../ui/primitives';
+import { viewPath } from '../ui/nav';
+
+const TONES = ['sauge', 'lavande', 'rose', 'lin', 'ciel', 'graphite'];
+const MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' });
+const STATE_LABEL: Record<DayState, string> = {
+  off: 'non programmé', future: 'à venir', pending: 'à faire', done: 'fait', partial: 'en partie', missed: 'non fait', extra: 'fait (jour libre)',
+};
+
+/** Tracker d'habitudes : habitudes dédiées + tâches récurrentes. Les jours non programmés restent neutres. */
+export function TrackerView() {
+  const today = useToday();
+  const tasks = useTasks();
+  const lists = useLists();
+  const habits = useHabits();
+  const rawLogs = useTrackLogs();
+  const nav = useNavigate();
+  const [editing, setEditing] = useState<Habit | 'new' | null>(null);
+  const [measure, setMeasure] = useState<{ item: TrackItem; date: string } | null>(null);
+  const [narrow] = useState(() => window.innerWidth < 600);
+  const weeks = narrow ? 13 : 20;
+
+  const liveIds = useMemo(() => new Set(lists.filter((l) => !l.archived).map((l) => l.id)), [lists]);
+  const items = useMemo(() => trackItems(habits, tasks, liveIds, today), [habits, tasks, liveIds, today]);
+  const logs = useMemo(() => logMap(rawLogs), [rawLogs]);
+  const todayItems = items.filter((i) => i.scheduled(today));
+  const doneToday = todayItems.filter((i) => ['done', 'partial'].includes(dayState(i, today, today, logs))).length;
+
+  const check = (item: TrackItem, date = today) => {
+    const s = dayState(item, date, today, logs);
+    if (s === 'done' || s === 'partial') void clearDay(item, date);
+    else if (item.kind === 'measure') setMeasure({ item, date });
+    else void markDay(item, date, 100, today).catch((e: Error) => toast(e.message));
+  };
+  const openSeries = (item: TrackItem) => {
+    const t = item.occurrences.find((x) => x.status === 'todo') ?? item.occurrences[0];
+    if (t) nav(`${t.listId === SYSTEM_LIST_ID ? viewPath.tasks : viewPath.list(t.listId)}?t=${t.id}`);
+  };
+
+  return (
+    <div className="byk-view">
+      <header className="byk-viewhead">
+        <div className="byk-viewhead__row">
+          <div>
+            <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Tracker</span></h1>
+            <p className="byk-viewhead__date">{longDay(today)} · {todayItems.length ? `${doneToday}/${todayItems.length} pointé${doneToday > 1 ? 's' : ''} aujourd'hui` : "rien de programmé aujourd'hui"}</p>
+          </div>
+        </div>
+        {todayItems.length > 0 && <div className="byk-trk__progress" aria-hidden><i style={{ width: `${(doneToday / todayItems.length) * 100}%` }} /></div>}
+      </header>
+
+      <div className="byk-page">
+        {items.length === 0 ? (
+          <EmptyState title="Aucune habitude suivie">Crée une habitude, ou donne une répétition à une tâche : elle apparaîtra ici automatiquement.</EmptyState>
+        ) : (
+          <>
+            <section className="byk-trk__today" aria-labelledby="trk-today">
+              <h2 id="trk-today" className="byk-dcard__title"><span className="byk-brush">Aujourd'hui</span></h2>
+              {todayItems.length ? (
+                <ul className="byk-trk__list">
+                  {todayItems.map((i) => {
+                    const s = dayState(i, today, today, logs);
+                    const v = dayValue(i, today, logs);
+                    return (
+                      <li key={i.key} className={`byk-trk__row byk-tone--${i.tone} is-${s}`}>
+                        <span className="byk-trk__ico" aria-hidden>{i.icon || <Icon name={i.source === 'series' ? 'repeat' : 'tracker'} size={18} />}</span>
+                        <span className="byk-trk__name">{i.title}<small>{s === 'partial' ? `${v} %` : STATE_LABEL[s]}</small></span>
+                        {i.kind === 'measure' && s !== 'done' && s !== 'partial' && <button type="button" className="byk-trk__pct" onClick={() => setMeasure({ item: i, date: today })} aria-label={`Mesurer « ${i.title} »`}>%</button>}
+                        <button type="button" className={`byk-trk__check ${s === 'done' || s === 'partial' ? 'is-on' : ''}`} aria-pressed={s === 'done' || s === 'partial'} aria-label={s === 'done' || s === 'partial' ? `Annuler le pointage de « ${i.title} »` : `Marquer « ${i.title} » comme fait`} onClick={() => (i.kind === 'measure' && s !== 'done' && s !== 'partial' ? void markDay(i, today, 100, today) : check(i))}>
+                          <Icon name="check" size={20} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p className="byk-muted">Aucune action programmée aujourd'hui. Les jours libres ne comptent jamais comme « non faits ».</p>}
+            </section>
+
+            <ul className="byk-trk__cards">
+              {items.map((i) => (
+                <TrackCard key={i.key} item={i} today={today} logs={logs} weeks={weeks}
+                  onCell={(d) => check(i, d)}
+                  menu={[
+                    { label: i.kind === 'check' ? 'Pointer en % (mesure)' : 'Pointer en oui / non', icon: 'sync', onSelect: () => void setTrackKind(i, i.kind === 'check' ? 'measure' : 'check') },
+                    i.kind === 'measure' && { label: "Saisir le % d'aujourd'hui…", icon: 'edit', onSelect: () => setMeasure({ item: i, date: today }) },
+                    !!i.habit && { label: "Modifier l'habitude…", icon: 'edit', onSelect: () => setEditing(i.habit!) },
+                    i.source === 'series' && { label: 'Ouvrir la tâche', icon: 'inbox', onSelect: () => openSeries(i) },
+                    !!i.habit && { label: 'Archiver', icon: 'archive', onSelect: () => { void updateHabit(i.key, { archived: true }); toast('Habitude archivée.', [{ label: 'Annuler', run: () => void updateHabit(i.key, { archived: false }) }]); } },
+                    !!i.habit && { label: "Supprimer l'habitude…", icon: 'trash', danger: true, onSelect: () => { if (confirm(`Supprimer « ${i.title} » et son historique de pointage ?`)) void deleteHabit(i.key); } },
+                  ]} />
+              ))}
+            </ul>
+            <p className="byk-trk__legend" aria-hidden>
+              <span><i className="is-done" />fait</span><span><i className="is-partial" />en partie</span><span><i className="is-missed">×</i>non fait</span><span><i className="is-off" />non programmé</span>
+            </p>
+          </>
+        )}
+      </div>
+      <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => setEditing('new')}><Icon name="plus" size={20} />Nouvelle habitude</button></div>
+      {editing && <HabitDialog habit={editing === 'new' ? null : editing} today={today} onClose={() => setEditing(null)} />}
+      {measure && <MeasureDialog item={measure.item} date={measure.date} today={today} initial={dayValue(measure.item, measure.date, logs) ?? 50} onClose={() => setMeasure(null)} />}
+    </div>
+  );
+}
+
+function TrackCard({ item, today, logs, weeks, onCell, menu }: { item: TrackItem; today: string; logs: Map<string, number>; weeks: number; onCell: (d: string) => void; menu: Parameters<typeof Menu>[0]['items'] }) {
+  const grid = weekGrid(today, weeks);
+  const st = streak(item, today, logs);
+  const rate = successRate(item, today, logs);
+  const months = grid.map((w, i) => (i === 0 || w[0].slice(5, 7) !== grid[i - 1][0].slice(5, 7) ? MONTH.format(new Date(w[0] + 'T00:00:00Z')).replace('.', '') : ''));
+  return (
+    <li className={`byk-trk__card byk-tone--${item.tone}`}>
+      <div className="byk-trk__head">
+        <span className="byk-trk__badge" aria-hidden>{item.icon || <Icon name={item.source === 'series' ? 'repeat' : 'tracker'} size={20} />}</span>
+        <span className="byk-trk__title">
+          <strong>{item.title}</strong>
+          <small><Icon name="flame" size={13} /> Série : {st} · {rate === null ? 'pas encore de recul' : `${Math.round(rate)} % sur 30 jours`} · {item.scheduleText}{item.kind === 'measure' ? ' · en %' : ''}</small>
+        </span>
+        <Menu label={`Options de « ${item.title} »`} items={menu} />
+      </div>
+      <div className="byk-trk__gridwrap">
+        <div className="byk-trk__days" aria-hidden>{[1, 2, 3, 4, 5, 6, 0].map((d, i) => <span key={i} style={{ gridRow: i + 2 }}>{i % 2 === 0 ? WEEKDAY_SHORT[d] : ''}</span>)}</div>
+        <div className="byk-trk__grid" style={{ gridTemplateColumns: `repeat(${weeks}, 1fr)` }} role="group" aria-label={`Historique de « ${item.title} »`}>
+          {months.map((m, i) => <span key={`m${i}`} className="byk-trk__month" style={{ gridColumn: i + 1, gridRow: 1 }} aria-hidden>{m}</span>)}
+          {grid.map((w, wi) => w.map((d, di) => {
+            const s = dayState(item, d, today, logs);
+            const v = dayValue(item, d, logs);
+            const actionable = d <= today && item.scheduled(d);
+            return (
+              <button key={d} type="button" className={`byk-cell is-${s} ${d === today ? 'is-today' : ''}`} style={{ gridColumn: wi + 1, gridRow: di + 2, ['--v' as string]: s === 'partial' ? (v ?? 0) / 100 : undefined, animationDelay: `${(wi * 7 + di) * 4}ms` }}
+                disabled={!actionable} onClick={() => onCell(d)} title={`${relDay(d, today)} : ${s === 'partial' ? `${v} %` : STATE_LABEL[s]}`} aria-label={`${d} : ${s === 'partial' ? `${v} %` : STATE_LABEL[s]}`}>
+                {s === 'missed' && <span aria-hidden>×</span>}
+              </button>
+            );
+          }))}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function MeasureDialog({ item, date, today, initial, onClose }: { item: TrackItem; date: string; today: string; initial: number; onClose: () => void }) {
+  const [v, setV] = useState(initial);
+  const save = (x: number) => void markDay(item, date, x, today).then(onClose, (e: Error) => toast(e.message));
+  return (
+    <Dialog title={`« ${item.title} » — ${relDay(date, today).toLowerCase()}`} onClose={onClose} footer={<>
+      <button type="button" className="byk-btn" onClick={() => save(0)}>Non fait</button>
+      <button type="button" className="byk-btn byk-btn--accent" onClick={() => save(v)}>Enregistrer {v} %</button>
+    </>}>
+      <p className="byk-hint">Part de l'action réellement accomplie. 100 % = fait complètement.</p>
+      <div className="byk-trk__gauge" style={{ ['--v' as string]: v / 100 }}><span>{v} %</span></div>
+      <label className="byk-field"><span className="byk-field__label">Accomplissement</span>
+        <input type="range" min={0} max={100} step={5} value={v} onChange={(e) => setV(Number(e.target.value))} aria-valuetext={`${v} %`} /></label>
+      <div className="byk-chips">{[25, 50, 75, 100].map((x) => <button key={x} type="button" className={`byk-tabbtn ${v === x ? 'is-on' : ''}`} onClick={() => setV(x)}>{x} %</button>)}</div>
+    </Dialog>
+  );
+}
+
+function HabitDialog({ habit, today, onClose }: { habit: Habit | null; today: string; onClose: () => void }) {
+  const [f, setF] = useState(() => habit ? { ...habit } : { ...blankHabit(today) });
+  const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
+  const sched = f.schedule;
+  const setSched = (s: HabitSchedule) => set({ schedule: s });
+  const days = sched.kind === 'days' ? sched.days : [];
+  const save = async () => {
+    try {
+      if (habit) await updateHabit(habit.id, { title: f.title.trim(), icon: f.icon, tone: f.tone, kind: f.kind, schedule: f.schedule, start: f.start });
+      else await createHabit(f);
+      onClose();
+    } catch (e) { toast((e as Error).message); }
+  };
+  return (
+    <Dialog title={habit ? "Modifier l'habitude" : 'Nouvelle habitude'} onClose={onClose} footer={<>
+      <button type="button" className="byk-btn" onClick={onClose}>Annuler</button>
+      <button type="button" className="byk-btn byk-btn--accent" onClick={() => void save()}>{habit ? 'Enregistrer' : "Créer l'habitude"}</button>
+    </>}>
+      <div className="byk-row">
+        <label className="byk-field" style={{ width: 84 }}><span className="byk-field__label">Icône</span>
+          <input className="byk-input" value={f.icon} maxLength={4} placeholder="🌱" onChange={(e) => set({ icon: e.target.value })} /></label>
+        <label className="byk-field byk-grow"><span className="byk-field__label">Nom</span>
+          <input className="byk-input" value={f.title} placeholder="Ex. Boire 2 L d'eau" onChange={(e) => set({ title: e.target.value })} /></label>
+      </div>
+      <fieldset className="byk-fieldset"><legend>Couleur</legend>
+        <div className="byk-tones">{TONES.map((t) => <button key={t} type="button" className={`byk-toneSw byk-tone--${t} ${f.tone === t ? 'is-on' : ''}`} aria-pressed={f.tone === t} aria-label={`Couleur ${t}`} onClick={() => set({ tone: t })} />)}</div>
+      </fieldset>
+      <fieldset className="byk-fieldset"><legend>Pointage</legend>
+        <div className="byk-seg" role="radiogroup" aria-label="Pointage">
+          {([['check', 'Oui / non'], ['measure', 'Mesure en %']] as const).map(([k, l]) => (
+            <label key={k} className={`byk-seg__opt ${f.kind === k ? 'is-on' : ''}`}><input type="radio" name="hkind" checked={f.kind === k} onChange={() => set({ kind: k })} />{l}</label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="byk-fieldset"><legend>Jours où agir</legend>
+        <div className="byk-seg" role="radiogroup" aria-label="Fréquence">
+          {([['daily', 'Tous les jours'], ['days', 'Certains jours'], ['every', 'Tous les N jours']] as const).map(([k, l]) => (
+            <label key={k} className={`byk-seg__opt ${sched.kind === k ? 'is-on' : ''}`}><input type="radio" name="hsched" checked={sched.kind === k}
+              onChange={() => setSched(k === 'daily' ? { kind: 'daily' } : k === 'days' ? { kind: 'days', days: [1, 3, 5] } : { kind: 'every', n: 2 })} />{l}</label>
+          ))}
+        </div>
+        {sched.kind === 'days' && (
+          <div className="byk-weekdays" role="group" aria-label="Jours de la semaine">
+            {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+              <button key={d} type="button" aria-pressed={days.includes(d)} className={`byk-wday ${days.includes(d) ? 'is-on' : ''}`} onClick={() => setSched({ kind: 'days', days: days.includes(d) ? days.filter((x) => x !== d) : [...days, d] })}>
+                {['Di', 'Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa'][d]}
+              </button>
+            ))}
+          </div>
+        )}
+        {sched.kind === 'every' && (
+          <label className="byk-field"><span className="byk-field__label">Tous les … jours</span>
+            <input type="number" className="byk-input" min={2} max={60} value={sched.n} onChange={(e) => setSched({ kind: 'every', n: Math.max(1, Number(e.target.value) || 1) })} /></label>
+        )}
+        <p className="byk-hint">{scheduleText(f.schedule)}. Les autres jours restent neutres : jamais comptés comme « non faits ».</p>
+      </fieldset>
+      <label className="byk-field"><span className="byk-field__label">À partir du</span>
+        <input type="date" className="byk-input" value={f.start} onChange={(e) => e.target.value && set({ start: e.target.value })} /></label>
+    </Dialog>
+  );
+}

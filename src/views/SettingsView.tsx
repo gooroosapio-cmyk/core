@@ -7,6 +7,8 @@ import { Dialog, Icon, toast } from '../ui/primitives';
 
 export const THEMES: { key: ThemeKey; label: string; swatch: [string, string, string] }[] = [
   { key: 'auto', label: 'Automatique (Ivoire / Graphite)', swatch: ['#F4EFE5', '#222328', '#806797'] },
+  { key: 'beige', label: 'Papier beige', swatch: ['#F7F1E6', '#2F2A26', '#9C7B4E'] },
+  { key: 'white', label: 'Papier blanc', swatch: ['#FFFFFF', '#26232B', '#7E66A8'] },
   { key: 'ivory', label: 'Ivoire', swatch: ['#F4EFE5', '#302C34', '#806797'] },
   { key: 'sage', label: 'Sauge', swatch: ['#E5EBE0', '#28372E', '#607C68'] },
   { key: 'lavender', label: 'Lavande', swatch: ['#EDE7F4', '#392F49', '#806797'] },

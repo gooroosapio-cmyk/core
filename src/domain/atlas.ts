@@ -2,12 +2,13 @@ import type { AtlasDomain, Knowledge, Mastery } from '../data/types';
 import { dueState, type DueState } from './review';
 import { normalize } from './views';
 
-export const DOMAINS: { key: Exclude<AtlasDomain, ''>; label: string; hint: string; categories: string[] }[] = [
-  { key: 'human', label: 'HUMAN', hint: "Compréhension de l'être humain", categories: ['Psychologie', 'Neurosciences', 'Cognition', 'Philosophie', 'Communication', 'Comportement', 'Santé'] },
-  { key: 'world', label: 'WORLD', hint: 'Compréhension du monde', categories: ['Sciences', 'Histoire', 'Géopolitique', 'Technologie', 'Intelligence artificielle', 'Société'] },
-  { key: 'value', label: 'VALUE', hint: 'Compréhension de la création de valeur', categories: ['Finance', 'Économie', 'Entrepreneuriat', 'Trading', 'Investissement', 'Stratégie', 'Gestion'] },
+export const DOMAINS: { key: Exclude<AtlasDomain, ''>; label: string; icon: 'body' | 'globe' | 'coins'; tone: string; hint: string; categories: string[] }[] = [
+  { key: 'human', label: 'Humain', icon: 'body', tone: 'rose', hint: "Comprendre l'être humain : esprit, corps, relations", categories: ['Psychologie', 'Sciences', 'Santé'] },
+  { key: 'world', label: 'Monde', icon: 'globe', tone: 'ciel', hint: 'Comprendre le monde : passé, territoires, raisonnement', categories: ['Histoire', 'Géographie', 'Mathématiques'] },
+  { key: 'value', label: 'Finances', icon: 'coins', tone: 'lin', hint: "Comprendre l'argent et la création de valeur", categories: ['Marchés', 'Entreprise', 'Management'] },
 ];
-export const DOMAIN_LABEL: Record<AtlasDomain, string> = { '': 'À classer', human: 'HUMAN', world: 'WORLD', value: 'VALUE' };
+export const DOMAIN_LABEL: Record<AtlasDomain, string> = { '': 'À classer', human: 'Humain', world: 'Monde', value: 'Finances' };
+export const DOMAIN_ICON: Record<AtlasDomain, 'body' | 'globe' | 'coins' | 'help'> = { '': 'help', human: 'body', world: 'globe', value: 'coins' };
 
 /** Catégories proposées : celles du domaine + toutes les catégories complémentaires déjà créées. */
 export function categoriesFor(domain: AtlasDomain, items: Knowledge[]): string[] {

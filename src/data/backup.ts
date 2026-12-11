@@ -31,16 +31,17 @@ export function b64ToBytes(s: string): Uint8Array {
 export interface FileRecord { id: string; noteId: string; taskId: string; name: string; type: string; size: number; createdAt: string; data: string }
 
 export async function buildBackup() {
-  const [tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, rawFiles, goals, measures, resources] = await Promise.all([
+  const [tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, rawFiles, goals, measures, resources, habits, trackLogs] = await Promise.all([
     db.tasks.toArray(), db.lists.toArray(), db.groups.toArray(), db.days.toArray(), db.arbitrations.toArray(), db.notes.toArray(), db.settings.toArray(),
     db.knowledge.toArray(), db.reviews.toArray(), db.files.toArray(), db.goals.toArray(), db.measures.toArray(), db.resources.toArray(),
+    db.habits.toArray(), db.trackLogs.toArray(),
   ]);
   const files: FileRecord[] = [];
   for (const f of rawFiles) {
     const { blob, ...meta } = f;
     files.push({ ...meta, data: bytesToB64(new Uint8Array(await blob.arrayBuffer())) });
   }
-  return { format: BACKUP_FORMAT, version: __APP_VERSION__, exportedAt: nowIso(), data: { tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, files, goals, measures, resources } };
+  return { format: BACKUP_FORMAT, version: __APP_VERSION__, exportedAt: nowIso(), data: { tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, files, goals, measures, resources, habits, trackLogs } };
 }
 export type Backup = Awaited<ReturnType<typeof buildBackup>>;
 
@@ -107,7 +108,7 @@ export function parseBackup(text: string): Backup {
 
 /** Restauration contrôlée : remplace toutes les données (l'appelant a déjà fait confirmer et exporter l'état actuel). */
 export const restoreBackup = (b: Backup) => saving(async () => {
-  const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.settings, db.knowledge, db.reviews, db.files, db.goals, db.measures, db.resources];
+  const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.settings, db.knowledge, db.reviews, db.files, db.goals, db.measures, db.resources, db.habits, db.trackLogs];
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()));
     await db.lists.bulkPut(b.data.lists);
@@ -129,6 +130,9 @@ export const restoreBackup = (b: Backup) => saving(async () => {
     await db.measures.bulkPut(b.data.measures ?? []);
     // Sauvegardes antérieures à la phase 5 : pas de ressources.
     await db.resources.bulkPut(b.data.resources ?? []);
+    // Sauvegardes antérieures à la 3.0 : pas d'habitudes.
+    await db.habits.bulkPut(b.data.habits ?? []);
+    await db.trackLogs.bulkPut(b.data.trackLogs ?? []);
   });
 });
 

@@ -1,0 +1,139 @@
+import type { Habit, HabitSchedule, Task, TrackKind, TrackLog } from '../data/types';
+import { addDays, daysBetween, weekday } from './dates';
+import { nextDue } from './recurrence';
+import { isLive } from './views';
+
+/**
+ * Tracker : une habitude dédiée ou une série de tâches récurrentes.
+ * Règle centrale : un jour où l'action n'est pas programmée est neutre, jamais « non effectué ».
+ */
+export interface TrackItem {
+  key: string;                 // id de l'habitude, ou « s:seriesId »
+  source: 'habit' | 'series';
+  title: string;
+  icon: string;
+  tone: string;
+  kind: TrackKind;
+  start: string;
+  habit?: Habit;
+  seriesId?: string;
+  /** Occurrences de la série (toutes, y compris terminées). */
+  occurrences: Task[];
+  /** Jours programmés connus jusqu'à l'horizon (série : règle + échéances réelles). */
+  scheduled: (d: string) => boolean;
+  scheduleText: string;
+}
+
+export type DayState = 'off' | 'future' | 'pending' | 'done' | 'partial' | 'missed' | 'extra';
+
+export const WEEKDAY_SHORT = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+const WEEKDAY_LONG = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+
+export function scheduleText(s: HabitSchedule): string {
+  if (s.kind === 'daily') return 'Tous les jours';
+  if (s.kind === 'every') return s.n <= 1 ? 'Tous les jours' : `Tous les ${s.n} jours`;
+  const days = [...s.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  if (days.length === 7) return 'Tous les jours';
+  if (days.length === 5 && !days.includes(0) && !days.includes(6)) return 'Du lundi au vendredi';
+  return days.map((d) => WEEKDAY_LONG[d]).join(', ').replace(/^./, (c) => c.toUpperCase());
+}
+
+export function habitScheduled(h: Pick<Habit, 'schedule' | 'start'>, d: string): boolean {
+  if (d < h.start) return false;
+  const s = h.schedule;
+  if (s.kind === 'daily') return true;
+  if (s.kind === 'days') return s.days.includes(weekday(d));
+  return daysBetween(h.start, d) % Math.max(1, Math.floor(s.n) || 1) === 0;
+}
+
+const seriesKey = (t: Task) => t.seriesId ?? t.id;
+
+/** Habitudes actives + séries récurrentes actives (une occurrence ouverte dans une liste vivante). */
+export function trackItems(habits: Habit[], tasks: Task[], liveListIds: Set<string>, horizon: string): TrackItem[] {
+  const out: TrackItem[] = habits.filter((h) => !h.archived).sort((a, b) => a.order - b.order).map((h) => ({
+    key: h.id, source: 'habit', title: h.title, icon: h.icon, tone: h.tone, kind: h.kind, start: h.start, habit: h,
+    occurrences: [], scheduled: (d: string) => habitScheduled(h, d), scheduleText: scheduleText(h.schedule),
+  }));
+  const series = new Map<string, Task[]>();
+  for (const t of tasks) {
+    if (t.deletedAt || (!t.recurrence && !t.seriesId)) continue;
+    const k = seriesKey(t);
+    series.set(k, [...(series.get(k) ?? []), t]);
+  }
+  for (const [sid, occ] of series) {
+    const open = occ.find((t) => isLive(t) && t.status === 'todo' && !!t.recurrence && liveListIds.has(t.listId));
+    if (!open) continue;
+    const dues = occ.map((t) => t.dueDate).filter(Boolean) as string[];
+    const start = dues.length ? dues.reduce((a, b) => (a < b ? a : b)) : open.createdAt.slice(0, 10);
+    const days = new Set<string>(dues);
+    let d = start;
+    for (let i = 0; i < 800 && d <= horizon; i++) { days.add(d); d = nextDue(open.recurrence!, d); }
+    out.push({
+      key: `s:${sid}`, source: 'series', title: open.title, icon: '', tone: 'sauge', kind: open.trackKind ?? 'check', start,
+      seriesId: sid, occurrences: occ, scheduled: (x: string) => x >= start && days.has(x), scheduleText: 'Tâche récurrente',
+    });
+  }
+  return out;
+}
+
+/** Valeur du jour : pointage explicite, sinon occurrence terminée (100 %), sinon rien. */
+export function dayValue(item: TrackItem, d: string, logs: Map<string, number>): number | null {
+  const v = logs.get(`${item.key}|${d}`);
+  if (v !== undefined) return v;
+  if (item.source === 'series') {
+    const done = item.occurrences.some((t) => t.dueDate === d && !t.deletedAt && (t.status === 'done' || (t.status === 'archived' && !!t.completedAt)));
+    if (done) return 100;
+  }
+  return null;
+}
+
+export function dayState(item: TrackItem, d: string, today: string, logs: Map<string, number>): DayState {
+  const v = dayValue(item, d, logs);
+  if (!item.scheduled(d)) return v && v > 0 ? 'extra' : 'off';
+  if (v !== null) return v >= 100 ? 'done' : v > 0 ? 'partial' : 'missed';
+  if (d > today) return 'future';
+  if (d === today) return 'pending';
+  return 'missed';
+}
+
+export const logMap = (logs: TrackLog[]) => new Map(logs.map((l) => [l.id, l.value]));
+
+/** Série en cours : jours programmés consécutifs réussis (partiel compris) ; aujourd'hui non pointé ne casse rien. */
+export function streak(item: TrackItem, today: string, logs: Map<string, number>): number {
+  let n = 0;
+  let d = today;
+  for (let i = 0; i < 730 && d >= item.start; i++, d = addDays(d, -1)) {
+    if (!item.scheduled(d)) continue;
+    const s = dayState(item, d, today, logs);
+    if (s === 'pending') continue;
+    if (s === 'done' || s === 'partial') n++;
+    else break;
+  }
+  return n;
+}
+
+/** Taux de réussite sur les N derniers jours programmés et passés (aujourd'hui inclus s'il est pointé). */
+export function successRate(item: TrackItem, today: string, logs: Map<string, number>, days = 30): number | null {
+  let sum = 0, count = 0;
+  for (let i = 0, d = today; i < days; i++, d = addDays(d, -1)) {
+    if (d < item.start) break;
+    if (!item.scheduled(d)) continue;
+    const s = dayState(item, d, today, logs);
+    if (s === 'pending') continue;
+    count++;
+    sum += s === 'done' ? 100 : s === 'partial' ? (dayValue(item, d, logs) ?? 0) : 0;
+  }
+  return count ? sum / count : null;
+}
+
+/** Grille calendrier : colonnes = semaines (lundi → dimanche), la dernière contient aujourd'hui. */
+export function weekGrid(today: string, weeks: number): string[][] {
+  const monday = addDays(today, -((weekday(today) + 6) % 7));
+  return Array.from({ length: weeks }, (_, w) => Array.from({ length: 7 }, (_, i) => addDays(monday, (w - weeks + 1) * 7 + i)));
+}
+
+/** Occurrence ouverte d'une série programmée ce jour-là ; pour aujourd'hui, une occurrence sans échéance convient aussi. */
+export function openOccurrence(item: TrackItem, d: string, today?: string): Task | undefined {
+  return item.occurrences.find((t) => isLive(t) && t.status === 'todo' && t.dueDate === d)
+    ?? (d === today ? item.occurrences.find((t) => isLive(t) && t.status === 'todo' && !t.dueDate) : undefined);
+}

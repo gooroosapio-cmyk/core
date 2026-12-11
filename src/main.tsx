@@ -17,7 +17,7 @@ holder.setAttribute('aria-hidden', 'true');
 holder.innerHTML = sprite;
 document.body.prepend(holder);
 
-const BG: Record<string, string> = { ivory: '#F4EFE5', sage: '#E5EBE0', lavender: '#EDE7F4', graphite: '#222328', midnight: '#1D2939', forest: '#202D26' };
+const BG: Record<string, string> = { beige: '#F7F1E6', white: '#FFFFFF', ivory: '#F4EFE5', sage: '#E5EBE0', lavender: '#EDE7F4', graphite: '#222328', midnight: '#1D2939', forest: '#202D26' };
 
 /** Applique thème, texture et taille de texte sur <html>. « Automatique » suit le mode clair/sombre du système. */
 function ThemeSync() {

@@ -14,6 +14,8 @@ import { useNotifications } from './ui/useNotifications';
 import { useKnowledge } from './data/useAtlas';
 import { isDue } from './domain/review';
 import { useGoals } from './data/useGoals';
+import { useHabits, useTrackLogs } from './data/tracker';
+import { dayState, logMap, trackItems } from './domain/tracker';
 import { ListView } from './views/ListView';
 import { MyDay } from './views/MyDay';
 
@@ -29,10 +31,12 @@ const GoalView = lazy(() => import('./views/GoalView').then((m) => ({ default: m
 const ResourcesView = lazy(() => import('./views/ResourcesView').then((m) => ({ default: m.ResourcesView })));
 const ResourceView = lazy(() => import('./views/ResourceView').then((m) => ({ default: m.ResourceView })));
 const DashboardView = lazy(() => import('./views/DashboardView').then((m) => ({ default: m.DashboardView })));
+const TrackerView = lazy(() => import('./views/TrackerView').then((m) => ({ default: m.TrackerView })));
+const JournalsView = lazy(() => import('./views/JournalsView').then((m) => ({ default: m.JournalsView })));
 const NotificationsView = lazy(() => import('./views/NotificationsView').then((m) => ({ default: m.NotificationsView })));
 
-/** Anciennes adresses /atlas/:id (favoris, notifications) → /connaissances/:id. */
-function LegacyKnowledge() { const { id } = useParams(); return <Navigate to={`/connaissances/${id ?? ''}`} replace />; }
+/** Anciennes adresses /atlas/:id et /connaissances/:id (favoris, notifications) → /savoirs/:id. */
+function LegacyKnowledge() { const { id } = useParams(); return <Navigate to={`/savoirs/${id ?? ''}`} replace />; }
 
 export type Layout = 'narrow' | 'medium' | 'wide';
 const layoutOf = (w: number): Layout => (w < 600 ? 'narrow' : w < 1000 ? 'medium' : 'wide');
@@ -92,11 +96,15 @@ export function App() {
             <Route path="/objectifs/:id" element={<GoalView />} />
             <Route path="/ressources" element={<ResourcesView />} />
             <Route path="/ressources/:id" element={<ResourceView />} />
-            <Route path="/connaissances" element={<AtlasView />} />
-            <Route path="/connaissances/:id" element={<KnowledgeView />} />
-            <Route path="/atlas" element={<Navigate to="/connaissances" replace />} />
+            <Route path="/savoirs" element={<AtlasView />} />
+            <Route path="/savoirs/:id" element={<KnowledgeView />} />
+            <Route path="/connaissances" element={<Navigate to="/savoirs" replace />} />
+            <Route path="/connaissances/:id" element={<LegacyKnowledge />} />
+            <Route path="/atlas" element={<Navigate to="/savoirs" replace />} />
             <Route path="/atlas/:id" element={<LegacyKnowledge />} />
             <Route path="/reviser" element={<ReviewView />} />
+            <Route path="/tracker" element={<TrackerView />} />
+            <Route path="/journaux" element={<JournalsView />} />
             <Route path="/recherche" element={<SearchView />} />
             <Route path="/historique" element={<HistoryView />} />
             <Route path="/corbeille" element={<TrashView />} />
@@ -213,6 +221,13 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const resources = useResources();
   const resCount = resources.filter((r) => !r.archived).length;
   const renewSoon = upcomingRenewals(resources, today, 7).filter((u) => u.kind !== 'end').length;
+  const habits = useHabits();
+  const trackLogs = useTrackLogs();
+  const trackPending = useMemo(() => {
+    const ids = new Set(lists.filter((l) => !l.archived).map((l) => l.id));
+    const logs = logMap(trackLogs);
+    return trackItems(habits, tasks, ids, today).filter((i) => dayState(i, today, today, logs) === 'pending').length;
+  }, [habits, trackLogs, tasks, lists, today]);
   const reviewDue = knowledge.filter((k) => !k.archived && isDue(k.review, today)).length;
   const liveIds = new Set(lists.filter((l) => !l.archived).map((l) => l.id));
   const live = tasks.filter(isLive);
@@ -245,8 +260,11 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const MODULES: { to: string; label: string; icon: IconName; tone: string; count: number; badge?: number; badgeTitle?: string }[] = [
     { to: '/objectifs', label: 'Objectifs', icon: 'target', tone: 'lavande', count: goalsCount },
     { to: '/ressources', label: 'Ressources', icon: 'wallet', tone: 'lin', count: resCount, badge: renewSoon, badgeTitle: 'Renouvellements dans les 7 jours' },
-    { to: '/connaissances', label: 'Connaissances', icon: 'atlas', tone: 'sauge', count: knowledgeCount },
-    { to: '/reviser', label: 'Réviser', icon: 'brain', tone: 'rose', count: 0, badge: reviewDue, badgeTitle: 'Révisions dues' },
+  ];
+  const TOOLS: { to: string; label: string; icon: IconName; tone: string; badge?: number; badgeTitle: string }[] = [
+    { to: '/savoirs', label: 'Savoirs', icon: 'savoirs', tone: 'sauge', badge: reviewDue, badgeTitle: knowledgeCount ? `${knowledgeCount} fiche(s), ${reviewDue} révision(s) due(s)` : 'Savoirs' },
+    { to: '/tracker', label: 'Tracker', icon: 'tracker', tone: 'ciel', badge: trackPending, badgeTitle: `${trackPending} habitude(s) à pointer aujourd'hui` },
+    { to: '/journaux', label: 'Journal', icon: 'journal', tone: 'rose', badgeTitle: 'Journaux' },
   ];
 
   return (
@@ -283,6 +301,16 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
               </span>
               <span className="byk-mod__label">{m.label}{!!m.badge && <span className="byk-sr"> ({m.badge} {m.badgeTitle?.toLowerCase()})</span>}</span>
               {m.count > 0 && <span className="byk-sr"> ({m.count})</span>}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+      <ul className="byk-tools" aria-label="Outils">
+        {TOOLS.map((m) => (
+          <li key={m.to}>
+            <NavLink to={m.to} className={`byk-tool byk-tone--${m.tone}`} title={m.badgeTitle}>
+              <span className="byk-tool__ico" aria-hidden><Icon name={m.icon} size={17} />{!!m.badge && <span className="byk-mod__badge">{m.badge > 9 ? '9+' : m.badge}</span>}</span>
+              <span className="byk-tool__label">{m.label}{!!m.badge && <span className="byk-sr"> ({m.badgeTitle})</span>}</span>
             </NavLink>
           </li>
         ))}

@@ -1,5 +1,14 @@
 # Fonctionnalités, limites et suite
 
+## Disponible (v3.0.0 — lot A)
+- **Thèmes clairs** : « Papier beige » et « Papier blanc » rejoignent les thèmes existants (Paramètres › Thème).
+- **Savoirs** (ex-ATLAS / Connaissances, `/savoirs` ; les anciennes adresses redirigent) : trois catégories avec icône — Humain (Psychologie, Sciences, Santé), Monde (Histoire, Géographie, Mathématiques), Finances (Marchés, Entreprise, Management) — et familles en pastilles filtrantes ; tags avec icône sur chaque fiche ; bouton Réviser dans l'en-tête.
+- **Navigation** : Objectifs et Ressources en boutons ronds, puis une ligne 1 × 3 Savoirs · Tracker · Journal (petites icônes, pastilles de compte).
+- **Tracker d'habitudes** (`/tracker`) : habitudes dédiées (icône, couleur, Oui / non ou Mesure en %, tous les jours, certains jours, tous les N jours, date de début) et tâches récurrentes ouvertes. Liste « Aujourd'hui » en tête : cocher, ou saisir un pourcentage. Carte par élément avec grille de 20 semaines (13 sur mobile), série en cours et taux sur 30 jours. Un jour non programmé reste neutre : il n'est jamais compté « non effectué ». Pointer une tâche récurrente termine son occurrence ; annuler la rouvre.
+- **Planner dans Ma journée** : onglets Liste | Planner. Bande de la semaine, frise horaire des tâches qui ont une heure de début et une durée (fiche tâche › Horaire), écarts entre créneaux, ligne de l'heure actuelle, créneau en cours mis en évidence ; les tâches sans horaire sont listées à part. L'horaire est recopié sur l'occurrence suivante d'une récurrence.
+- **Animations** : apparition des cases du tracker, pointage, barres et indicateurs, horloge du créneau en cours ; désactivées si le système demande moins de mouvement.
+- **Journal** : page d'attente ; les 6 modèles arrivent au lot B.
+
 ## Disponible (v2.4.0)
 - **Tableau de bord** (clic sur le logo BYAKUGAN, `/tableau-de-bord`) : 8 indicateurs cliquables (Ma journée, En retard, 7 prochains jours, Terminées sur 7 jours avec tendance, Objectifs en cours et résultat moyen, Révisions dues, Abonnements par mois en FCFA, Maîtrise ATLAS), graphique des tâches terminées sur 14 jours (info-bulle, tableau pour lecteur d'écran), agenda des 7 prochains jours (échéances, objectifs, renouvellements), objectifs (résultat et actions), charge par liste, niveaux de maîtrise ATLAS, abonnements par catégorie. Tout est calculé sur l'appareil.
 - **Navigation compacte** : vues de tâches en tuiles 2 × 4, avec deux nouvelles vues « En retard » (`/en-retard`) et « Récurrentes » (`/recurrentes`) ; espaces Objectifs, Ressources, ATLAS et Réviser en boutons circulaires 2 × 2 avec icônes et couleurs propres ; zone « Mes listes » agrandie, bouton Grouper / Dégrouper (préférence de l'appareil) et Tout replier / Tout déplier.

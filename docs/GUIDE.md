@@ -48,7 +48,7 @@ Touche le logo BYAKUGAN en haut de la navigation. Chaque indicateur est cliquabl
 - **Image** ou **Document** joint un fichier ; une image peut aussi être collée. **Aperçu** montre le rendu, et les cases s'y cochent directement.
 - Tout est enregistré automatiquement sur l'appareil.
 
-## ATLAS (connaissances)
+## Savoirs (ex-ATLAS)
 - Menu **⋯** d'une note › **Transformer en connaissance…** : la fiche est pré-remplie, tu la complètes (domaine, catégorie, question, réponse, date d'apprentissage) puis **Créer la fiche**. La note reste en place.
 - Section **Connaissances** d'une tâche : créer une fiche ou associer une fiche existante.
 - **ATLAS** (navigation) : toutes les fiches par domaine, recherche, filtres. Une fiche s'ouvre en lecture ; **Modifier** pour l'éditer.
@@ -60,6 +60,12 @@ Touche le logo BYAKUGAN en haut de la navigation. Chaque indicateur est cliquabl
   - **Partiellement maîtrisé** : nouvel essai demain, puis le cycle reprend.
   - **Oublié** : relis la fiche ; tu peux relancer un cycle depuis aujourd'hui après confirmation.
 - **Ajouter à Ma journée** crée une seule tâche « Réviser N connaissances ». Le cycle se désactive ou se relance depuis la fiche.
+
+## Tracker
+Navigation › Tracker. « Nouvelle habitude » : nom, icône, couleur, Oui / non ou Mesure en %, jours où agir. En tête, la liste « Aujourd'hui » : cocher, ou « % » pour une mesure. Les tâches récurrentes y apparaissent d'elles-mêmes. Touchez une case de la grille pour pointer un jour passé programmé ; le menu « … » change le type de pointage, modifie, archive ou supprime.
+
+## Planner
+Ma journée › Planner. Dans la fiche d'une tâche, « Horaire » : heure de début et durée. Sans horaire, la tâche reste dans « Sans horaire ».
 
 ## Fold7
 - **Plié** : une colonne. ☰ ouvre la navigation ; la fiche s'ouvre en plein écran.

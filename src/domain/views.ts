@@ -149,7 +149,7 @@ export function search(query: string, data: { tasks: Task[]; notes: Note[]; list
   for (const k of data.knowledge ?? []) {
     if (k.archived && !includeArchived) continue;
     const blob = [k.title, k.category, k.tags.map((x) => '#' + x).join(' '), k.definition, k.explanation, k.examples, k.application, k.sources, k.question, k.answer].join('\n');
-    if (has(blob)) hits.push({ kind: 'knowledge', id: k.id, title: k.title, excerpt: excerpt(k.definition || k.explanation || blob, words[0]), origin: `Connaissances${k.category ? ` · ${k.category}` : ''}`, archived: k.archived });
+    if (has(blob)) hits.push({ kind: 'knowledge', id: k.id, title: k.title, excerpt: excerpt(k.definition || k.explanation || blob, words[0]), origin: `Savoirs${k.category ? ` · ${k.category}` : ''}`, archived: k.archived });
   }
   for (const g of data.goals ?? []) {
     const arch = g.state === 'archived';

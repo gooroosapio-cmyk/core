@@ -1,11 +1,11 @@
-# BYAKUGAN — V2 « carnet numérique »
+# BYAKUGAN — V3 « carnet numérique »
 
 *Think. Act. Remember. Evolve.*
 
-Application personnelle de tâches au comportement proche de Microsoft To Do (Ma journée, listes intelligentes, étapes, échéances, rappels, récurrences, notes), complétée par des objectifs SMART mesurables, une base de connaissances ATLAS avec révisions espacées et un suivi des ressources (outils, comptes, abonnements en FCFA), dans une interface de carnet papier premium. Pensée d'abord pour le Samsung Galaxy Z Fold7 (plié et déplié), utilisable sur tout navigateur récent et installable (PWA, hors ligne).
+Application personnelle de tâches au comportement proche de Microsoft To Do (Ma journée, listes intelligentes, étapes, échéances, rappels, récurrences, notes), complétée par des objectifs SMART mesurables, une base de Savoirs (Humain, Monde, Finances) avec révisions espacées, un tracker d'habitudes, un planner horaire et un suivi des ressources (outils, comptes, abonnements en FCFA), dans une interface de carnet papier premium. Pensée d'abord pour le Samsung Galaxy Z Fold7 (plié et déplié), utilisable sur tout navigateur récent et installable (PWA, hors ligne).
 
 - **Production** : https://byakugan-rho.vercel.app (déploiement Vercel depuis la branche `main`)
-- **Version** : 2.4.0. Phases 1 à 5 du cahier des charges : fondations, moteur de tâches, Ma journée, notes enrichies, ATLAS (connaissances) et révisions espacées, objectifs SMART (avec images de visualisation), ressources et abonnements. La 2.4 ajoute le tableau de bord (clic sur le logo), une navigation compacte et visuelle, des filtres allégés et des détails de carnet.
+- **Version** : 3.0.0 (lot A : thèmes Papier beige et blanc, Savoirs avec catégories, familles et icônes, tracker d'habitudes, planner dans Ma journée, animations). Lots suivants : B (journaux, vision board, KPI perso, Évolutions), C (synchronisation Supabase). Avant : Phases 1 à 5 du cahier des charges : fondations, moteur de tâches, Ma journée, notes enrichies, ATLAS (connaissances) et révisions espacées, objectifs SMART (avec images de visualisation), ressources et abonnements. La 2.4 ajoute le tableau de bord (clic sur le logo), une navigation compacte et visuelle, des filtres allégés et des détails de carnet.
 - **Données** : locales à l'appareil (IndexedDB `byakugan-v2`). Pas de compte, pas de synchronisation pour l'instant ; le volet sécurité (comptes Supabase) est prévu ensuite.
 
 ## Démarrer

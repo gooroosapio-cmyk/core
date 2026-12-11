@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTasks, useToday } from '../data/hooks';
 import { useKnowledge } from '../data/useAtlas';
 import type { AtlasDomain, Knowledge, Mastery } from '../data/types';
-import { categoriesFor, DOMAIN_LABEL, DOMAINS, EMPTY_FILTER, filterKnowledge, type KnowledgeFilter, type KnowledgeSort } from '../domain/atlas';
+import { categoriesFor, DOMAIN_ICON, DOMAIN_LABEL, DOMAINS, EMPTY_FILTER, filterKnowledge, type KnowledgeFilter, type KnowledgeSort } from '../domain/atlas';
 import { relDay } from '../domain/dates';
 import { dueState, isDue, MASTERY_LABEL, STEP_LABEL } from '../domain/review';
 import { KnowledgeDialog } from '../ui/KnowledgeDialog';
@@ -22,12 +22,13 @@ export function KnowledgeRow({ k, today, onOpen }: { k: Knowledge; today: string
   return (
     <li className="byk-krow">
       <button type="button" className="byk-krow__main" onClick={onOpen}>
-        <span className={`byk-kdomain byk-kdomain--${k.domain || 'none'}`} aria-hidden />
+        <span className={`byk-kdomain byk-kdomain--${k.domain || 'none'}`} aria-hidden><Icon name={DOMAIN_ICON[k.domain]} size={16} /></span>
         <span className="byk-result__body">
           <span className="byk-result__title">{k.title}</span>
           {k.definition && <span className="byk-result__excerpt">{k.definition.slice(0, 140)}</span>}
           <span className="byk-krow__meta">
-            <span>{DOMAIN_LABEL[k.domain]}{k.category ? ` · ${k.category}` : ''}</span>
+            <span className={`byk-ktag byk-ktag--${k.domain || 'none'}`}><Icon name={DOMAIN_ICON[k.domain]} size={13} />{DOMAIN_LABEL[k.domain]}</span>
+            {k.category && <span className="byk-ktag">{k.category}</span>}
             <span>{MASTERY_LABEL[k.mastery]}</span>
             <ReviewBadge k={k} today={today} />
             {k.tags.slice(0, 3).map((t) => <span key={t} className="byk-hash">#{t}</span>)}
@@ -59,8 +60,8 @@ export function AtlasView() {
       <header className="byk-viewhead">
         <div className="byk-viewhead__row">
           <div>
-            <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Connaissances</span></h1>
-            <p className="byk-viewhead__date">Bibliothèque des connaissances · {count('all')} fiche{count('all') > 1 ? 's' : ''}</p>
+            <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Savoirs</span></h1>
+            <p className="byk-viewhead__date">Humain, Monde, Finances · {count('all')} fiche{count('all') > 1 ? 's' : ''}</p>
           </div>
           <div className="byk-viewhead__tools">
             <button type="button" className="byk-btn byk-btn--ghost" onClick={() => nav('/reviser')}><Icon name="brain" size={20} />Réviser{due > 0 && <span className="byk-badge">{due}</span>}</button>
@@ -71,13 +72,24 @@ export function AtlasView() {
         <div className="byk-tabs" role="tablist" aria-label="Domaine">
           {(['all', ...DOMAINS.map((d) => d.key), ''] as (AtlasDomain | 'all')[]).map((d) => (
             <button key={d || 'none'} type="button" role="tab" aria-selected={f.domain === d} className={`byk-tabbtn ${f.domain === d ? 'is-on' : ''}`} onClick={() => set({ domain: d, category: '' })}>
-              {d === 'all' ? 'Tout' : DOMAIN_LABEL[d]} <span className="byk-count">{count(d)}</span>
+              {d !== 'all' && <Icon name={DOMAIN_ICON[d]} size={15} />}{d === 'all' ? 'Tout' : DOMAIN_LABEL[d]} <span className="byk-count">{count(d)}</span>
             </button>
           ))}
         </div>
         {f.domain !== 'all' && f.domain && <p className="byk-hint">{DOMAINS.find((d) => d.key === f.domain)!.hint}</p>}
+        <div className="byk-families" role="group" aria-label="Familles">
+          {categoriesFor(f.domain === 'all' ? '' : f.domain, items).map((c) => {
+            const dom = DOMAINS.find((d) => d.categories.includes(c))?.key ?? items.find((k) => k.category === c)?.domain ?? '';
+            const n = items.filter((k) => !k.archived && k.category === c && (f.domain === 'all' || k.domain === f.domain)).length;
+            return (
+              <button key={c} type="button" aria-pressed={f.category === c} className={`byk-family byk-ktag--${dom || 'none'} ${f.category === c ? 'is-on' : ''}`} onClick={() => set({ category: f.category === c ? '' : c })}>
+                <Icon name={DOMAIN_ICON[dom]} size={13} />{c}{n > 0 && <span className="byk-count">{n}</span>}
+              </button>
+            );
+          })}
+        </div>
         <div className="byk-searchbox"><Icon name="search" size={20} />
-          <input type="search" className="byk-input" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Chercher dans les connaissances" aria-label="Chercher dans les connaissances" /></div>
+          <input type="search" className="byk-input" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Chercher dans les savoirs" aria-label="Chercher dans les savoirs" /></div>
         <div className="byk-filters">
           <select className="byk-input" aria-label="Catégorie" value={f.category} onChange={(e) => set({ category: e.target.value })}>
             <option value="">Toutes catégories</option>{categoriesFor(f.domain === 'all' ? '' : f.domain, items).map((c) => <option key={c}>{c}</option>)}</select>
@@ -101,10 +113,10 @@ export function AtlasView() {
             {items.length ? 'Modifie les filtres.' : 'Crée une fiche ci-dessous, ou transforme une note utile depuis la fiche d’une tâche.'}
           </EmptyState>
         )}
-        <ul className="byk-plain">{shown.map((k) => <KnowledgeRow key={k.id} k={k} today={today} onOpen={() => nav(`/connaissances/${k.id}`)} />)}</ul>
+        <ul className="byk-plain">{shown.map((k) => <KnowledgeRow key={k.id} k={k} today={today} onOpen={() => nav(`/savoirs/${k.id}`)} />)}</ul>
       </div>
       <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => setCreating(true)}><Icon name="plus" size={20} />Nouvelle connaissance</button></div>
-      {creating && <KnowledgeDialog heading="Nouvelle connaissance" initial={{ title: '', domain: f.domain === 'all' ? '' : f.domain, category: f.category }} onClose={() => setCreating(false)} onCreated={(k) => nav(`/connaissances/${k.id}`)} />}
+      {creating && <KnowledgeDialog heading="Nouvelle connaissance" initial={{ title: '', domain: f.domain === 'all' ? '' : f.domain, category: f.category }} onClose={() => setCreating(false)} onCreated={(k) => nav(`/savoirs/${k.id}`)} />}
     </div>
   );
 }

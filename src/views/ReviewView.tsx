@@ -32,7 +32,7 @@ export function ReviewView() {
   const section = (title: string, list: Knowledge[], cls = '') => list.length > 0 && (
     <section className="byk-section">
       <h2 className={`byk-section__title ${cls}`}>{title} <span className="byk-count">{list.length}</span></h2>
-      <ul className="byk-plain">{list.map((k) => <KnowledgeRow key={k.id} k={k} today={today} onOpen={() => nav(`/connaissances/${k.id}`)} />)}</ul>
+      <ul className="byk-plain">{list.map((k) => <KnowledgeRow key={k.id} k={k} today={today} onOpen={() => nav(`/savoirs/${k.id}`)} />)}</ul>
     </section>
   );
 
@@ -44,7 +44,7 @@ export function ReviewView() {
             <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Réviser</span></h1>
             <p className="byk-viewhead__date">Rappel actif · J+1, J+3, J+7, J+14, J+30 après l'apprentissage</p>
           </div>
-          <div className="byk-viewhead__tools"><button type="button" className="byk-btn byk-btn--ghost" onClick={() => nav('/connaissances')}><Icon name="atlas" size={20} />Connaissances</button></div>
+          <div className="byk-viewhead__tools"><button type="button" className="byk-btn byk-btn--ghost" onClick={() => nav('/savoirs')}><Icon name="savoirs" size={20} />Savoirs</button></div>
         </div>
       </header>
       <div className="byk-page">
@@ -157,7 +157,7 @@ function ReviewSession({ ids, onExit }: { ids: string[]; onExit: () => void }) {
                       <button type="button" className="byk-btn" onClick={() => setConfirmRestart(false)}>Garder le cycle actuel</button></div>}
               </>}
               <div className="byk-session__actions">
-                <button type="button" className="byk-btn" onClick={() => nav(`/connaissances/${k.id}`)}>Ouvrir la fiche</button>
+                <button type="button" className="byk-btn" onClick={() => nav(`/savoirs/${k.id}`)}>Ouvrir la fiche</button>
                 <button type="button" className="byk-btn byk-btn--accent" onClick={next}>{i + 1 < ids.length ? 'Suivante' : 'Terminer'}<Icon name="arrow-right" size={20} /></button>
               </div>
             </div>

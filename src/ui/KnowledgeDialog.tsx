@@ -25,7 +25,7 @@ export function KnowledgeDialog({ initial, heading, onClose, onCreated }: { init
   const submit = async () => {
     if (!d.title.trim()) { toast('Donne un titre à la connaissance.'); return; }
     const k = await createKnowledge({ ...d, tags: [...new Set(tags.split(/[\s,]+/).map((x) => x.replace(/^#/, '').toLowerCase()).filter(Boolean))] }, today, review);
-    toast(review ? `Fiche créée. Première révision ${longDay(k.review.next!).toLowerCase()}.` : 'Fiche ajoutée aux connaissances.');
+    toast(review ? `Fiche créée. Première révision ${longDay(k.review.next!).toLowerCase()}.` : 'Fiche ajoutée aux savoirs.');
     onCreated?.(k);
     onClose();
   };
@@ -42,7 +42,7 @@ export function KnowledgeDialog({ initial, heading, onClose, onCreated }: { init
         <label className="byk-field byk-grow"><span className="byk-field__label">Domaine</span>
           <select className="byk-input" value={d.domain ?? ''} onChange={(e) => set({ domain: e.target.value as AtlasDomain })}>
             <option value="">À classer</option>
-            {DOMAINS.map((x) => <option key={x.key} value={x.key}>{x.label} — {x.hint}</option>)}
+            {DOMAINS.map((x) => <option key={x.key} value={x.key}>{x.label} — {x.hint.split(' :')[0]}</option>)}
           </select></label>
         <label className="byk-field byk-grow"><span className="byk-field__label">Catégorie</span>
           <input className="byk-input" list="byk-cats" value={d.category ?? ''} onChange={(e) => set({ category: e.target.value })} placeholder="Choisir ou créer" />

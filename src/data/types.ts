@@ -47,6 +47,11 @@ export interface Task {
   completedAt: string | null;
   postpones: Postpone[];
   deletedAt: string | null;      // corbeille
+  /** Planner : heure de début « HH:MM » (fuseau configuré) et durée en minutes. Absents = tâche sans horaire. */
+  startTime?: string | null;
+  durationMin?: number | null;
+  /** Tracker : une tâche récurrente se coche (oui/non) ou se mesure (% d'accomplissement). */
+  trackKind?: TrackKind;
 }
 
 export interface TaskList {
@@ -108,7 +113,7 @@ export interface Note {
 export type SortKey = 'manual' | 'importance' | 'due' | 'created' | 'alpha' | 'myday' | 'status';
 export interface ViewPref { sort: SortKey; showCompleted: boolean }
 
-export type ThemeKey = 'auto' | 'ivory' | 'sage' | 'lavender' | 'graphite' | 'midnight' | 'forest';
+export type ThemeKey = 'auto' | 'beige' | 'white' | 'ivory' | 'sage' | 'lavender' | 'graphite' | 'midnight' | 'forest';
 
 export interface Settings {
   id: 'main';
@@ -340,4 +345,36 @@ export interface Resource {
   order: number;
   createdAt: string;
   updatedAt: string;
+}
+
+
+// ---------- Tracker d'habitudes (3.0) ----------
+export type TrackKind = 'check' | 'measure';
+/** Jours où agir : tous les jours, certains jours de la semaine (0 = dimanche), ou tous les N jours depuis le début. */
+export type HabitSchedule = { kind: 'daily' } | { kind: 'days'; days: number[] } | { kind: 'every'; n: number };
+
+export interface Habit {
+  id: string;
+  title: string;
+  icon: string;          // émoji facultatif
+  tone: string;          // clé de couleur
+  kind: TrackKind;
+  schedule: HabitSchedule;
+  start: string;         // AAAA-MM-JJ : aucun jour n'est attendu avant
+  archived: boolean;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Pointage d'un jour pour une habitude (clé = id) ou une série de tâches récurrentes (clé = « s:seriesId »).
+ * value : pourcentage d'accomplissement (100 = fait ; 0 = explicitement non fait).
+ */
+export interface TrackLog {
+  id: string;            // `${key}|${date}`
+  key: string;
+  date: string;
+  value: number;
+  at: string;
 }

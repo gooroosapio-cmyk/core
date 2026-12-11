@@ -1,6 +1,9 @@
-# Rapport de tests — v2.4.0
+# Rapport de tests — v3.0.0 (lot A)
 
-## Tests unitaires (`npm test`) — 75/75 réussis
+## Tests unitaires (`npm test`) — 81/81 réussis
+
+### 3.0 — tracker et planner (6)
+- Jour non programmé neutre ; mesure, série et taux ; série récurrente pointée, annulée, mesurée ; grille hebdomadaire ; sauvegarde des habitudes et pointages ; tâches du planner et horaire recopié sur l'occurrence suivante.
 
 ### 2.4 — vues regroupées (1)
 - « En retard » : seules les tâches ouvertes dont l'échéance est passée, sans copie ; une tâche terminée en sort. « Récurrentes » : tâches avec répétition.
@@ -44,7 +47,7 @@ Moteur testé sur IndexedDB simulée (fake-indexeddb) :
 - Tâche de renouvellement liée sans doublon ; décision « Résilier » sans effet automatique ; note hors 1–5 refusée ; confirmation qui termine la tâche.
 - Catégories (renommage propagé, retrait sans suppression), taux datés ; sauvegarde aller-retour et anciennes sauvegardes sans ressources.
 
-## Parcours navigateur (`npm run test:e2e`) — 91/91 réussis (trois passes consécutives)
+## Parcours navigateur (`npm run test:e2e`) — 107/107 réussis
 Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journal : `docs/e2e-last-run.txt`.
 - Image de visualisation chargée par le sélecteur de fichiers : fond fondu de l'en-tête, image réduite en JPEG avant stockage, marquée « En fond », cadrage appliqué, axe sans violation (captures `1280-objectif-image`, `1280-objectif-galerie`, `412-objectifs`).
 - Ouverture sans compte, ajout rapide en rafale (focus conservé), tags.
@@ -56,6 +59,7 @@ Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journa
 - **Audit axe (WCAG 2 A/AA)** sans violation : fiche 412, Ma journée 412, fiche 832, Graphite 1280.
 - Phase 3 : note enrichie (titre, texte, case à cocher, image jointe), aperçu et case cochée ; transformation en connaissance (domaine VALUE, catégorie, question, réponse, J0 = hier) ; badge sur la note ; liste ATLAS « J+1 · aujourd'hui » ; fiche avec frise de 5 étapes ; session de révision en 412 (réponse masquée avant « Afficher la réponse », Maîtrisé → J+3) ; recherche « epargne » trouvant la connaissance.
 - Audit axe supplémentaire : éditeur de note, ATLAS, fiche ATLAS, session de révision.
+- 3.0 lot A : trois habitudes créées (dont « certains jours » et « mesure en % »), pointage, mesure 50 %, jours non programmés neutres sans aucun « manqué », horaire 09:30 + 1 h placé dans le planner, tâches sans horaire listées, thèmes Papier blanc et beige, redirections /atlas et /connaissances vers /savoirs, icônes et familles des Savoirs. Audit axe : tracker 1280 et 412, planner, deux thèmes clairs.
 - Phase 4 (Test C dans le navigateur) : assistant SMART complet, objectif actif, « non calculable » sans tâche, deux listes associées, 0/3 puis 1/3 tâches avec résultat inchangé, mesure à 25 % avec actions inchangées, graphique et tableau des mesures, objectif affiché dans la fiche tâche, catalogue à deux barres en 412, bilan pré-rempli, clôture sans perte de listes, recherche « precaution ». Audit axe : assistant, fiche objectif, catalogue 412, bilan 412.
 - Phase 5 (Tests F et G dans le navigateur) : mot de passe saisi dans le commentaire signalé et création refusée ; ressource créée ; deux actions créées depuis la fiche ; seconde ressource (abonnement mensuel) créée depuis la fiche d'une tâche ; relations dans les deux sens ; abonnement annuel en USD ; synthèse « 12 000 FCFA + 10,00 $US » sans addition, puis total converti de 18 000 FCFA par mois avec un taux saisi ; notification de renouvellement à 3 jours ; tâche de renouvellement sans doublon ; confirmation (prélèvement historisé, tâche terminée) ; évaluation 4/5 « Conserver » ; suppression de la ressource avec tâches conservées ; recherche. Audit axe : formulaire, taux, confirmation, catalogue 1280 et 412, fiche.
 - 2.4 : clic sur le logo → tableau de bord ; 8 indicateurs ; graphique des 14 jours avec info-bulle au survol ; indicateur « En retard » cliquable → vue En retard ; vue Récurrentes depuis la navigation ; 4 espaces en boutons ronds ; pastilles de filtre ≤ 34 px. Audit axe : tableau de bord 1280 et 412, navigation 412.

@@ -12,6 +12,7 @@ import { isDue, MASTERY_LABEL } from '../domain/review';
 import { filterSmart, isLive, myDayEntries } from '../domain/views';
 import { Icon, type IconName } from '../ui/primitives';
 import { DashNav } from '../ui/DashNav';
+import { Measure } from '../ui/Measure';
 import { viewPath } from '../ui/nav';
 
 const pct = (n: number) => `${Math.round(n)} %`;
@@ -173,7 +174,7 @@ function Kpi({ icon, tone, label, value, sub, onClick, meter, alert, trend, smal
     <li>
       <button type="button" className={`byk-kpi byk-tone--${tone} ${alert ? 'is-alert' : ''}`} onClick={onClick}>
         <span className="byk-kpi__top"><span className="byk-kpi__ico" aria-hidden><Icon name={icon} size={18} /></span><span className="byk-kpi__label">{label}</span></span>
-        <span className={`byk-kpi__value ${small ? 'is-small' : ''}`}>{value}</span>
+        <span className={`byk-kpi__value ${small ? 'is-small' : ''}`}><Measure text={value} /></span>
         <span className="byk-kpi__sub">
           {trend !== undefined && trend !== 0 && <span className={`byk-kpi__trend ${trend > 0 ? 'is-up' : 'is-down'}`} aria-hidden>{trend > 0 ? '▲' : '▼'}</span>}
           {sub}

@@ -22,3 +22,21 @@ describe('smoothPath (courbes arrondies)', () => {
     expect(smoothPath([[0, 0], [0, 5], [10, 10]])).not.toMatch(/NaN|Infinity/);
   });
 });
+
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement } from 'react';
+import { Measure } from '../src/ui/Measure';
+
+describe('Measure (unité réduite)', () => {
+  const html = (t: string) => renderToStaticMarkup(createElement(Measure, { text: t }));
+  it('isole l’unité', () => {
+    expect(html('78 kg')).toContain('<span class="byk-unit">');
+    expect(html('350 000 FCFA')).toMatch(/350.000<span class="byk-unit">.FCFA<\/span>/);
+    expect(html('30 %')).toContain('%</span>');
+  });
+  it('laisse intacts les textes sans unité', () => {
+    expect(html('2/3')).not.toContain('byk-unit');
+    expect(html('25,5')).not.toContain('byk-unit');
+    expect(html('Aucune')).toBe('<span>Aucune</span>');
+  });
+});

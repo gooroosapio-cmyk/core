@@ -807,7 +807,7 @@ try {
   await b_saisir('Dépenses', 'Dépenses (par mois)', '350000');
   await b_saisir('Revenus', 'Revenus (par mois)', '500000');
   await b_saisir('Activité physique', 'Activité physique (par semaine) en min', '150');
-  const b_kpiText = await page.locator('.byk-pkpis').textContent();
+  const b_kpiText = (await page.locator('.byk-pkpis').textContent()).replace(/[\s\u00a0\u202f]+/g, ' ');
   check('KPI perso : IMC calculé (78 kg, 175 cm → 25,5)', b_kpiText.includes('25,5'));
   check('KPI perso : taux d’épargne (30 %) et sommeil moyen (7 h)', b_kpiText.includes('30 %') && b_kpiText.includes('7 h'));
   await page.waitForTimeout(800);

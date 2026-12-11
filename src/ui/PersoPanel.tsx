@@ -1,3 +1,4 @@
+import { Measure } from './Measure';
 import { useState } from 'react';
 import { useSettings, useToday } from '../data/hooks';
 import * as P from '../data/perso';
@@ -40,7 +41,7 @@ export function PersoPanel() {
           <li key={k.key} style={{ ['--i' as string]: i }}>
             <button type="button" className="byk-pkpi" onClick={() => setOpen(k.key)} aria-label={`${KPI_LABEL[k.key]} : ${k.value === null ? 'aucune donnée' : fmtKpi(k, k.value)}. ${k.sub}. Ouvrir le détail`}>
               <span className="byk-pkpi__head"><span aria-hidden>{KPI_ICON[k.key]}</span>{KPI_LABEL[k.key]}</span>
-              <span className="byk-pkpi__value">{k.value === null ? '—' : fmtKpi(k, k.value)}</span>
+              <span className="byk-pkpi__value">{k.value === null ? '—' : <Measure text={fmtKpi(k, k.value)} />}</span>
               <span className="byk-pkpi__sub">{k.sub}</span>
               <span className="byk-pkpi__foot">
                 {k.delta !== null && k.delta !== 0 && <span className="byk-pkpi__delta">{k.delta > 0 ? '▲' : '▼'} {k.key === 'expenses' ? fmtMoney(Math.abs(k.delta), k.unit || 'XOF') : nf(Math.abs(k.delta), 2)}{k.key === 'savings' ? ' pt' : ''}</span>}
@@ -69,7 +70,7 @@ function KpiDialog({ k, metrics, onAdd, onClose }: { k: KpiValue; metrics: Metri
   const ref = k.key === 'bmi' ? { value: 25, label: 'Repère 25 (OMS)' } : undefined;
   return (
     <Dialog title={KPI_LABEL[k.key]} onClose={onClose} wide>
-      <p className="byk-pkpi__big">{k.value === null ? 'Aucune donnée' : fmtKpi(k, k.value)} <small>{k.key === 'bmi' && k.value !== null ? bmiBand(k.value) : k.sub}</small></p>
+      <p className="byk-pkpi__big">{k.value === null ? 'Aucune donnée' : <Measure text={fmtKpi(k, k.value)} />} <small>{k.key === 'bmi' && k.value !== null ? bmiBand(k.value) : k.sub}</small></p>
       {k.key === 'bmi' && <p className="byk-muted">IMC = poids (kg) ÷ taille (m)². Indication générale pour l'adulte, pas un avis médical.</p>}
       {k.key === 'savings' && <p className="byk-muted">Taux d'épargne = (revenus − dépenses) ÷ revenus, mois par mois, seulement quand les deux montants sont dans la même devise.</p>}
       <LineChart points={k.points} fmt={(v) => fmtKpi(k, v)} title={`Évolution : ${KPI_LABEL[k.key]}`} refLine={ref} />

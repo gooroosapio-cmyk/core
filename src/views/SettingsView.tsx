@@ -178,7 +178,7 @@ export function SettingsView() {
 
         <section className="byk-set">
           <h2 className="byk-set__title">À propos</h2>
-          <p className="byk-muted">BYAKUGAN {__APP_VERSION__} — Think. Act. Remember. Evolve.<br />Mode local, sans compte. Comptes et synchronisation viendront avec le volet sécurité.</p>
+          <p className="byk-muted">BYAKUGAN {__APP_VERSION__} · <strong>Version pilote</strong> — Think. Act. Remember. Evolve.<br />© {new Date().getFullYear()} BYAKUGAN. Propulsé par gooroo · Patrick Dali. Tous droits réservés.<br />Mode local, sans compte. Comptes et synchronisation viendront avec le volet sécurité.</p>
         </section>
       </div>
 

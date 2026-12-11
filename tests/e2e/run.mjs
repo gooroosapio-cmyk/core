@@ -158,6 +158,8 @@ try {
   await page.goto(`${BASE}/parametres`);
   await page.getByRole('radio', { name: 'Du thème', exact: true }).click();
   await page.getByRole('radio', { name: 'Selon le thème', exact: true }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.accent === 'theme');
+  check('Réglages changés coup sur coup : les deux sont conservés', await page.evaluate(() => document.documentElement.dataset.accent === 'theme'));
   await page.goto(`${BASE}/parametres`);
   await page.getByRole('radio', { name: 'Ivoire', exact: true }).click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'ivory');
@@ -645,6 +647,7 @@ try {
     await page.locator('.byk-trk__card').first().waitFor();
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${SHOTS}/${shot}.png` });
+    check(`Thème ${name} : couleurs secondaires douces (selon le thème)`, await page.evaluate(() => document.documentElement.dataset.tones === 'soft'));
     await axe(page, `thème ${name}`);
   }
   await page.goto(`${BASE}/parametres`);
@@ -867,6 +870,19 @@ try {
   await page.screenshot({ path: `${SHOTS}/412-perso.png` });
   await axe(page, '412-perso');
 
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${BASE}/profil`);
+  await page.locator('.byk-pkpi').first().waitFor();
+  const c_copy = await page.locator('.byk-copy').textContent();
+  check('Copyright : « Propulsé par gooroo · Patrick Dali » et « Version pilote »', /©\s*\d{4} BYAKUGAN/.test(c_copy) && c_copy.includes('Propulsé par gooroo · Patrick Dali') && c_copy.includes('Version pilote'), c_copy);
+  await page.getByRole('button', { name: /^Poids :/ }).click();
+  const c_line = await page.locator('.byk-mchart__line').first().getAttribute('d');
+  check('Courbes arrondies (Bézier) dans les graphiques', /C/.test(c_line) && !/L/.test(c_line), c_line.slice(0, 60));
+  await page.getByRole('dialog', { name: 'Poids' }).getByRole('button', { name: 'Fermer' }).first().click();
+  const c_spark = await page.locator('.byk-spark path').first().getAttribute('d');
+  check('Mini-courbes arrondies', /C/.test(c_spark), c_spark.slice(0, 40));
+  await page.screenshot({ path: `${SHOTS}/1280-profil.png` });
+  await axe(page, 'profil 1280');
   check('Aucune erreur console', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 } catch (e) {

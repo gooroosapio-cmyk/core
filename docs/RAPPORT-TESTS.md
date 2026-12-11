@@ -1,4 +1,4 @@
-# Rapport de tests — v3.3.0 (Écran clair, couleurs secondaires)
+# Rapport de tests — v3.4.0 (version pilote)
 
 ## Tests unitaires (`npm test`) — 89/89 réussis
 
@@ -53,7 +53,9 @@ Moteur testé sur IndexedDB simulée (fake-indexeddb) :
 - Tâche de renouvellement liée sans doublon ; décision « Résilier » sans effet automatique ; note hors 1–5 refusée ; confirmation qui termine la tâche.
 - Catégories (renommage propagé, retrait sans suppression), taux datés ; sauvegarde aller-retour et anciennes sauvegardes sans ressources.
 
-## Parcours navigateur (`npm run test:e2e`) — 153/153 réussis
+## Parcours navigateur (`npm run test:e2e`) — 160/160 réussis
+
+- 3.4 : copyright présent, courbes et mini-courbes en Bézier, Profil (axe), deux réglages successifs conservés, thèmes papier en couleurs douces. Tests unitaires : 92 (dont 3 pour l'arrondi monotone des courbes). Audit : aucune icône manquante dans le sprite, aucune classe CSS orpheline ; script principal 60 Ko gzip + bibliothèques 88 Ko gzip (en cache).
 
 - 3.3 : Écran clair (fond blanc, texture désactivée, couleurs vives par défaut), accent Bleu appliqué, Douces/Vives, accent éclairci en mode sombre ; audits axe : réglages, Ma journée, Tracker et Dash en Écran clair, Graphite en couleurs vives.
 

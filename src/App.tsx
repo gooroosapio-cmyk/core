@@ -17,6 +17,8 @@ import { useGoals } from './data/useGoals';
 import { useHabits, useTrackLogs } from './data/tracker';
 import { dayState, logMap, trackItems } from './domain/tracker';
 import { ListView } from './views/ListView';
+
+const COPY_YEAR = new Date().getFullYear();
 import { MyDay } from './views/MyDay';
 
 const SearchView = lazy(() => import('./views/SearchView').then((m) => ({ default: m.SearchView })));
@@ -372,10 +374,11 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
       </div>
 
       <ul className="byk-sidebar__foot">
-        <li><NavLink to="/profil" className="byk-footlink" title="Profil : mes ressources personnelles"><Icon name="body" size={18} /><span>Profil</span></NavLink></li>
+        <li><NavLink to="/profil" className="byk-footlink" title="Profil : mes ressources personnelles"><Icon name="user" size={18} /><span>Profil</span></NavLink></li>
         <li><NavLink to="/corbeille" className="byk-footlink" title="Corbeille"><Icon name="trash" size={18} /><span>Corbeille</span></NavLink></li>
         <li><NavLink to="/parametres" className="byk-footlink" title="Paramètres"><Icon name="settings" size={18} /><span>Paramètres</span></NavLink></li>
       </ul>
+      <p className="byk-copy"><span>© {COPY_YEAR} BYAKUGAN · <b>Version pilote</b> {__APP_VERSION__}</span><span>Propulsé par gooroo · Patrick Dali</span></p>
       <ListDialogs dialog={dialog} setDialog={setDialog} onCreated={(l) => nav(viewPath.list(l.id))} />
     </nav>
   );

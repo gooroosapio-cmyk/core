@@ -11,10 +11,11 @@ export async function getSettings(): Promise<Settings> {
   const s = await db.settings.get('main');
   return { ...DEFAULT_SETTINGS, ...(s ?? {}), notify: { ...DEFAULT_SETTINGS.notify, ...(s?.notify ?? {}) } };
 }
-export const updateSettings = (patch: Partial<Settings>) => saving(async () => {
+/** Lecture et écriture dans une même transaction : deux réglages changés coup sur coup ne s'écrasent pas. */
+export const updateSettings = (patch: Partial<Settings>) => saving(() => db.transaction('rw', db.settings, async () => {
   const cur = await getSettings();
   await db.settings.put({ ...cur, ...patch, id: 'main' });
-});
+}));
 
 // ---------- Tâches ----------
 

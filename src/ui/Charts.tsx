@@ -16,6 +16,28 @@ function useWidth(min = 240) {
   return [ref, w] as const;
 }
 
+/**
+ * Tracé arrondi (interpolation cubique monotone, Fritsch–Carlson) : la courbe passe par chaque point
+ * et ne dépasse jamais les valeurs réelles entre deux points (pas de bosse inventée).
+ */
+export function smoothPath(pts: [number, number][]): string {
+  const n = pts.length;
+  if (!n) return '';
+  const f = (v: number) => v.toFixed(1);
+  if (n < 3) return pts.map(([x, y], i) => `${i ? 'L' : 'M'}${f(x)},${f(y)}`).join(' ');
+  const dx: number[] = [], m: number[] = [];
+  for (let i = 0; i < n - 1; i++) { dx[i] = pts[i + 1][0] - pts[i][0]; m[i] = dx[i] ? (pts[i + 1][1] - pts[i][1]) / dx[i] : 0; }
+  const t: number[] = [m[0]];
+  for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / m[i - 1] + (dx[i] + 2 * dx[i - 1]) / m[i]);
+  t[n - 1] = m[n - 2];
+  let d = `M${f(pts[0][0])},${f(pts[0][1])}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], h = dx[i] / 3;
+    d += ` C${f(x0 + h)},${f(y0 + t[i] * h)} ${f(x1 - h)},${f(y1 - t[i + 1] * h)} ${f(x1)},${f(y1)}`;
+  }
+  return d;
+}
+
 export interface LinePoint { date: string; value: number; note?: string }
 
 /**
@@ -35,7 +57,7 @@ export function LineChart({ points, fmt, title, refLine, height = 170 }: { point
   const same = daysBetween(d0, points[points.length - 1].date) === 0;
   const x = (i: number) => padL + (same ? i / (points.length - 1) : daysBetween(d0, points[i].date) / total) * (w - padL - padR);
   const y = (v: number) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
-  const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
+  const path = smoothPath(points.map((p, i) => [x(i), y(p.value)]));
   const nearest = (px: number) => points.reduce((b, _p, i) => (Math.abs(x(i) - px) < Math.abs(x(b) - px) ? i : b), 0);
   const h = hover === null ? null : points[hover];
   const last = points[points.length - 1];
@@ -132,6 +154,6 @@ export function Sparkline({ values }: { values: number[] }) {
   const W = 96, H = 28;
   let lo = Math.min(...values), hi = Math.max(...values);
   if (lo === hi) { lo -= 1; hi += 1; }
-  const d = values.map((v, i) => `${i ? 'L' : 'M'}${((i / (values.length - 1)) * (W - 4) + 2).toFixed(1)},${(2 + (1 - (v - lo) / (hi - lo)) * (H - 4)).toFixed(1)}`).join(' ');
+  const d = smoothPath(values.map((v, i) => [(i / (values.length - 1)) * (W - 4) + 2, 2 + (1 - (v - lo) / (hi - lo)) * (H - 4)]));
   return <svg className="byk-spark" width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden><path d={d} className="byk-draw" pathLength={1} /></svg>;
 }

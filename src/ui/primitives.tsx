@@ -6,7 +6,7 @@ export type IconName =
   | 'chevron-down' | 'chevron-right' | 'clock' | 'close' | 'copy' | 'download' | 'edit' | 'error' | 'eye' | 'eye-off'
   | 'filter' | 'grip' | 'help' | 'ideas' | 'inbox' | 'info' | 'layers' | 'link' | 'more' | 'moon' | 'plus' | 'repeat'
   | 'restore' | 'save' | 'search' | 'settings' | 'sort' | 'star' | 'sun' | 'trash' | 'upload' | 'warning' | 'decision'
-  | 'quote' | 'offline' | 'evolution' | 'attachment' | 'atlas' | 'brain' | 'graph' | 'source' | 'play' | 'pause' | 'target' | 'vision' | 'wallet' | 'business' | 'source' | 'lock' | 'sync' | 'dashboard' | 'fold' | 'unfold' | 'list' | 'overdue' | 'body' | 'globe' | 'coins' | 'savoirs' | 'tracker' | 'journal' | 'planner' | 'flame' | 'images';
+  | 'quote' | 'offline' | 'evolution' | 'attachment' | 'atlas' | 'brain' | 'graph' | 'source' | 'play' | 'pause' | 'target' | 'vision' | 'wallet' | 'business' | 'source' | 'lock' | 'sync' | 'dashboard' | 'fold' | 'unfold' | 'list' | 'overdue' | 'body' | 'globe' | 'coins' | 'savoirs' | 'tracker' | 'journal' | 'planner' | 'flame' | 'images' | 'user';
 
 /** Icône du jeu BYAKUGAN (sprite SVG injecté une fois). */
 export function Icon({ name, size = 24, label, className }: { name: IconName; size?: number; label?: string; className?: string }) {

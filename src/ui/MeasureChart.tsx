@@ -1,3 +1,4 @@
+import { smoothPath } from './Charts';
 import { useEffect, useRef, useState } from 'react';
 import type { Goal, GoalMeasure } from '../data/types';
 import { daysBetween } from '../domain/dates';
@@ -38,7 +39,7 @@ export function MeasureChart({ goal, measures }: { goal: Goal; measures: GoalMea
   const sameDay = daysBetween(d0, pts[pts.length - 1].date) === 0;
   const xAt = (i: number) => padL + (sameDay ? i / (pts.length - 1) : daysBetween(d0, pts[i].date) / total) * (w - padL - padR);
   const y = (v: number) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
-  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${xAt(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
+  const path = smoothPath(pts.map((p, i) => [xAt(i), y(p.value)]));
   const h = hover === null ? null : pts[hover];
   const nearest = (px: number) => pts.reduce((best, _p, i) => (Math.abs(xAt(i) - px) < Math.abs(xAt(best) - px) ? i : best), 0);
   const targetLabel = goal.target !== null ? `Cible ${fmtValue(goal.target, goal)}` : '';

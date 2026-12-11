@@ -5,6 +5,14 @@ import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  build: {
+    rollupOptions: {
+      output: {
+        // Bibliothèques dans un fichier stable : il reste en cache d'une version à l'autre.
+        manualChunks: (id: string) => (/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|@remix-run|dexie|dexie-react-hooks)\//.test(id) ? 'vendor' : undefined),
+      },
+    },
+  },
   plugins: [
     react(),
     VitePWA({

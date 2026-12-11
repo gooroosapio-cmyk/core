@@ -1,6 +1,15 @@
 # Fonctionnalités, limites et suite
 
-## Disponible (v3.3.0)
+## Disponible (v3.4.0 — version pilote)
+
+- **Courbes arrondies** : toutes les courbes (graphiques, KPI, mesures d'objectifs, mini-courbes) sont lissées par interpolation monotone. La courbe passe par chaque valeur et n'invente jamais de bosse entre deux points.
+- **Lisibilité** : lignes, filets et fonds de page un peu plus marqués, dans tous les thèmes.
+- **Icône Profil** : silhouette dans un cercle.
+- **Copyright** dans la navigation et dans Paramètres › À propos : « © BYAKUGAN · Version pilote · Propulsé par gooroo · Patrick Dali ».
+- **Fiabilité** : deux réglages changés coup sur coup ne s'écrasent plus (écriture atomique).
+- **Performance** : bibliothèques dans un fichier séparé, gardé en cache d'une version à l'autre ; 29 règles CSS inutilisées supprimées.
+
+## v3.3.0
 
 - **Thème Écran clair (blanc)** : même mise en page, sur un fond blanc pur, sans grain de papier ni teinte beige. Encre presque noire et gris neutres.
 - **Couleurs secondaires** (Paramètres › Apparence) : Selon le thème (vives en Écran clair, douces sur papier), Douces ou Vives. Elles s'appliquent aux espaces, aux listes, au tracker et aux pastilles.

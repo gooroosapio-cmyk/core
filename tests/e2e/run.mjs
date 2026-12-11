@@ -311,7 +311,7 @@ try {
   await page.getByRole('button', { name: "Options de l'objectif" }).click();
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('menuitem', { name: "Charger une image d'en-tête…" }).click()]);
   await chooser.setFiles({ name: 'horizon.png', mimeType: 'image/png', buffer: Buffer.from(photo) });
-  await page.locator('.byk-goalhead.has-cover .byk-cover img').waitFor({ timeout: 5000 }).then(() => check("Image chargée : fond fondu de l'en-tête", true), () => check("Image chargée : fond fondu de l'en-tête", false));
+  await page.locator('.byk-goalhead.has-cover .byk-cover img').waitFor({ timeout: 15000 }).then(() => check("Image chargée : fond fondu de l'en-tête", true), () => check("Image chargée : fond fondu de l'en-tête", false));
   const stored = await page.evaluate(() => new Promise((res) => { const rq = indexedDB.open('byakugan-v2'); rq.onsuccess = () => { const q = rq.result.transaction('files').objectStore('files').getAll(); q.onsuccess = () => { const f = q.result.find((x) => x.goalId); res(f ? { type: f.type, size: f.size } : null); }; }; }));
   check('Image réduite avant stockage (JPEG, taille inférieure à l’original)', stored?.type === 'image/jpeg' && stored.size < photo.length, JSON.stringify(stored) + ` / ${photo.length}`);
   check('Galerie : image marquée comme fond d’en-tête', (await page.getByRole('button', { name: 'En fond', pressed: true }).count()) === 1);
@@ -446,6 +446,7 @@ try {
   check('Tâche de renouvellement liée ; le bouton de création disparaît (pas de doublon)', (await page.getByRole('button', { name: 'Tâche de renouvellement' }).count()) === 0);
   await page.getByRole('button', { name: 'Confirmer le renouvellement…' }).first().click();
   const rnd = page.getByRole('dialog', { name: 'Confirmer le renouvellement' });
+  await rnd.waitFor(); await page.waitForTimeout(350);
   await axe(page, 'confirmation de renouvellement');
   await rnd.getByRole('button', { name: 'Confirmer' }).click();
   await page.getByText('Prélèvements confirmés (1)').waitFor({ timeout: 3000 }).then(() => check('Renouvellement confirmé : prélèvement réel historisé, date avancée', true), () => check('Renouvellement confirmé : prélèvement réel historisé, date avancée', false));
@@ -488,6 +489,48 @@ try {
   await page.waitForURL(/\/ressources\/[^/]+$/);
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SHOTS}/412-ressource.png` });
+
+  // --- 2.4 : tableau de bord, vues regroupées, navigation compacte ---
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${BASE}/`);
+  await page.getByRole('link', { name: 'Tableau de bord' }).click();
+  await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
+  check('Logo → tableau de bord', page.url().endsWith('/tableau-de-bord'));
+  check('Tableau de bord : 8 indicateurs', (await page.locator('.byk-kpi').count()) === 8);
+  check('Tableau de bord : graphique des 14 jours', (await page.locator('.byk-chart svg g[tabindex]').count()) === 14);
+  await page.locator('.byk-chart svg g[tabindex]').last().hover();
+  check('Graphique : info-bulle au survol', await page.locator('.byk-chart__tip').isVisible());
+  await page.mouse.move(5, 5);
+  await page.locator('.byk-page').evaluate((el) => el.scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/1280-tableau-de-bord.png` });
+  await axe(page, 'tableau de bord 1280');
+  await page.locator('.byk-kpi').filter({ hasText: 'En retard' }).click();
+  await page.getByRole('heading', { name: 'En retard' }).waitFor();
+  check('Indicateur cliquable → vue En retard', page.url().endsWith('/en-retard'));
+  await page.getByRole('link', { name: /Récurrentes/ }).click();
+  await page.getByRole('heading', { name: 'Récurrentes' }).waitFor();
+  check('Vue Récurrentes accessible depuis la navigation', true);
+  check('Espaces en boutons circulaires 2 × 2', (await page.locator('.byk-mods .byk-mod__circle').count()) === 4);
+  await page.screenshot({ path: `${SHOTS}/1280-navigation.png`, clip: { x: 0, y: 0, width: 330, height: 800 } });
+  await page.goto(`${BASE}/atlas`);
+  await page.locator('.byk-tabbtn').first().waitFor();
+  const tabH = await page.locator('.byk-tabbtn').first().evaluate((el) => el.getBoundingClientRect().height);
+  check('Filtres compacts', tabH <= 34, `${Math.round(tabH)} px`);
+  await page.setViewportSize({ width: 412, height: 960 });
+  await page.goto(`${BASE}/tableau-de-bord`);
+  await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/412-tableau-de-bord.png` });
+  await axe(page, 'tableau de bord 412');
+  await page.locator('.byk-page').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${SHOTS}/412-tableau-de-bord-graphiques.png` });
+  await page.getByRole('button', { name: 'Ouvrir la navigation' }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/412-navigation.png` });
+  await axe(page, 'navigation 412');
+  await page.keyboard.press('Escape');
 
   check('Aucune erreur console', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

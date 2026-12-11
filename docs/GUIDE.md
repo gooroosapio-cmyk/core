@@ -5,6 +5,14 @@
 2. Sur le Fold7, menu du navigateur › **Ajouter à l'écran d'accueil** : l'application s'ouvre alors en plein écran et fonctionne hors ligne.
 3. Dans **Ma journée**, tape une tâche puis Entrée. Le champ reste actif pour enchaîner. Un `#mot` dans le titre devient un tag.
 
+## Tableau de bord
+Touche le logo BYAKUGAN en haut de la navigation. Chaque indicateur est cliquable et ouvre la vue correspondante. Survole ou parcours au clavier le graphique des 14 jours pour lire chaque valeur.
+
+## Navigation
+- **Tâches** : tuiles Ma journée, Important, Planifié, En retard, Récurrentes, Toutes, Tâches, Terminées.
+- **Espaces** : boutons ronds Objectifs, Ressources, ATLAS, Réviser (une pastille signale un renouvellement proche ou des révisions dues).
+- **Mes listes** : le bouton « couches » groupe ou dégroupe les listes ; le bouton à flèches replie ou déplie tous les groupes ; « + » crée une liste ou un groupe.
+
 ## Ma journée
 - **Suggestions** (ampoule) : tâches non terminées hier, échéances du jour, retards, importantes, récurrentes, récentes. Coche puis ajoute ; rien n'est ajouté sans toi.
 - **Arbitrage du soir** : à 21 h par défaut (réglable), un bandeau propose de décider du sort des tâches non faites : reporter à demain ou à une date, retirer, terminer, annuler. Toujours accessible par **⋯ › Arbitrer la journée**.

@@ -28,6 +28,7 @@ const GoalsView = lazy(() => import('./views/GoalsView').then((m) => ({ default:
 const GoalView = lazy(() => import('./views/GoalView').then((m) => ({ default: m.GoalView })));
 const ResourcesView = lazy(() => import('./views/ResourcesView').then((m) => ({ default: m.ResourcesView })));
 const ResourceView = lazy(() => import('./views/ResourceView').then((m) => ({ default: m.ResourceView })));
+const DashboardView = lazy(() => import('./views/DashboardView').then((m) => ({ default: m.DashboardView })));
 const NotificationsView = lazy(() => import('./views/NotificationsView').then((m) => ({ default: m.NotificationsView })));
 
 export type Layout = 'narrow' | 'medium' | 'wide';
@@ -77,6 +78,9 @@ export function App() {
             <Route path="/" element={<MyDay />} />
             <Route path="/important" element={<ListView kind="important" />} />
             <Route path="/planifie" element={<ListView kind="planned" />} />
+            <Route path="/en-retard" element={<ListView kind="overdue" />} />
+            <Route path="/recurrentes" element={<ListView kind="recurring" />} />
+            <Route path="/tableau-de-bord" element={<DashboardView />} />
             <Route path="/taches" element={<ListView kind="tasks" />} />
             <Route path="/toutes" element={<ListView kind="all" />} />
             <Route path="/terminees" element={<ListView kind="completed" />} />
@@ -162,14 +166,21 @@ function TopBar({ onMenu }: { onMenu?: () => void }) {
   );
 }
 
-const SMART: { key: keyof typeof viewPath; label: string; icon: IconName }[] = [
-  { key: 'myday', label: 'Ma journée', icon: 'sun' },
-  { key: 'important', label: 'Important', icon: 'star' },
-  { key: 'planned', label: 'Planifié', icon: 'calendar' },
-  { key: 'all', label: 'Toutes', icon: 'layers' },
-  { key: 'completed', label: 'Terminées', icon: 'check-double' },
-  { key: 'tasks', label: 'Tâches', icon: 'inbox' },
+type SmartKey = Exclude<keyof typeof viewPath, 'list'>;
+/** Vues de tâches, regroupées en tuiles compactes (2 colonnes). */
+const SMART: { key: SmartKey; label: string; icon: IconName; tone?: string }[] = [
+  { key: 'myday', label: 'Ma journée', icon: 'sun', tone: 'lin' },
+  { key: 'important', label: 'Important', icon: 'star', tone: 'rose' },
+  { key: 'planned', label: 'Planifié', icon: 'calendar', tone: 'ciel' },
+  { key: 'overdue', label: 'En retard', icon: 'overdue', tone: 'late' },
+  { key: 'recurring', label: 'Récurrentes', icon: 'repeat', tone: 'sauge' },
+  { key: 'all', label: 'Toutes', icon: 'layers', tone: 'lavande' },
+  { key: 'tasks', label: 'Tâches', icon: 'inbox', tone: 'graphite' },
+  { key: 'completed', label: 'Terminées', icon: 'check-double', tone: 'sauge' },
 ];
+
+const GROUPED_KEY = 'byk-nav-grouped';
+const readGrouped = () => { try { return localStorage.getItem(GROUPED_KEY) !== '0'; } catch { return true; } };
 
 function Sidebar({ onClose }: { onClose?: () => void }) {
   const tasks = useTasks();
@@ -180,6 +191,8 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const nav = useNavigate();
   const [dialog, setDialog] = useState<ListDialog>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [grouped, setGroupedState] = useState(readGrouped);
+  const setGrouped = (v: boolean) => { setGroupedState(v); try { localStorage.setItem(GROUPED_KEY, v ? '1' : '0'); } catch { /* stockage indisponible */ } };
   const ref = useRef<HTMLElement>(null);
   useEffect(() => { if (onClose) ref.current?.querySelector<HTMLElement>('a, button')?.focus(); }, [onClose]);
   useEffect(() => {
@@ -199,23 +212,24 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const liveIds = new Set(lists.filter((l) => !l.archived).map((l) => l.id));
   const live = tasks.filter(isLive);
   const myDayIds = new Set(myDayEntries(days, today).map((e) => e.taskId));
-  const counts: Record<string, number> = {
+  const todo = (k: Exclude<SmartKey, 'myday'>) => filterSmart(k, tasks, SYSTEM_LIST_ID, liveIds, today).filter((t) => t.status === 'todo').length;
+  const counts: Record<SmartKey, number> = {
     myday: live.filter((t) => t.status === 'todo' && myDayIds.has(t.id)).length,
-    important: filterSmart('important', tasks, SYSTEM_LIST_ID, liveIds).length,
-    planned: filterSmart('planned', tasks, SYSTEM_LIST_ID, liveIds).length,
-    all: filterSmart('all', tasks, SYSTEM_LIST_ID, liveIds).filter((t) => t.status === 'todo').length,
-    completed: 0,
-    tasks: live.filter((t) => t.listId === SYSTEM_LIST_ID && t.status === 'todo').length,
+    important: todo('important'), planned: todo('planned'), overdue: todo('overdue'), recurring: todo('recurring'),
+    all: todo('all'), completed: 0, tasks: todo('tasks'),
   };
   const openCount = (id: string) => live.filter((t) => t.listId === id && t.status === 'todo').length;
   const userLists = lists.filter((l) => l.id !== SYSTEM_LIST_ID && !l.system);
   const active = userLists.filter((l) => !l.archived);
   const archived = userLists.filter((l) => l.archived);
+  const liveGroups = groups.filter((g) => !g.archived);
+  const anyOpen = liveGroups.some((g) => !g.collapsed);
+  const foldAll = (collapsed: boolean) => { for (const g of liveGroups) if (!!g.collapsed !== collapsed) void A.updateGroup(g.id, { collapsed }); };
 
   const listLink = (l: TaskList) => (
     <li key={l.id} className="byk-nav__row">
-      <NavLink to={viewPath.list(l.id)} className={`byk-nav__item byk-tab byk-accent--${l.color || 'none'}`}>
-        <span className="byk-nav__ico" aria-hidden>{l.icon || <Icon name="inbox" size={20} />}</span>
+      <NavLink to={viewPath.list(l.id)} className={`byk-nav__item byk-nav__item--list byk-tab byk-accent--${l.color || 'none'}`}>
+        <span className="byk-nav__ico" aria-hidden>{l.icon || <Icon name="list" size={18} />}</span>
         <span className="byk-nav__label">{l.title}</span>
         {openCount(l.id) > 0 && <span className="byk-count">{openCount(l.id)}</span>}
       </NavLink>
@@ -223,70 +237,116 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
     </li>
   );
 
+  const MODULES: { to: string; label: string; icon: IconName; tone: string; count: number; badge?: number; badgeTitle?: string }[] = [
+    { to: '/objectifs', label: 'Objectifs', icon: 'target', tone: 'lavande', count: goalsCount },
+    { to: '/ressources', label: 'Ressources', icon: 'wallet', tone: 'lin', count: resCount, badge: renewSoon, badgeTitle: 'Renouvellements dans les 7 jours' },
+    { to: '/atlas', label: 'ATLAS', icon: 'atlas', tone: 'sauge', count: knowledgeCount },
+    { to: '/reviser', label: 'Réviser', icon: 'brain', tone: 'rose', count: 0, badge: reviewDue, badgeTitle: 'Révisions dues' },
+  ];
+
   return (
     <nav ref={ref} className="byk-sidebar" aria-label="Navigation principale">
       <div className="byk-sidebar__brand">
-        <img src="/brand/logo-mark.svg" alt="" width="32" height="32" className="byk-logo" />
-        <span className="byk-wordmark">BYAKUGAN</span>
+        <NavLink to="/tableau-de-bord" className="byk-brand" aria-label="Tableau de bord" title="Ouvrir le tableau de bord">
+          <img src="/brand/logo-mark.svg" alt="" width="32" height="32" className="byk-logo" />
+          <span className="byk-wordmark">BYAKUGAN</span>
+          <Icon name="dashboard" size={16} className="byk-brand__hint" />
+        </NavLink>
         {onClose && <IconButton icon="close" label="Fermer la navigation" onClick={onClose} className="byk-sidebar__close" />}
       </div>
-      <ul className="byk-nav">
+
+      <p className="byk-navhead" id="byk-nav-views">Tâches</p>
+      <ul className="byk-tiles" aria-labelledby="byk-nav-views">
         {SMART.map((s) => (
-          <li key={s.key} className={`byk-nav__row ${s.key === 'tasks' ? 'byk-nav__row--sep' : ''}`}>
-            <NavLink end to={viewPath[s.key] as string} className="byk-nav__item">
-              <span className="byk-nav__ico" aria-hidden><Icon name={s.icon} size={20} /></span>
-              <span className="byk-nav__label">{s.label}</span>
-              {counts[s.key] > 0 && <span className="byk-count">{counts[s.key]}</span>}
+          <li key={s.key}>
+            <NavLink end to={viewPath[s.key]} className={`byk-tile byk-tone--${s.tone}`} title={s.label}>
+              <span className="byk-tile__ico" aria-hidden><Icon name={s.icon} size={16} /></span>
+              <span className="byk-tile__label">{s.label}</span>
+              {counts[s.key] > 0 && <span className={`byk-tile__count ${s.key === 'overdue' ? 'is-late' : ''}`}>{counts[s.key]}</span>}
             </NavLink>
           </li>
         ))}
       </ul>
 
-      <ul className="byk-nav byk-nav--atlas">
-        <li className="byk-nav__row"><NavLink to="/objectifs" end={false} className={({ isActive }) => `byk-nav__item ${isActive ? 'active' : ''}`}><span className="byk-nav__ico" aria-hidden><Icon name="target" size={20} /></span><span className="byk-nav__label">Objectifs</span>{goalsCount > 0 && <span className="byk-count">{goalsCount}</span>}</NavLink></li>
-        <li className="byk-nav__row"><NavLink to="/ressources" end={false} className={({ isActive }) => `byk-nav__item ${isActive ? 'active' : ''}`}><span className="byk-nav__ico" aria-hidden><Icon name="wallet" size={20} /></span><span className="byk-nav__label">Ressources</span>{renewSoon > 0 ? <span className="byk-badge" title="Renouvellements dans les 7 jours">{renewSoon}</span> : resCount > 0 && <span className="byk-count">{resCount}</span>}</NavLink></li>
-        <li className="byk-nav__row"><NavLink to="/atlas" end={false} className={({ isActive }) => `byk-nav__item ${isActive ? 'active' : ''}`}><span className="byk-nav__ico" aria-hidden><Icon name="atlas" size={20} /></span><span className="byk-nav__label">ATLAS</span>{knowledgeCount > 0 && <span className="byk-count">{knowledgeCount}</span>}</NavLink></li>
-        <li className="byk-nav__row"><NavLink to="/reviser" className="byk-nav__item"><span className="byk-nav__ico" aria-hidden><Icon name="brain" size={20} /></span><span className="byk-nav__label">Réviser</span>{reviewDue > 0 && <span className="byk-badge">{reviewDue}</span>}</NavLink></li>
+      <ul className="byk-mods" aria-label="Espaces">
+        {MODULES.map((m) => (
+          <li key={m.to}>
+            <NavLink to={m.to} className={`byk-mod byk-tone--${m.tone}`} title={m.badge ? `${m.label} · ${m.badge} ${m.badgeTitle?.toLowerCase()}` : m.count ? `${m.label} · ${m.count}` : m.label}>
+              <span className="byk-mod__circle" aria-hidden>
+                <Icon name={m.icon} size={20} />
+                {!!m.badge && <span className="byk-mod__badge">{m.badge > 9 ? '9+' : m.badge}</span>}
+              </span>
+              <span className="byk-mod__label">{m.label}{!!m.badge && <span className="byk-sr"> ({m.badge} {m.badgeTitle?.toLowerCase()})</span>}</span>
+              {m.count > 0 && <span className="byk-sr"> ({m.count})</span>}
+            </NavLink>
+          </li>
+        ))}
       </ul>
 
+      <div className="byk-listhead">
+        <p className="byk-navhead">Mes listes</p>
+        <span className="byk-listhead__tools">
+          {liveGroups.length > 0 && (
+            <button type="button" className="byk-iconbtn byk-miniBtn" aria-pressed={grouped} aria-label={grouped ? 'Dégrouper les listes' : 'Grouper les listes'} title={grouped ? 'Dégrouper : une seule liste continue' : 'Grouper : afficher les groupes'} onClick={() => setGrouped(!grouped)}>
+              <Icon name="layers" size={16} />
+            </button>
+          )}
+          {grouped && liveGroups.length > 0 && (
+            <button type="button" className="byk-iconbtn byk-miniBtn" aria-label={anyOpen ? 'Replier tous les groupes' : 'Déplier tous les groupes'} title={anyOpen ? 'Tout replier' : 'Tout déplier'} onClick={() => foldAll(anyOpen)}>
+              <Icon name={anyOpen ? 'fold' : 'unfold'} size={16} />
+            </button>
+          )}
+          <Menu label="Nouveau…" icon="plus" className="byk-miniBtn" items={[
+            { label: 'Nouvelle liste', icon: 'list', onSelect: () => setDialog({ kind: 'new-list', groupId: null }) },
+            { label: 'Nouveau groupe de listes', icon: 'layers', onSelect: () => setDialog({ kind: 'new-group' }) },
+          ]} />
+        </span>
+      </div>
+
       <div className="byk-sidebar__lists">
-        <ul className="byk-nav">{active.filter((l) => !l.groupId || !groups.some((g) => g.id === l.groupId)).map(listLink)}</ul>
-        {groups.filter((g) => !g.archived).map((g) => {
-          const inGroup = active.filter((l) => l.groupId === g.id);
-          return (
-            <section key={g.id} className="byk-group">
-              <div className="byk-group__head">
-                <button type="button" className="byk-group__toggle" aria-expanded={!g.collapsed} onClick={() => void A.updateGroup(g.id, { collapsed: !g.collapsed })}>
-                  <Icon name={g.collapsed ? 'chevron-right' : 'chevron-down'} size={18} /><span>{g.title}</span><span className="byk-count">{inGroup.length}</span>
-                </button>
-                <Menu label={`Options du groupe ${g.title}`} className="byk-nav__more" items={[
-                  { label: 'Nouvelle liste dans ce groupe', icon: 'plus', onSelect: () => setDialog({ kind: 'new-list', groupId: g.id }) },
-                  { label: 'Renommer le groupe', icon: 'edit', onSelect: () => setDialog({ kind: 'edit-group', group: g }) },
-                  { label: 'Dissoudre le groupe…', icon: 'trash', danger: true, onSelect: () => setDialog({ kind: 'delete-group', group: g }) },
-                ]} />
-              </div>
-              {!g.collapsed && <ul className="byk-nav byk-nav--nested">{inGroup.map(listLink)}{inGroup.length === 0 && <li className="byk-muted byk-group__empty">Groupe vide</li>}</ul>}
-            </section>
-          );
-        })}
+        {grouped ? (
+          <>
+            <ul className="byk-nav">{active.filter((l) => !l.groupId || !liveGroups.some((g) => g.id === l.groupId)).map(listLink)}</ul>
+            {liveGroups.map((g) => {
+              const inGroup = active.filter((l) => l.groupId === g.id);
+              const n = inGroup.reduce((a, l) => a + openCount(l.id), 0);
+              return (
+                <section key={g.id} className="byk-group">
+                  <div className="byk-group__head">
+                    <button type="button" className="byk-group__toggle" aria-expanded={!g.collapsed} onClick={() => void A.updateGroup(g.id, { collapsed: !g.collapsed })}>
+                      <Icon name={g.collapsed ? 'chevron-right' : 'chevron-down'} size={16} /><span className="byk-group__title">{g.title}</span>
+                      <span className="byk-count" title={`${inGroup.length} liste(s), ${n} tâche(s) à faire`}>{inGroup.length}</span>
+                    </button>
+                    <Menu label={`Options du groupe ${g.title}`} className="byk-nav__more" items={[
+                      { label: 'Nouvelle liste dans ce groupe', icon: 'plus', onSelect: () => setDialog({ kind: 'new-list', groupId: g.id }) },
+                      { label: 'Renommer le groupe', icon: 'edit', onSelect: () => setDialog({ kind: 'edit-group', group: g }) },
+                      { label: 'Dissoudre le groupe…', icon: 'trash', danger: true, onSelect: () => setDialog({ kind: 'delete-group', group: g }) },
+                    ]} />
+                  </div>
+                  {!g.collapsed && <ul className="byk-nav byk-nav--nested">{inGroup.map(listLink)}{inGroup.length === 0 && <li className="byk-muted byk-group__empty">Groupe vide</li>}</ul>}
+                </section>
+              );
+            })}
+          </>
+        ) : (
+          <ul className="byk-nav">{[...active].sort((a, b) => a.title.localeCompare(b.title, 'fr')).map(listLink)}</ul>
+        )}
+        {active.length === 0 && <p className="byk-muted byk-group__empty">Aucune liste pour l'instant.</p>}
         {archived.length > 0 && (
           <section className="byk-group">
             <button type="button" className="byk-group__toggle" aria-expanded={showArchived} onClick={() => setShowArchived((s) => !s)}>
-              <Icon name={showArchived ? 'chevron-down' : 'chevron-right'} size={18} /><span>Listes archivées</span><span className="byk-count">{archived.length}</span>
+              <Icon name={showArchived ? 'chevron-down' : 'chevron-right'} size={16} /><span className="byk-group__title">Listes archivées</span><span className="byk-count">{archived.length}</span>
             </button>
             {showArchived && <ul className="byk-nav byk-nav--nested">{archived.map(listLink)}</ul>}
           </section>
         )}
+        <button type="button" className="byk-newlist" onClick={() => setDialog({ kind: 'new-list', groupId: null })}><Icon name="plus" size={16} />Nouvelle liste</button>
       </div>
 
-      <div className="byk-sidebar__new">
-        <button type="button" className="byk-btn byk-btn--ghost" onClick={() => setDialog({ kind: 'new-list', groupId: null })}><Icon name="plus" size={20} />Nouvelle liste</button>
-        <IconButton icon="layers" label="Nouveau groupe de listes" onClick={() => setDialog({ kind: 'new-group' })} />
-      </div>
-      <ul className="byk-nav byk-sidebar__foot">
-        <li className="byk-nav__row"><NavLink to="/historique" className="byk-nav__item"><span className="byk-nav__ico" aria-hidden><Icon name="clock" size={20} /></span><span className="byk-nav__label">Historique</span></NavLink></li>
-        <li className="byk-nav__row"><NavLink to="/corbeille" className="byk-nav__item"><span className="byk-nav__ico" aria-hidden><Icon name="trash" size={20} /></span><span className="byk-nav__label">Corbeille</span></NavLink></li>
-        <li className="byk-nav__row"><NavLink to="/parametres" className="byk-nav__item"><span className="byk-nav__ico" aria-hidden><Icon name="settings" size={20} /></span><span className="byk-nav__label">Paramètres</span></NavLink></li>
+      <ul className="byk-sidebar__foot">
+        <li><NavLink to="/historique" className="byk-footlink" title="Historique"><Icon name="clock" size={18} /><span>Historique</span></NavLink></li>
+        <li><NavLink to="/corbeille" className="byk-footlink" title="Corbeille"><Icon name="trash" size={18} /><span>Corbeille</span></NavLink></li>
+        <li><NavLink to="/parametres" className="byk-footlink" title="Paramètres"><Icon name="settings" size={18} /><span>Paramètres</span></NavLink></li>
       </ul>
       <ListDialogs dialog={dialog} setDialog={setDialog} onCreated={(l) => nav(viewPath.list(l.id))} />
     </nav>

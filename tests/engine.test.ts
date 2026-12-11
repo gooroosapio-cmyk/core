@@ -302,3 +302,21 @@ describe('Notifications internes', () => {
     expect(off).toHaveLength(0);
   });
 });
+
+describe('Vues « En retard » et « Récurrentes » (2.4)', () => {
+  it('regroupe sans copie les tâches en retard et les tâches récurrentes', async () => {
+    const late = await A.createTask('Facture en retard', { dueDate: addDays(D, -2) });
+    const ok = await A.createTask('Échéance demain', { dueDate: addDays(D, 1) });
+    const rec = await A.createTask('Sport', {});
+    await A.setRecurrence(rec, { kind: 'daily', interval: 1, unit: 'day' }, D);
+    const ids = await live();
+    expect(filterSmart('overdue', await all(), SYSTEM_LIST_ID, ids, D).map((x) => x.id)).toEqual([late.id]);
+    // sans date de référence, rien n'est considéré en retard
+    expect(filterSmart('overdue', await all(), SYSTEM_LIST_ID, ids)).toHaveLength(0);
+    expect(filterSmart('recurring', await all(), SYSTEM_LIST_ID, ids).map((x) => x.id)).toEqual([rec.id]);
+    await A.completeTask(late.id, D);
+    expect(filterSmart('overdue', await all(), SYSTEM_LIST_ID, ids, D)).toHaveLength(0);
+    expect(await db.tasks.count()).toBeGreaterThanOrEqual(3);
+    expect(ok.id).toBeTruthy();
+  });
+});

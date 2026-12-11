@@ -77,6 +77,17 @@
 ✓ Test F : suppression de la ressource, tâches conservées
 ✓ Recherche : la ressource est trouvée
 ✓ axe ressources 412
+✓ Logo → tableau de bord
+✓ Tableau de bord : 8 indicateurs
+✓ Tableau de bord : graphique des 14 jours
+✓ Graphique : info-bulle au survol
+✓ axe tableau de bord 1280
+✓ Indicateur cliquable → vue En retard
+✓ Vue Récurrentes accessible depuis la navigation
+✓ Espaces en boutons circulaires 2 × 2
+✓ Filtres compacts — 30 px
+✓ axe tableau de bord 412
+✓ axe navigation 412
 ✓ Aucune erreur console
 
-80/80 vérifications réussies
+91/91 vérifications réussies

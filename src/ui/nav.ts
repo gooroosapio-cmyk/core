@@ -20,6 +20,6 @@ export function useOpenTask() {
 }
 
 export const viewPath = {
-  myday: '/', important: '/important', planned: '/planifie', tasks: '/taches', all: '/toutes', completed: '/terminees',
+  myday: '/', important: '/important', planned: '/planifie', overdue: '/en-retard', recurring: '/recurrentes', tasks: '/taches', all: '/toutes', completed: '/terminees',
   list: (id: string) => `/liste/${id}`,
 } as const;

@@ -14,6 +14,12 @@ import { useGoals } from '../data/useGoals';
 
 type Kind = Exclude<SmartView, 'myday'> | 'list';
 
+const EMPTY: Partial<Record<Kind, [string, string]>> = {
+  important: ['Aucune tâche importante', "Touche l'étoile d'une tâche pour la retrouver ici."],
+  overdue: ['Rien en retard', 'Toutes les échéances passées sont tenues. Belle page !'],
+  recurring: ['Aucune tâche récurrente', 'Donne une répétition à une tâche (fiche → Répéter) pour la retrouver ici.'],
+};
+
 export function ListView({ kind }: { kind: Kind }) {
   const { id: paramId } = useParams();
   const listId = kind === 'list' ? paramId! : kind === 'tasks' ? SYSTEM_LIST_ID : null;
@@ -31,7 +37,7 @@ export function ListView({ kind }: { kind: Kind }) {
 
   const list = listId ? lists.find((l) => l.id === listId) : undefined;
   const prefKey = kind === 'list' ? `list:${listId}` : kind;
-  const pref: ViewPref = Object.assign({ sort: kind === 'planned' ? 'due' : 'manual', showCompleted: true } as ViewPref, settings.viewPrefs[prefKey]);
+  const pref: ViewPref = Object.assign({ sort: kind === 'planned' || kind === 'overdue' ? 'due' : 'manual', showCompleted: true } as ViewPref, settings.viewPrefs[prefKey]);
   const setPref = (p: Partial<ViewPref>) => void A.updateSettings({ viewPrefs: { ...settings.viewPrefs, [prefKey]: { ...pref, ...p } } });
 
   const liveIds = useMemo(() => new Set(lists.filter((l) => !l.archived).map((l) => l.id)), [lists]);
@@ -41,7 +47,7 @@ export function ListView({ kind }: { kind: Kind }) {
 
   if (kind === 'list' && !list && lists.length) return <EmptyState title="Liste introuvable">Elle a peut-être été supprimée.</EmptyState>;
 
-  const base: Task[] = kind === 'list' ? tasks.filter((t) => isLive(t) && t.listId === listId) : filterSmart(kind as Exclude<SmartView, 'myday'>, tasks, SYSTEM_LIST_ID, liveIds);
+  const base: Task[] = kind === 'list' ? tasks.filter((t) => isLive(t) && t.listId === listId) : filterSmart(kind as Exclude<SmartView, 'myday'>, tasks, SYSTEM_LIST_ID, liveIds, today);
   const sorted = sortTasks(base, pref.sort, { myDayIds });
   const openTasks = kind === 'completed' ? [] : sorted.filter((t) => t.status === 'todo' || t.status === 'cancelled');
   const doneTasks = kind === 'completed' ? [...base].sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? '')) : sorted.filter((t) => t.status === 'done');
@@ -89,7 +95,7 @@ export function ListView({ kind }: { kind: Kind }) {
         {(() => { const g = list?.goalId ? goals.find((x) => x.id === list.goalId) : undefined; return g ? (
           <p className="byk-viewhead__goal"><Icon name="target" size={16} />Objectif : <button type="button" className="byk-link" onClick={() => nav(`/objectifs/${g.id}`)}>{g.title}</button></p>
         ) : null; })()}
-        {pref.sort !== 'manual' && kind !== 'completed' && <p className="byk-viewhead__sort">Trié par : {SORT_LABEL[pref.sort].toLowerCase()} · <button type="button" className="byk-link" onClick={() => setPref({ sort: kind === 'planned' ? 'due' : 'manual' })}>réinitialiser</button></p>}
+        {pref.sort !== 'manual' && kind !== 'completed' && <p className="byk-viewhead__sort">Trié par : {SORT_LABEL[pref.sort].toLowerCase()} · <button type="button" className="byk-link" onClick={() => setPref({ sort: kind === 'planned' || kind === 'overdue' ? 'due' : 'manual' })}>réinitialiser</button></p>}
       </header>
 
       <div className="byk-page">
@@ -125,15 +131,15 @@ export function ListView({ kind }: { kind: Kind }) {
               </section>
             )}
             {kind !== 'completed' && openTasks.length === 0 && (
-              <EmptyState title={kind === 'important' ? 'Aucune tâche importante' : 'Page blanche'}>
-                {kind === 'important' ? "Touche l'étoile d'une tâche pour la retrouver ici." : 'Ajoute une première tâche avec le champ ci-dessous.'}
+              <EmptyState title={EMPTY[kind]?.[0] ?? 'Page blanche'}>
+                {EMPTY[kind]?.[1] ?? 'Ajoute une première tâche avec le champ ci-dessous.'}
               </EmptyState>
             )}
           </>
         )}
       </div>
 
-      {kind !== 'completed' && <div className="byk-dock"><QuickAdd opts={quickOpts} placeholder={kind === 'planned' ? "Ajouter une tâche pour aujourd'hui" : kind === 'important' ? 'Ajouter une tâche importante' : 'Ajouter une tâche'} /></div>}
+      {kind !== 'completed' && kind !== 'overdue' && kind !== 'recurring' && <div className="byk-dock"><QuickAdd opts={quickOpts} placeholder={kind === 'planned' ? "Ajouter une tâche pour aujourd'hui" : kind === 'important' ? 'Ajouter une tâche importante' : 'Ajouter une tâche'} /></div>}
       <ListDialogs dialog={dialog} setDialog={setDialog} />
     </div>
   );

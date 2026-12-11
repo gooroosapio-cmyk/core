@@ -1,6 +1,10 @@
 # Fonctionnalités, limites et suite
 
-## Disponible (v2.3.0)
+## Disponible (v2.4.0)
+- **Tableau de bord** (clic sur le logo BYAKUGAN, `/tableau-de-bord`) : 8 indicateurs cliquables (Ma journée, En retard, 7 prochains jours, Terminées sur 7 jours avec tendance, Objectifs en cours et résultat moyen, Révisions dues, Abonnements par mois en FCFA, Maîtrise ATLAS), graphique des tâches terminées sur 14 jours (info-bulle, tableau pour lecteur d'écran), agenda des 7 prochains jours (échéances, objectifs, renouvellements), objectifs (résultat et actions), charge par liste, niveaux de maîtrise ATLAS, abonnements par catégorie. Tout est calculé sur l'appareil.
+- **Navigation compacte** : vues de tâches en tuiles 2 × 4, avec deux nouvelles vues « En retard » (`/en-retard`) et « Récurrentes » (`/recurrentes`) ; espaces Objectifs, Ressources, ATLAS et Réviser en boutons circulaires 2 × 2 avec icônes et couleurs propres ; zone « Mes listes » agrandie, bouton Grouper / Dégrouper (préférence de l'appareil) et Tout replier / Tout déplier.
+- **Filtres allégés** : pastilles arrondies plus petites (30 px sur ordinateur, 36 px au doigt).
+- **Détails de carnet** : pinceau aquarelle derrière les titres, séparateur à fioriture, brin de lavande, rubans adhésifs, grille pointillée sur les cartes, coin corné de la page.
 - Ma journée datée : ajout rapide, ordre manuel, suggestions à règles fixes, arbitrage du soir (bandeau + dialogue, 4 décisions), sections Reportées et Terminées.
 - Listes intelligentes : Important, Planifié (En retard / Aujourd'hui / Demain / Cette semaine / Plus tard + rappels), Toutes, Terminées, Tâches.
 - Listes personnalisées et groupes : icône, couleur d'onglet, description, archivage, duplication, suppression vers la corbeille, ordre.

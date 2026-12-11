@@ -1,8 +1,11 @@
-# Rapport de tests — v2.3.0
+# Rapport de tests — v2.4.0
 
-## Tests unitaires (`npm test`) — 74/74 réussis
+## Tests unitaires (`npm test`) — 75/75 réussis
 
-### Moteur de tâches (22)
+### 2.4 — vues regroupées (1)
+- « En retard » : seules les tâches ouvertes dont l'échéance est passée, sans copie ; une tâche terminée en sort. « Récurrentes » : tâches avec répétition.
+
+### Moteur de tâches (22 + 1)
 Moteur testé sur IndexedDB simulée (fake-indexeddb) :
 - Ma journée datée et changement de jour.
 - Arbitrage : report sans modifier l'échéance, report avec échéance, retirer, terminer, annuler, clôture, arbitrage en attente d'une journée passée.
@@ -41,7 +44,7 @@ Moteur testé sur IndexedDB simulée (fake-indexeddb) :
 - Tâche de renouvellement liée sans doublon ; décision « Résilier » sans effet automatique ; note hors 1–5 refusée ; confirmation qui termine la tâche.
 - Catégories (renommage propagé, retrait sans suppression), taux datés ; sauvegarde aller-retour et anciennes sauvegardes sans ressources.
 
-## Parcours navigateur (`npm run test:e2e`) — 80/80 réussis (deux passes consécutives)
+## Parcours navigateur (`npm run test:e2e`) — 91/91 réussis (trois passes consécutives)
 Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journal : `docs/e2e-last-run.txt`.
 - Image de visualisation chargée par le sélecteur de fichiers : fond fondu de l'en-tête, image réduite en JPEG avant stockage, marquée « En fond », cadrage appliqué, axe sans violation (captures `1280-objectif-image`, `1280-objectif-galerie`, `412-objectifs`).
 - Ouverture sans compte, ajout rapide en rafale (focus conservé), tags.
@@ -55,6 +58,7 @@ Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journa
 - Audit axe supplémentaire : éditeur de note, ATLAS, fiche ATLAS, session de révision.
 - Phase 4 (Test C dans le navigateur) : assistant SMART complet, objectif actif, « non calculable » sans tâche, deux listes associées, 0/3 puis 1/3 tâches avec résultat inchangé, mesure à 25 % avec actions inchangées, graphique et tableau des mesures, objectif affiché dans la fiche tâche, catalogue à deux barres en 412, bilan pré-rempli, clôture sans perte de listes, recherche « precaution ». Audit axe : assistant, fiche objectif, catalogue 412, bilan 412.
 - Phase 5 (Tests F et G dans le navigateur) : mot de passe saisi dans le commentaire signalé et création refusée ; ressource créée ; deux actions créées depuis la fiche ; seconde ressource (abonnement mensuel) créée depuis la fiche d'une tâche ; relations dans les deux sens ; abonnement annuel en USD ; synthèse « 12 000 FCFA + 10,00 $US » sans addition, puis total converti de 18 000 FCFA par mois avec un taux saisi ; notification de renouvellement à 3 jours ; tâche de renouvellement sans doublon ; confirmation (prélèvement historisé, tâche terminée) ; évaluation 4/5 « Conserver » ; suppression de la ressource avec tâches conservées ; recherche. Audit axe : formulaire, taux, confirmation, catalogue 1280 et 412, fiche.
+- 2.4 : clic sur le logo → tableau de bord ; 8 indicateurs ; graphique des 14 jours avec info-bulle au survol ; indicateur « En retard » cliquable → vue En retard ; vue Récurrentes depuis la navigation ; 4 espaces en boutons ronds ; pastilles de filtre ≤ 34 px. Audit axe : tableau de bord 1280 et 412, navigation 412.
 - Aucune erreur console.
 
 ## Défauts trouvés et corrigés pendant les tests
@@ -66,11 +70,13 @@ Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journa
 - **Phase 3 — texte perdu pendant une longue saisie dans une note** : les dialogues replaçaient le focus sur leur premier champ à chaque mise à jour de l'écran (défaut présent depuis la v2.0.0, touchant tous les dialogues). Corrigé. De plus, après un bouton de mise en forme, le curseur est placé en fin de zone au lieu de sélectionner la ligne, et les champs ne sont jamais resynchronisés depuis la base pendant la saisie.
 - Contraste du bouton d'accent et du bouton « Partiellement maîtrisé ». Corrigé.
 - **Phase 5** : message d'erreur du formulaire qui restait affiché après correction ; date de renouvellement répétée deux fois dans la fiche ; libellés de la synthèse coupés en 412. Corrigés.
+- **2.4** : tuiles de navigation qui débordaient sous la couture (colonnes de grille sans `minmax(0, 1fr)`), libellés tronqués (navigation élargie à 296 px, compteurs d'espaces passés en info-bulle), libellé « Abonnements / mois » coupé en 412. Deux vérifications instables du parcours stabilisées (attente de l'animation du dialogue avant l'audit axe, délai de traitement d'image porté à 15 s). Corrigés.
 - **Phase 4** : graphique des mesures jamais redimensionné (affiché d'abord vide) et points empilés quand les mesures tombent le même jour ; titre de l'objectif tronqué dans l'en-tête ; modification des critères pouvant écraser l'état ou l'ordre des listes changés entre-temps. Corrigés.
 
 ## Captures (`docs/screenshots/`)
 412×960 : `412-ma-journee`, `412-fiche`, `412-navigation`, `412-recherche` · 832×750 : `832-ma-journee`, `832-fiche` · 1280×800 : `1280-ivoire`, `1280-graphite`, `1280-suggestions`, `1280-arbitrage`.
 Phase 5 : `1280-ressource-creation`, `1280-ressources`, `1280-ressource`, `412-ressources`, `412-ressource`.
+2.4 : `1280-tableau-de-bord`, `1280-navigation`, `412-tableau-de-bord`, `412-tableau-de-bord-graphiques`, `412-navigation`.
 Phase 4 : `1280-objectif-creation`, `1280-objectif`, `1280-objectif-mesures`, `412-objectifs`, `412-objectif`.
 Phase 3 : `1280-note-enrichie`, `1280-transformer`, `1280-atlas`, `1280-fiche-atlas`, `412-revision-question`, `412-revision-reponse`, `412-atlas`.
 

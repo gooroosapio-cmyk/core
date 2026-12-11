@@ -6,18 +6,20 @@ import { addDays, daysBetween, periodOf, type Period } from './dates';
 export const isLive = (t: Task) => !t.deletedAt && t.status !== 'archived';
 export const isOpen = (t: Task) => isLive(t) && t.status === 'todo';
 
-export type SmartView = 'myday' | 'important' | 'planned' | 'tasks' | 'all' | 'completed';
+export type SmartView = 'myday' | 'important' | 'planned' | 'overdue' | 'recurring' | 'tasks' | 'all' | 'completed';
 
 export const SMART_TITLES: Record<SmartView, string> = {
-  myday: 'Ma journée', important: 'Important', planned: 'Planifié', tasks: 'Tâches', all: 'Toutes les tâches', completed: 'Terminées',
+  myday: 'Ma journée', important: 'Important', planned: 'Planifié', overdue: 'En retard', recurring: 'Récurrentes', tasks: 'Tâches', all: 'Toutes les tâches', completed: 'Terminées',
 };
 
 /** Les listes intelligentes sont des filtres : elles ne contiennent jamais de copie. */
-export function filterSmart(view: Exclude<SmartView, 'myday'>, tasks: Task[], systemListId: string, liveListIds: Set<string>): Task[] {
+export function filterSmart(view: Exclude<SmartView, 'myday'>, tasks: Task[], systemListId: string, liveListIds: Set<string>, today = ''): Task[] {
   const inLiveList = (t: Task) => liveListIds.has(t.listId);
   switch (view) {
     case 'important': return tasks.filter((t) => isLive(t) && t.important && t.status !== 'cancelled' && inLiveList(t));
     case 'planned': return tasks.filter((t) => isOpen(t) && !!t.dueDate && inLiveList(t));
+    case 'overdue': return tasks.filter((t) => isOpen(t) && !!t.dueDate && !!today && t.dueDate < today && inLiveList(t));
+    case 'recurring': return tasks.filter((t) => isLive(t) && !!t.recurrence && t.status !== 'cancelled' && inLiveList(t));
     case 'tasks': return tasks.filter((t) => isLive(t) && t.listId === systemListId);
     case 'all': return tasks.filter((t) => isLive(t) && t.status !== 'cancelled' && inLiveList(t));
     case 'completed': return tasks.filter((t) => !t.deletedAt && t.status === 'done');

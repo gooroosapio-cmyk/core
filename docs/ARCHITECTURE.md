@@ -24,11 +24,12 @@ src/
              TaskKnowledge, GoalWizard, GoalProgress, MeasureChart, GoalImages, GoalResources,
              ResourceDialog, ResourceParts (logo, synthèse, taux, catégories, renouvellement,
              évaluation), TaskResources, ListDialogs, nav
-  views/     MyDay, ListView (Important, Planifié, Tâches, Toutes, Terminées, liste),
+  views/     MyDay, ListView (Important, Planifié, En retard, Récurrentes, Tâches, Toutes, Terminées, liste),
              SearchView, HistoryView, TrashView, NotificationsView, SettingsView,
              AtlasView, KnowledgeView (/atlas/:id), ReviewView (/reviser),
              GoalsView (/objectifs), GoalView (/objectifs/:id),
-             ResourcesView (/ressources), ResourceView (/ressources/:id)
+             ResourcesView (/ressources), ResourceView (/ressources/:id),
+             DashboardView (/tableau-de-bord : indicateurs et graphiques SVG sans bibliothèque)
   App.tsx    coque : navigation, barre haute, dispositions 1/2/3 panneaux
   sw.ts      service worker (cache versionné, navigation hors ligne, clic sur rappel)
   styles.css thèmes, papier, lignes, onglets, surligneur, ruban

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { BrandLogo } from '../ui/BrandLogo';
 import { download, stamp } from '../data/backup';
 import { useDebtors, useFinAccounts, useFinBalances, useFinItems, useFinMoves } from '../data/finance';
 import { useLists, useNotes, useSettings, useTasks, useToday } from '../data/hooks';
@@ -69,7 +70,7 @@ export function ReportView() {
 
       <div className="byk-page" tabIndex={0} role="region" aria-label="Aperçu du rapport"><article className="byk-doc">
         <header className="byk-doc__head">
-          <img src="/brand/logo-mark.svg" alt="" width="36" height="36" />
+          <BrandLogo height={36} />
           <div><h2>Rapport BYAKUGAN</h2><p>{longDay(range.from)} → {longDay(range.to)} · {r.period.days} jours</p></div>
         </header>
         <section className="byk-doc__kpis" aria-label="Synthèse">

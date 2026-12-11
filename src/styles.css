@@ -145,7 +145,6 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 .byk-sidebar__brand { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 8px; }
 .byk-wordmark { font-weight: 600; letter-spacing: .28em; font-size: 14px; }
 .byk-sidebar__close { margin-left: auto; }
-[data-theme='graphite'] .byk-logo, [data-theme='midnight'] .byk-logo, [data-theme='forest'] .byk-logo { filter: invert(1) hue-rotate(180deg) brightness(1.2); }
 .byk-nav { list-style: none; margin: 0; padding: 0; }
 .byk-nav__row { position: relative; display: flex; align-items: center; }
 .byk-nav__item {
@@ -306,7 +305,7 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 .byk-detail__foot { padding: 16px 0; font-size: 12px; }
 .byk-detail--empty { display: grid; place-items: center; }
 .byk-detail__blank { text-align: center; padding: 24px; max-width: 280px; }
-.byk-detail__blank img { opacity: .5; }
+.byk-detail__blank .byk-logo { opacity: .5; color: var(--ink); }
 .byk-detail__blank .byk-hand { font-size: 28px; margin: 12px 0 4px; }
 .byk-steps__progress { font-size: 12px; color: var(--muted); margin: 4px 0 0 44px; }
 .byk-step { display: flex; align-items: center; gap: 4px; min-height: 48px; border-bottom: 1px dashed var(--line); padding-left: 8px; }
@@ -1704,7 +1703,6 @@ li:nth-child(4n+4) > .byk-kpi, li:nth-child(4n+4) > .byk-pkpi, li:nth-child(4n+4
   -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); box-shadow: 0 24px 60px -30px rgb(0 0 0 / .45); }
 [data-mode='dark'] .byk-login__card { background: color-mix(in srgb, var(--bg) 70%, transparent); }
 .byk-login__logo { align-self: center; }
-[data-mode='dark'] .byk-login__logo { filter: invert(1) hue-rotate(180deg) brightness(1.2); }
 .byk-login__title { margin: 4px 0 0; font-size: 28px; font-weight: 700; letter-spacing: -.01em; }
 .byk-login__sub { margin: -4px 0 6px; color: var(--muted); font-size: 14px; }
 .byk-login__seg { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
@@ -1993,3 +1991,11 @@ li:nth-child(4n+4) > .byk-kpi, li:nth-child(4n+4) > .byk-pkpi, li:nth-child(4n+4
 .byk-fin-icons { display: flex; flex-wrap: wrap; gap: 2px; flex: 1; min-width: 200px; }
 .byk-fin-icons .byk-iconbtn { width: 38px; height: 38px; border-radius: 10px; }
 .byk-fin-item { gap: 12px; }
+
+/* 3.7.1 — logo B.I.KUGAN : encre = couleur du thème, B et I en or */
+.byk-logo { display: block; flex: none; color: var(--ink); }
+.byk-brand__logo { max-width: 150px; height: auto; }
+.byk-welcome__title { display: flex; justify-content: center; }
+.byk-welcome__title .byk-logo { width: min(300px, 76vw); height: auto; }
+.byk-login__logo { align-self: center; }
+@media print { .byk-doc .byk-logo { color: #302B35; } }

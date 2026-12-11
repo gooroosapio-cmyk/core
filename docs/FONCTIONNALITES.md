@@ -1,5 +1,9 @@
 # Fonctionnalités, limites et suite
 
+## v3.7.1
+
+- Nouveau logo B.I.KUGAN (œil-cible et nom, B et I en or) : l’encre suit le thème, sombre sur les thèmes clairs, blanc cassé sur les thèmes sombres. Barre latérale, accueil, connexion, rapport, favicon et icônes PWA mis à jour. Fichiers source : `public/brand/logo-horizontal.svg` (thèmes clairs) et `logo-horizontal-dark.svg` (thèmes sombres).
+
 ## v3.7.0
 
 - **Accueil et connexion** : au premier lancement sans compte, écran d'accueil (`/bienvenue`), puis page de connexion dédiée (`/connexion`) avec « Continuer avec Google » en premier, e-mail et mot de passe, ou « Continuer sans compte ». Par défaut, aucun compte n'est connecté.

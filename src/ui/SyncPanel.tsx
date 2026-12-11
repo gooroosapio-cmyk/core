@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { BrandLogo } from './BrandLogo';
 import { useEffect, useState, type FormEvent } from 'react';
 import { exportJson } from '../data/backup';
 import { db } from '../data/db';
@@ -160,7 +161,7 @@ export function AuthForm({ onDone }: { onDone?: () => void } = {}) {
     <div className="byk-login">
       <span className="byk-login__glow is-a" aria-hidden /><span className="byk-login__glow is-b" aria-hidden /><span className="byk-login__glow is-c" aria-hidden />
       <form className="byk-login__card" onSubmit={(e) => void submit(e)}>
-        <img src="/brand/logo-mark.svg" alt="" width="40" height="40" className="byk-login__logo" />
+        <BrandLogo height={40} className="byk-login__logo" />
         <h3 className="byk-login__title">{mode === 'in' ? 'Bon retour' : mode === 'up' ? 'Crée ton compte' : 'Mot de passe oublié'}</h3>
         <p className="byk-login__sub">{mode === 'reset' ? 'Reçois un lien pour en choisir un nouveau' : 'Retrouve tes données sur tous tes appareils'}</p>
         {mode !== 'reset' && <>

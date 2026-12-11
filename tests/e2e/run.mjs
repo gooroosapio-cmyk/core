@@ -1037,7 +1037,7 @@ try {
     const p3 = await ctx3.newPage();
     await p3.goto(`${BASE}/`);
     await p3.waitForURL(/\/bienvenue$/);
-    await p3.getByRole('heading', { name: 'BYAKUGAN' }).waitFor();
+    await p3.getByRole('heading', { name: 'B.I.KUGAN' }).waitFor();
     check('Premier lancement : écran d’accueil avant la connexion', true);
     await p3.waitForTimeout(400);
     await p3.screenshot({ path: `${SHOTS}/412-bienvenue.png` });

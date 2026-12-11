@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { BrandLogo } from '../ui/BrandLogo';
 import { useNavigate } from 'react-router-dom';
 import * as S from '../sync/controller';
 import { AuthForm, NewPassword } from '../ui/SyncPanel';
@@ -17,8 +18,7 @@ export function WelcomeView() {
     <div className="byk-welcome">
       <div className="byk-welcome__scene" aria-hidden><Scenery /></div>
       <div className="byk-welcome__card">
-        <img src="/brand/logo-mark.svg" alt="" width="64" height="64" className="byk-welcome__logo" />
-        <h1 className="byk-welcome__title">BYAKUGAN</h1>
+        <h1 className="byk-welcome__title"><BrandLogo variant="full" height={52} className="byk-welcome__logo" title="B.I.KUGAN" /></h1>
         <p className="byk-welcome__tag">Think. Act. Remember. Evolve.</p>
         <ul className="byk-welcome__points">
           <li><Icon name="check-double" size={20} /><span><strong>Agir</strong> : tâches, Ma journée, tracker et séries</span></li>

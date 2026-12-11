@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { BrandLogo } from './ui/BrandLogo';
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import * as A from './data/actions';
 import { useDays, useGroups, useLists, useNow, useSaveState, useSettings, useTasks, useToday } from './data/hooks';
@@ -159,7 +160,7 @@ export function App() {
       {!detailOpen && layout === 'wide' && (
         <aside className="byk-detail byk-detail--empty" aria-label="Fiche de la tâche">
           <div className="byk-detail__blank">
-            <img src="/brand/logo-mark.svg" alt="" width="56" height="56" />
+            <BrandLogo height={56} />
             <p className="byk-hand">Choisis une tâche</p>
             <p className="byk-muted">Sa fiche s'ouvre ici : étapes, échéance, rappel, notes.</p>
           </div>
@@ -312,8 +313,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
     <nav ref={ref} className="byk-sidebar" aria-label="Navigation principale">
       <div className="byk-sidebar__brand">
         <NavLink to="/tableau-de-bord" className="byk-brand" aria-label="Tableau de bord" title="Ouvrir le tableau de bord">
-          <img src="/brand/logo-mark.svg" alt="" width="32" height="32" className="byk-logo" />
-          <span className="byk-wordmark">BYAKUGAN</span>
+          <BrandLogo variant="full" height={28} className="byk-brand__logo" />
           <Icon name="dashboard" size={16} className="byk-brand__hint" />
         </NavLink>
         {onClose && <IconButton icon="close" label="Fermer la navigation" onClick={onClose} className="byk-sidebar__close" />}

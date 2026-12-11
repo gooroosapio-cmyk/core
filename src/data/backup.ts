@@ -31,16 +31,16 @@ export function b64ToBytes(s: string): Uint8Array {
 export interface FileRecord { id: string; noteId: string; taskId: string; name: string; type: string; size: number; createdAt: string; data: string }
 
 export async function buildBackup() {
-  const [tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, rawFiles] = await Promise.all([
+  const [tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, rawFiles, goals, measures] = await Promise.all([
     db.tasks.toArray(), db.lists.toArray(), db.groups.toArray(), db.days.toArray(), db.arbitrations.toArray(), db.notes.toArray(), db.settings.toArray(),
-    db.knowledge.toArray(), db.reviews.toArray(), db.files.toArray(),
+    db.knowledge.toArray(), db.reviews.toArray(), db.files.toArray(), db.goals.toArray(), db.measures.toArray(),
   ]);
   const files: FileRecord[] = [];
   for (const f of rawFiles) {
     const { blob, ...meta } = f;
     files.push({ ...meta, data: bytesToB64(new Uint8Array(await blob.arrayBuffer())) });
   }
-  return { format: BACKUP_FORMAT, version: __APP_VERSION__, exportedAt: nowIso(), data: { tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, files } };
+  return { format: BACKUP_FORMAT, version: __APP_VERSION__, exportedAt: nowIso(), data: { tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, files, goals, measures } };
 }
 export type Backup = Awaited<ReturnType<typeof buildBackup>>;
 
@@ -74,7 +74,15 @@ export async function exportCsv() {
     download(`byakugan-atlas-${stamp()}.csv`, toCsv(kn.map((k) => ({ ...k, tags: k.tags.join(' '), prochaine: k.review.next ?? '', etape: k.review.step, cycle_termine: k.review.doneAt ?? '' })),
       ['id', 'title', 'domain', 'category', 'tags', 'definition', 'explanation', 'examples', 'application', 'sources', 'question', 'answer', 'mastery', 'learnedOn', 'prochaine', 'etape', 'cycle_termine', 'originTaskId', 'originNoteId']), 'text/csv');
   }
-  download(`byakugan-listes-${stamp()}.csv`, toCsv(lists as unknown as Record<string, unknown>[], ['id', 'title', 'description', 'groupId', 'archived', 'createdAt']), 'text/csv');
+  const goals = await db.goals.toArray();
+  if (goals.length) {
+    const gname = new Map(goals.map((g) => [g.id, g.title]));
+    download(`byakugan-objectifs-${stamp()}.csv`, toCsv(goals.map((g) => ({ ...g, listes: lists.filter((l) => l.goalId === g.id).map((l) => l.title).join(' | ') })),
+      ['id', 'title', 'state', 'priority', 'domain', 'specific', 'outcome', 'indicator', 'unit', 'unitLabel', 'initial', 'target', 'start', 'deadline', 'listes', 'achievedAt', 'closedAt']), 'text/csv');
+    const ms = await db.measures.toArray();
+    if (ms.length) download(`byakugan-mesures-${stamp()}.csv`, toCsv(ms.map((m) => ({ ...m, objectif: gname.get(m.goalId) ?? '' })), ['objectif', 'date', 'value', 'comment', 'at', 'editedAt']), 'text/csv');
+  }
+  download(`byakugan-listes-${stamp()}.csv`, toCsv(lists.map((l) => ({ ...l, objectif: l.goalId ? (goals.find((g) => g.id === l.goalId)?.title ?? '') : '' })) as unknown as Record<string, unknown>[], ['id', 'title', 'description', 'groupId', 'objectif', 'archived', 'createdAt']), 'text/csv');
 }
 
 /** Vérifie une sauvegarde sans rien écrire. */
@@ -86,7 +94,7 @@ export function parseBackup(text: string): Backup {
 
 /** Restauration contrôlée : remplace toutes les données (l'appelant a déjà fait confirmer et exporter l'état actuel). */
 export const restoreBackup = (b: Backup) => saving(async () => {
-  const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.settings, db.knowledge, db.reviews, db.files];
+  const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.settings, db.knowledge, db.reviews, db.files, db.goals, db.measures];
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()));
     await db.lists.bulkPut(b.data.lists);
@@ -103,6 +111,9 @@ export const restoreBackup = (b: Backup) => saving(async () => {
     await db.knowledge.bulkPut(b.data.knowledge ?? []);
     await db.reviews.bulkPut(b.data.reviews ?? []);
     await db.files.bulkPut((b.data.files ?? []).map(({ data, ...m }) => ({ ...m, blob: new Blob([b64ToBytes(data) as BlobPart], { type: m.type }) })));
+    // Sauvegardes antérieures à la phase 4 : pas d'objectifs ni de mesures.
+    await db.goals.bulkPut(b.data.goals ?? []);
+    await db.measures.bulkPut(b.data.measures ?? []);
   });
 });
 

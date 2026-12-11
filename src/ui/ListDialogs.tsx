@@ -5,6 +5,8 @@ import { useGroups, useTasks } from '../data/hooks';
 import type { ListGroup, TaskList } from '../data/types';
 import { Dialog, toast, type MenuItem } from './primitives';
 import { viewPath } from './nav';
+import { useGoals } from '../data/useGoals';
+import { setListGoal } from '../data/goals';
 
 export type ListDialog = null
   | { kind: 'edit-list'; list: TaskList }
@@ -55,10 +57,18 @@ function EditList({ list, groupId, onClose, onCreated }: { list?: TaskList; grou
   const [icon, setIcon] = useState(list?.icon ?? '');
   const [color, setColor] = useState(list?.color ?? 'lavande');
   const [group, setGroup] = useState<string>(list?.groupId ?? groupId ?? '');
+  const goals = useGoals().filter((g) => g.state !== 'archived' || g.id === list?.goalId);
+  const [goal, setGoal] = useState<string>(list?.goalId ?? '');
   const save = async () => {
     const patch = { title: title.trim() || 'Liste sans titre', description, icon, color, groupId: group || null };
+    let id = list?.id;
     if (list) await A.updateList(list.id, patch);
-    else { const l = await A.createList(patch.title, patch.groupId); await A.updateList(l.id, patch); onCreated?.({ ...l, ...patch }); }
+    else { const l = await A.createList(patch.title, patch.groupId); await A.updateList(l.id, patch); id = l.id; onCreated?.({ ...l, ...patch }); }
+    if (id && (goal || null) !== (list?.goalId ?? null)) {
+      const r = await setListGoal(id, goal || null);
+      const to = goals.find((g) => g.id === goal);
+      toast(to ? `Liste associée à l'objectif « ${to.title} »${r.previous ? ` (retirée de « ${r.previous.title} »)` : ''}. Ses tâches comptent dans sa progression.` : "Liste retirée de l'objectif. Ses tâches sont conservées.");
+    }
     onClose();
   };
   return (
@@ -84,6 +94,13 @@ function EditList({ list, groupId, onClose, onCreated }: { list?: TaskList; grou
             <option value="">Aucun groupe</option>
             {groups.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
           </select></label>
+        {!list?.system && (
+          <label className="byk-field"><span className="byk-field__label">Objectif (un seul par liste)</span>
+            <select className="byk-input" value={goal} onChange={(e) => setGoal(e.target.value)}>
+              <option value="">Aucun objectif (liste indépendante)</option>
+              {goals.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+            </select></label>
+        )}
       </form>
     </Dialog>
   );

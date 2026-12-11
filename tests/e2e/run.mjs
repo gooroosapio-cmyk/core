@@ -228,6 +228,107 @@ try {
   await page.getByRole('searchbox', { name: 'Rechercher' }).fill('epargne');
   await page.getByText('Connaissance · ATLAS · Gestion').waitFor({ timeout: 5000 }).then(() => check('Recherche : la connaissance est trouvée', true), () => check('Recherche : la connaissance est trouvée', false));
 
+  // ================= Phase 4 : objectifs SMART (Test C) =================
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${BASE}/objectifs`);
+  await page.getByRole('button', { name: 'Nouvel objectif' }).click();
+  const gw = page.getByRole('dialog', { name: 'Nouvel objectif SMART' });
+  await gw.getByRole('textbox', { name: "Titre de l'objectif" }).fill('Épargne de précaution');
+  await gw.getByRole('textbox', { name: "Quel est l'objectif précis ?" }).fill('Mettre de côté trois mois de dépenses courantes');
+  await gw.getByRole('textbox', { name: 'Quel résultat souhaites-tu obtenir ?' }).fill('Un fonds de sécurité disponible');
+  await gw.getByRole('button', { name: /Suivant/ }).click();
+  await gw.getByRole('textbox', { name: 'Quel indicateur permet de mesurer la progression ?' }).fill('Montant épargné');
+  await gw.getByRole('combobox', { name: 'Unité' }).selectOption('fcfa');
+  await gw.getByRole('textbox', { name: 'Valeur initiale' }).fill('0');
+  await gw.getByRole('textbox', { name: 'Valeur cible' }).fill('600 000');
+  await gw.getByRole('button', { name: /Suivant/ }).click();
+  await gw.getByRole('textbox', { name: 'Quels moyens sont disponibles ?' }).fill('Virement automatique le jour de la paie');
+  await gw.getByRole('button', { name: /Suivant/ }).click();
+  await gw.getByRole('textbox', { name: 'Pourquoi cet objectif est-il important ?' }).fill('Faire face aux imprévus sans dette');
+  await gw.getByRole('button', { name: /Suivant/ }).click();
+  const in90 = await page.evaluate(() => new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10));
+  await gw.getByLabel('Date limite').fill(in90);
+  await gw.getByText('Tous les critères SMART sont renseignés.').waitFor({ timeout: 3000 }).then(() => check('Assistant SMART : complétude vérifiée (S, M, A, R, T)', true), () => check('Assistant SMART : complétude vérifiée (S, M, A, R, T)', false));
+  await page.screenshot({ path: `${SHOTS}/1280-objectif-creation.png` });
+  await axe(page, 'assistant SMART 1280');
+  await gw.getByRole('button', { name: "Activer l'objectif" }).click();
+  await page.waitForURL(/\/objectifs\/[^/]+$/);
+  check('Objectif créé et actif', /Actif/.test(await page.locator('.byk-gstate').textContent()));
+  const actionsText = () => page.getByRole('progressbar', { name: 'Progression des actions' }).getAttribute('aria-valuetext');
+  const resultText = () => page.getByRole('progressbar', { name: 'Progression réelle' }).getAttribute('aria-valuetext');
+  check('Sans tâche : progression des actions « non calculable »', await page.getByText(/non calculable/).count() === 1);
+
+  // deux listes : une nouvelle, une existante
+  await page.getByRole('textbox', { name: 'Titre de la nouvelle liste' }).fill('Réduire les dépenses');
+  await page.getByRole('button', { name: 'Créer', exact: true }).click();
+  await page.getByRole('button', { name: /Réduire les dépenses/ }).first().waitFor();
+  await page.getByRole('combobox', { name: 'Associer une liste existante' }).selectOption({ label: 'Formation' });
+  await page.locator('.byk-glist').nth(1).waitFor();
+  check('Deux listes associées', (await page.locator('.byk-glist').count()) === 2);
+  await page.getByRole('combobox', { name: 'Ajouter dans' }).selectOption({ label: 'Réduire les dépenses' });
+  const gq = page.getByRole('textbox', { name: 'Ajouter une tâche dans « Réduire les dépenses »' });
+  await gq.fill('Résilier un abonnement inutile'); await gq.press('Enter');
+  await gq.fill('Comparer les assurances'); await gq.press('Enter');
+  await page.getByRole('tab', { name: 'Toutes à faire' }).click();
+  await page.getByRole('button', { name: 'Ouvrir « Comparer les assurances »' }).waitFor();
+  const a0 = await actionsText();
+  check('Progression des actions : 0 sur 3 tâches', /^0 % · 0 tâche terminée sur 3$/.test(a0 ?? ''), a0 ?? '');
+  await page.getByRole('checkbox', { name: 'Terminer « Résilier un abonnement inutile »' }).click();
+  await page.waitForFunction(() => /sur 3$/.test(document.querySelector('[aria-label="Progression des actions"]')?.getAttribute('aria-valuetext') ?? '') && !/^0 %/.test(document.querySelector('[aria-label="Progression des actions"]')?.getAttribute('aria-valuetext') ?? ''));
+  const a1 = await actionsText(), r1 = await resultText();
+  check('Terminer une tâche : actions 1/3, résultat inchangé', /^33 % · 1 tâche terminée sur 3$/.test(a1 ?? '') && /^0 %/.test(r1 ?? ''), `${a1} | ${r1}`);
+
+  // mesure : seule la progression réelle bouge
+  await page.getByRole('textbox', { name: /Nouvelle mesure/ }).fill('150 000');
+  await page.getByRole('textbox', { name: 'Commentaire (facultatif)' }).fill('Premier virement');
+  await page.getByRole('button', { name: 'Enregistrer la mesure' }).click();
+  await page.waitForFunction(() => /^25 %/.test(document.querySelector('[aria-label="Progression réelle"]')?.getAttribute('aria-valuetext') ?? ''));
+  const a2 = await actionsText(), r2 = await resultText();
+  check('Saisir une mesure : résultat 25 %, actions inchangées', /^25 %/.test(r2 ?? '') && a2 === a1, `${r2} | ${a2}`);
+  await page.evaluate(() => document.querySelectorAll('.byk-toast button[aria-label="Fermer le message"]').forEach((b) => b.click()));
+  await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll('*').forEach((el) => { if (el.scrollTop > 0) el.scrollTop = 0; }); });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `${SHOTS}/1280-objectif.png` });
+  await page.getByText(/Historique des mesures/).click();
+  check('Historique : graphique et tableau des mesures', (await page.getByRole('img', { name: /Évolution de l'indicateur/ }).count()) === 1 && (await page.locator('.byk-mtable tbody tr').count()) === 1);
+  await page.getByRole('img', { name: /Évolution de l'indicateur/ }).scrollIntoViewIfNeeded();
+  await page.getByRole('img', { name: /Évolution de l'indicateur/ }).hover({ position: { x: 250, y: 100 } });
+  await page.screenshot({ path: `${SHOTS}/1280-objectif-mesures.png` });
+  await axe(page, 'fiche objectif 1280');
+
+  // la tâche indique l'objectif auquel elle contribue
+  await page.getByRole('button', { name: 'Ouvrir « Comparer les assurances »' }).click();
+  await page.locator('.byk-detail').getByText("Contribue à l'objectif").waitFor({ timeout: 3000 }).then(() => check('Fiche tâche : objectif associé par sa liste', true), () => check('Fiche tâche : objectif associé par sa liste', false));
+
+  // catalogue et fiche, Fold7 plié
+  await page.setViewportSize({ width: 412, height: 960 });
+  await page.goto(`${BASE}/objectifs`);
+  await page.locator('.byk-gcard').first().waitFor();
+  check('Catalogue : deux progressions distinctes affichées', (await page.locator('.byk-gcard').first().getByRole('progressbar').count()) === 2);
+  await page.screenshot({ path: `${SHOTS}/412-objectifs.png` });
+  await axe(page, 'objectifs 412');
+  await page.locator('.byk-gcard__main').first().click();
+  await page.waitForURL(/\/objectifs\/[^/]+$/);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/412-objectif.png` });
+
+  // clôture avec bilan : listes et tâches conservées
+  await page.getByRole('button', { name: "Options de l'objectif" }).click();
+  await page.getByRole('menuitem', { name: 'Marquer comme atteint…' }).click();
+  const cd = page.getByRole('dialog', { name: 'Objectif atteint : bilan' });
+  check('Bilan pré-rempli (résultat et écart)', /150\s000 FCFA/.test(await cd.getByRole('textbox', { name: 'Résultat obtenu' }).inputValue()) && /Il manque/.test(await cd.getByRole('textbox', { name: 'Écart par rapport à la cible' }).inputValue()));
+  await cd.getByRole('textbox', { name: 'Leçons apprises' }).fill('Automatiser plutôt que compter sur la volonté.');
+  await page.waitForTimeout(400); // fin de l'animation d'ouverture
+  await axe(page, 'bilan 412');
+  await cd.getByRole('button', { name: 'Valider l’objectif' }).click();
+  await page.locator('.byk-gstate.is-achieved').waitFor();
+  check('Clôture : listes conservées', (await page.locator('.byk-glist').count()) === 2);
+
+  // recherche globale
+  await page.goto(`${BASE}/recherche`);
+  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('precaution');
+  await page.getByText(/Objectif · atteint/).waitFor({ timeout: 5000 }).then(() => check('Recherche : l’objectif est trouvé', true), () => check('Recherche : l’objectif est trouvé', false));
+
   check('Aucune erreur console', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 } catch (e) {

@@ -1,4 +1,5 @@
-import type { Knowledge, DayEntry, Note, SortKey, Task, TaskList } from '../data/types';
+import type { Goal, Knowledge, DayEntry, Note, SortKey, Task, TaskList } from '../data/types';
+import { goalText, STATE_LABEL } from './goals';
 import { addDays, daysBetween, periodOf, type Period } from './dates';
 
 /** Tâche visible dans les vues actives (ni supprimée, ni archivée). */
@@ -64,14 +65,15 @@ export function myDayEntries(entries: DayEntry[], date: string): DayEntry[] {
   return entries.filter((e) => e.date === date && !e.removed).sort((a, b) => a.order - b.order);
 }
 
-export type SuggestionKind = 'yesterday' | 'due' | 'overdue' | 'important' | 'recurring' | 'recent';
+export type SuggestionKind = 'yesterday' | 'due' | 'overdue' | 'important' | 'goal' | 'recurring' | 'recent';
 export const SUGGESTION_LABEL: Record<SuggestionKind, string> = {
   yesterday: 'Non terminées hier', due: "Échéance aujourd'hui", overdue: 'En retard',
-  important: 'Importantes', recurring: 'Récurrentes disponibles', recent: 'Créées récemment',
+  important: 'Importantes', goal: 'Objectifs proches de leur échéance', recurring: 'Récurrentes disponibles', recent: 'Créées récemment',
 };
 
 /** Suggestions déterministes : rien n'est ajouté automatiquement. Une tâche n'apparaît qu'une fois. */
-export function suggestions(tasks: Task[], entries: DayEntry[], date: string, liveListIds: Set<string>): { kind: SuggestionKind; tasks: Task[] }[] {
+/** `goalByList` : listes rattachées à un objectif actif dont l'échéance approche (voir `goalDeadlineByList`). */
+export function suggestions(tasks: Task[], entries: DayEntry[], date: string, liveListIds: Set<string>, goalByList: Map<string, Goal> = new Map()): { kind: SuggestionKind; tasks: Task[] }[] {
   const inToday = new Set(myDayEntries(entries, date).map((e) => e.taskId));
   const yesterday = addDays(date, -1);
   const yIds = new Set(entries.filter((e) => e.date === yesterday && !e.removed && e.decision === null).map((e) => e.taskId));
@@ -81,6 +83,7 @@ export function suggestions(tasks: Task[], entries: DayEntry[], date: string, li
     ['due', (t) => t.dueDate === date],
     ['overdue', (t) => !!t.dueDate && t.dueDate < date],
     ['important', (t) => t.important],
+    ['goal', (t) => goalByList.has(t.listId)],
     ['recurring', (t) => !!t.recurrence && (!t.dueDate || t.dueDate <= date)],
     ['recent', (t) => daysBetween(t.createdAt.slice(0, 10), date) <= 2],
   ];
@@ -107,7 +110,7 @@ export function arbitrationCandidates(tasks: Task[], entries: DayEntry[], date: 
 
 export const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-export interface SearchHit { kind: 'task' | 'step' | 'note' | 'list' | 'tag' | 'knowledge'; id: string; taskId?: string; title: string; excerpt: string; origin: string; archived: boolean }
+export interface SearchHit { kind: 'task' | 'step' | 'note' | 'list' | 'tag' | 'knowledge' | 'goal'; id: string; taskId?: string; title: string; excerpt: string; origin: string; archived: boolean }
 
 function excerpt(text: string, q: string): string {
   const n = normalize(text);
@@ -118,7 +121,7 @@ function excerpt(text: string, q: string): string {
 }
 
 /** Recherche globale insensible aux accents et à la casse ; tous les mots doivent être présents. */
-export function search(query: string, data: { tasks: Task[]; notes: Note[]; lists: TaskList[]; knowledge?: Knowledge[] }, includeArchived: boolean): SearchHit[] {
+export function search(query: string, data: { tasks: Task[]; notes: Note[]; lists: TaskList[]; knowledge?: Knowledge[]; goals?: Goal[] }, includeArchived: boolean): SearchHit[] {
   const words = normalize(query).trim().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const has = (s: string) => { const n = normalize(s); return words.every((w) => n.includes(w)); };
@@ -146,9 +149,16 @@ export function search(query: string, data: { tasks: Task[]; notes: Note[]; list
     const blob = [k.title, k.category, k.tags.map((x) => '#' + x).join(' '), k.definition, k.explanation, k.examples, k.application, k.sources, k.question, k.answer].join('\n');
     if (has(blob)) hits.push({ kind: 'knowledge', id: k.id, title: k.title, excerpt: excerpt(k.definition || k.explanation || blob, words[0]), origin: `ATLAS${k.category ? ` · ${k.category}` : ''}`, archived: k.archived });
   }
+  for (const g of data.goals ?? []) {
+    const arch = g.state === 'archived';
+    if (arch && !includeArchived) continue;
+    const blob = goalText(g);
+    if (has(blob)) hits.push({ kind: 'goal', id: g.id, title: g.title, excerpt: excerpt(g.specific || g.description || blob, words[0]), origin: `Objectif · ${STATE_LABEL[g.state].toLowerCase()}`, archived: arch });
+  }
+  const goalName = new Map((data.goals ?? []).map((g) => [g.id, g.title]));
   for (const l of data.lists) {
     if (l.archived && !includeArchived) continue;
-    if (has(`${l.title}\n${l.description}`)) hits.push({ kind: 'list', id: l.id, title: l.title, excerpt: l.description, origin: 'Liste', archived: l.archived });
+    if (has(`${l.title}\n${l.description}`)) hits.push({ kind: 'list', id: l.id, title: l.title, excerpt: l.description, origin: l.goalId && goalName.has(l.goalId) ? `Liste · objectif « ${goalName.get(l.goalId)} »` : 'Liste', archived: l.archived });
   }
   return hits;
 }

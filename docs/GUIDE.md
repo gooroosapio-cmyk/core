@@ -21,6 +21,13 @@
 - Les groupes (icône calques) se replient. Une liste peut être archivée, dupliquée ou supprimée (ses tâches vont alors à la corbeille).
 - Listes intelligentes : Important, Planifié (par période, plus les rappels programmés), Toutes, Terminées, Tâches.
 
+## Objectifs
+- **Objectifs** (navigation) › **Nouvel objectif** : l'assistant suit les cinq dimensions S, M, A, R, T. **Enregistrer en brouillon** à tout moment ; **Activer l'objectif** à la dernière étape. Les valeurs se saisissent à la française (« 600 000 », « 72,5 »).
+- La fiche montre d'abord la valeur actuelle, la cible et **deux barres séparées** : progression réelle (la mesure) et progression des actions (les tâches). Terminer une tâche ne change pas la mesure, et inversement.
+- **Nouvelle mesure** : valeur, date, commentaire. Une erreur se corrige dans **Historique des mesures** (crayon).
+- **Listes associées** : crée une liste pour l'objectif ou associe une liste existante ; ses tâches restent dans Mes listes. Le champ en bas de **Prochaines actions** ajoute une tâche dans la liste choisie.
+- Quand la cible est atteinte, un bandeau propose de valider l'objectif et d'en faire le bilan. Menu ⋯ : pause, abandon, réouverture, archivage.
+
 ## Notes enrichies
 - Dans une fiche, **Ajouter une note** ouvre l'éditeur. La barre d'outils met en forme la sélection ou la ligne : titre, gras, italique, listes, cases à cocher, citation, code, lien.
 - **Image** ou **Document** joint un fichier ; une image peut aussi être collée. **Aperçu** montre le rendu, et les cases s'y cochent directement.
@@ -45,9 +52,9 @@
 - Plier ou déplier conserve la liste et la fiche ouvertes.
 
 ## Recherche, historique, corbeille
-- 🔍 : recherche dans les titres, étapes, notes, tags, listes et connaissances ATLAS, sans tenir compte des accents ni des majuscules. Option pour inclure les archives et la corbeille.
+- 🔍 : recherche dans les titres, étapes, notes, tags, listes, objectifs et connaissances ATLAS, sans tenir compte des accents ni des majuscules. Option pour inclure les archives et la corbeille.
 - **Historique** : terminées, annulées, reportées, archivées.
 - **Corbeille** : restaurer, supprimer définitivement (avec choix de garder les notes), vider.
 
 ## Paramètres
-Thème (Automatique, Ivoire, Sauge, Lavande, Graphite, Minuit, Forêt), texture papier, grand texte, fuseau horaire, heure d'arbitrage, notifications (dont les révisions du jour), nombre de révisions par session, export/restauration, reprise V1, protection du stockage.
+Thème (Automatique, Ivoire, Sauge, Lavande, Graphite, Minuit, Forêt), texture papier, grand texte, fuseau horaire, heure d'arbitrage, notifications (dont les révisions du jour et les échéances d'objectifs), nombre de révisions par session, export/restauration, reprise V1, protection du stockage.

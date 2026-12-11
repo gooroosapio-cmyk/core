@@ -33,6 +33,23 @@
 ✓ Maîtrisé → étape validée et prochaine date proposée
 ✓ Après révision : prochaine étape J+3
 ✓ Recherche : la connaissance est trouvée
+✓ Assistant SMART : complétude vérifiée (S, M, A, R, T)
+✓ axe assistant SMART 1280
+✓ Objectif créé et actif
+✓ Sans tâche : progression des actions « non calculable »
+✓ Deux listes associées
+✓ Progression des actions : 0 sur 3 tâches — 0 % · 0 tâche terminée sur 3
+✓ Terminer une tâche : actions 1/3, résultat inchangé — 33 % · 1 tâche terminée sur 3 | 0 % · 0 FCFA sur 600 000 FCFA
+✓ Saisir une mesure : résultat 25 %, actions inchangées — 25 % · 150 000 FCFA sur 600 000 FCFA | 33 % · 1 tâche terminée sur 3
+✓ Historique : graphique et tableau des mesures
+✓ axe fiche objectif 1280
+✓ Fiche tâche : objectif associé par sa liste
+✓ Catalogue : deux progressions distinctes affichées
+✓ axe objectifs 412
+✓ Bilan pré-rempli (résultat et écart)
+✓ axe bilan 412
+✓ Clôture : listes conservées
+✓ Recherche : l’objectif est trouvé
 ✓ Aucune erreur console
 
-36/36 vérifications réussies
+53/53 vérifications réussies

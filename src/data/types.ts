@@ -59,6 +59,8 @@ export interface TaskList {
   order: number;
   archived: boolean;
   system: boolean;
+  /** Objectif SMART principal (un seul à la fois dans cette version). */
+  goalId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -115,7 +117,7 @@ export interface Settings {
   largeText: boolean;
   timeZone: string;
   arbitrationTime: string;   // HH:MM
-  notify: { reminders: boolean; due: boolean; arbitration: boolean; reviews: boolean };
+  notify: { reminders: boolean; due: boolean; arbitration: boolean; reviews: boolean; goals: boolean };
   reviewLimit: number;       // nombre maximal de fiches par session (reprise réaliste en cas de retard)
   deviceNotifications: boolean;
   viewPrefs: Record<string, ViewPref>;
@@ -129,7 +131,7 @@ export const DEFAULT_SETTINGS: Settings = {
   largeText: false,
   timeZone: 'Africa/Abidjan',
   arbitrationTime: '21:00',
-  notify: { reminders: true, due: true, arbitration: true, reviews: true },
+  notify: { reminders: true, due: true, arbitration: true, reviews: true, goals: true },
   reviewLimit: 15,
   deviceNotifications: false,
   viewPrefs: {},
@@ -204,4 +206,67 @@ export interface ReviewLog {
   rating: Rating;
   attempt: string;       // réponse tentée (facultative)
   next: string | null;   // prochaine date proposée après cette révision
+}
+
+// ---------- Objectifs SMART ----------
+
+export type GoalState = 'draft' | 'active' | 'paused' | 'achieved' | 'abandoned' | 'archived';
+export type GoalUnit = 'number' | 'percent' | 'kg' | 'km' | 'hours' | 'pages' | 'fcfa' | 'currency' | 'custom';
+export type GoalPriority = 'low' | 'normal' | 'high';
+
+/** Bilan proposé à la clôture (atteint ou abandonné). */
+export interface GoalReview {
+  result: string;
+  gap: string;
+  difficulties: string;
+  lessons: string;
+  knowledge: string;
+}
+
+export interface Goal {
+  id: string;
+  title: string;
+  description: string;
+  domain: string;              // domaine personnel (libre)
+  priority: GoalPriority;
+  state: GoalState;
+  archivedFrom: GoalState | null; // état avant archivage (pour le restaurer)
+  // S — Spécifique
+  specific: string;            // objectif précis
+  outcome: string;             // résultat souhaité
+  // M — Mesurable
+  indicator: string;
+  unit: GoalUnit;
+  unitLabel: string;           // devise (EUR, USD…) ou unité personnalisée
+  initial: number | null;
+  target: number | null;
+  // A — Atteignable
+  means: string;
+  skills: string;
+  obstacles: string;
+  // R — Réaliste et pertinent
+  why: string;
+  coherence: string;
+  constraints: string;
+  // T — Temporel
+  start: string | null;        // AAAA-MM-JJ
+  deadline: string | null;
+  listOrder: string[];         // ordre des listes associées dans la fiche
+  achievedAt: string | null;   // date de réalisation
+  closedAt: string | null;     // clôture (atteint ou abandonné)
+  review: GoalReview | null;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Mesure de l'indicateur : chaque mise à jour crée un enregistrement (corrigeable). */
+export interface GoalMeasure {
+  id: string;
+  goalId: string;
+  date: string;                // AAAA-MM-JJ
+  value: number;
+  comment: string;
+  at: string;                  // instant de saisie
+  editedAt: string | null;     // dernière correction
 }

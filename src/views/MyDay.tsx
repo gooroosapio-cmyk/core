@@ -9,11 +9,14 @@ import { Dialog, EmptyState, Icon, Menu, toast } from '../ui/primitives';
 import { QuickAdd } from '../ui/QuickAdd';
 import { TaskRow } from '../ui/TaskRow';
 import { useOpenTask, viewPath } from '../ui/nav';
+import { useGoals } from '../data/useGoals';
+import { goalDeadlineByList } from '../domain/goals';
 
 export function MyDay() {
   const tasks = useTasks();
   const days = useDays();
   const lists = useLists();
+  const goals = useGoals();
   const notes = useNotes();
   const arbs = useArbitrations();
   const settings = useSettings();
@@ -35,7 +38,7 @@ export function MyDay() {
   const openTasks = selected.filter((t) => t.status === 'todo' && !reportedIds.has(t.id));
   const reportedTasks = selected.filter((t) => t.status === 'todo' && reportedIds.has(t.id));
   const doneTasks = selected.filter((t) => t.status === 'done');
-  const sugg = suggestions(tasks, days, today, liveIds);
+  const sugg = suggestions(tasks, days, today, liveIds, goalDeadlineByList(goals, lists, today));
   const suggCount = sugg.reduce((n, g) => n + g.tasks.length, 0);
   const due = arbitrationDue(tasks, days, new Set(arbs.map((a) => a.date)), today, timeOf(now, settings.timeZone), settings.arbitrationTime);
 

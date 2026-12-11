@@ -11,6 +11,7 @@ import { useOpenTask, viewPath } from './ui/nav';
 import { useNotifications } from './ui/useNotifications';
 import { useKnowledge } from './data/useAtlas';
 import { isDue } from './domain/review';
+import { useGoals } from './data/useGoals';
 import { ListView } from './views/ListView';
 import { MyDay } from './views/MyDay';
 
@@ -21,6 +22,8 @@ const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ de
 const AtlasView = lazy(() => import('./views/AtlasView').then((m) => ({ default: m.AtlasView })));
 const KnowledgeView = lazy(() => import('./views/KnowledgeView').then((m) => ({ default: m.KnowledgeView })));
 const ReviewView = lazy(() => import('./views/ReviewView').then((m) => ({ default: m.ReviewView })));
+const GoalsView = lazy(() => import('./views/GoalsView').then((m) => ({ default: m.GoalsView })));
+const GoalView = lazy(() => import('./views/GoalView').then((m) => ({ default: m.GoalView })));
 const NotificationsView = lazy(() => import('./views/NotificationsView').then((m) => ({ default: m.NotificationsView })));
 
 export type Layout = 'narrow' | 'medium' | 'wide';
@@ -74,6 +77,8 @@ export function App() {
             <Route path="/toutes" element={<ListView kind="all" />} />
             <Route path="/terminees" element={<ListView kind="completed" />} />
             <Route path="/liste/:id" element={<ListView kind="list" />} />
+            <Route path="/objectifs" element={<GoalsView />} />
+            <Route path="/objectifs/:id" element={<GoalView />} />
             <Route path="/atlas" element={<AtlasView />} />
             <Route path="/atlas/:id" element={<KnowledgeView />} />
             <Route path="/reviser" element={<ReviewView />} />
@@ -179,6 +184,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   }, [onClose]);
 
   const knowledge = useKnowledge();
+  const goalsCount = useGoals().filter((g) => g.state === 'active' || g.state === 'paused').length;
   const knowledgeCount = knowledge.filter((k) => !k.archived).length;
   const reviewDue = knowledge.filter((k) => !k.archived && isDue(k.review, today)).length;
   const liveIds = new Set(lists.filter((l) => !l.archived).map((l) => l.id));
@@ -228,6 +234,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
       </ul>
 
       <ul className="byk-nav byk-nav--atlas">
+        <li className="byk-nav__row"><NavLink to="/objectifs" end={false} className={({ isActive }) => `byk-nav__item ${isActive ? 'active' : ''}`}><span className="byk-nav__ico" aria-hidden><Icon name="target" size={20} /></span><span className="byk-nav__label">Objectifs</span>{goalsCount > 0 && <span className="byk-count">{goalsCount}</span>}</NavLink></li>
         <li className="byk-nav__row"><NavLink to="/atlas" end={false} className={({ isActive }) => `byk-nav__item ${isActive ? 'active' : ''}`}><span className="byk-nav__ico" aria-hidden><Icon name="atlas" size={20} /></span><span className="byk-nav__label">ATLAS</span>{knowledgeCount > 0 && <span className="byk-count">{knowledgeCount}</span>}</NavLink></li>
         <li className="byk-nav__row"><NavLink to="/reviser" className="byk-nav__item"><span className="byk-nav__ico" aria-hidden><Icon name="brain" size={20} /></span><span className="byk-nav__label">Réviser</span>{reviewDue > 0 && <span className="byk-badge">{reviewDue}</span>}</NavLink></li>
       </ul>

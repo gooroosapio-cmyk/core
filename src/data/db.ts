@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type Arbitration, type Attachment, type DayEntry, type Knowledge, type ReviewLog, type ListGroup, type Note, type Settings, type Task, type TaskList } from './types';
+import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type Arbitration, type Attachment, type Goal, type GoalMeasure, type DayEntry, type Knowledge, type ReviewLog, type ListGroup, type Note, type Settings, type Task, type TaskList } from './types';
 
 /**
  * Base locale V2 (IndexedDB). Nom distinct de la V1 (`byakugan_*`) : les données V1
@@ -16,6 +16,8 @@ export class BykDB extends Dexie {
   files!: Table<Attachment, string>;
   knowledge!: Table<Knowledge, string>;
   reviews!: Table<ReviewLog, string>;
+  goals!: Table<Goal, string>;
+  measures!: Table<GoalMeasure, string>;
 
   constructor(name = 'byakugan-v2') {
     super(name);
@@ -33,6 +35,12 @@ export class BykDB extends Dexie {
       files: 'id, noteId, taskId',
       knowledge: 'id, domain, category, *tags, *taskIds, originTaskId, originNoteId, review.next, updatedAt',
       reviews: 'id, knowledgeId, date',
+    });
+    // Phase 4 : objectifs SMART et historique des mesures ; index du rattachement liste → objectif.
+    this.version(3).stores({
+      lists: 'id, groupId, order, goalId',
+      goals: 'id, state, deadline, updatedAt',
+      measures: 'id, goalId, date',
     });
     this.on('populate', (tx) => {
       const now = new Date().toISOString();

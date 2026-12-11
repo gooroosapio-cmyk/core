@@ -10,6 +10,7 @@ import { QuickAdd } from '../ui/QuickAdd';
 import { TaskRow } from '../ui/TaskRow';
 import { useOpenTask, viewPath } from '../ui/nav';
 import { ListDialogs, listMenu, type ListDialog } from '../ui/ListDialogs';
+import { useGoals } from '../data/useGoals';
 
 type Kind = Exclude<SmartView, 'myday'> | 'list';
 
@@ -26,6 +27,7 @@ export function ListView({ kind }: { kind: Kind }) {
   const nav = useNavigate();
   const [dialog, setDialog] = useState<ListDialog>(null);
   const [showDoneSection, setShowDoneSection] = useState(false);
+  const goals = useGoals();
 
   const list = listId ? lists.find((l) => l.id === listId) : undefined;
   const prefKey = kind === 'list' ? `list:${listId}` : kind;
@@ -84,6 +86,9 @@ export function ListView({ kind }: { kind: Kind }) {
           </div>
         </div>
         {list?.description && <p className="byk-viewhead__desc">{list.description}</p>}
+        {(() => { const g = list?.goalId ? goals.find((x) => x.id === list.goalId) : undefined; return g ? (
+          <p className="byk-viewhead__goal"><Icon name="target" size={16} />Objectif : <button type="button" className="byk-link" onClick={() => nav(`/objectifs/${g.id}`)}>{g.title}</button></p>
+        ) : null; })()}
         {pref.sort !== 'manual' && kind !== 'completed' && <p className="byk-viewhead__sort">Trié par : {SORT_LABEL[pref.sort].toLowerCase()} · <button type="button" className="byk-link" onClick={() => setPref({ sort: kind === 'planned' ? 'due' : 'manual' })}>réinitialiser</button></p>}
       </header>
 

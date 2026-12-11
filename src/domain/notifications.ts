@@ -1,9 +1,10 @@
-import type { DayEntry, Knowledge, Settings, Task } from '../data/types';
+import type { DayEntry, Goal, GoalMeasure, Knowledge, Settings, Task } from '../data/types';
+import { daysLeft, isOngoing, resultProgress } from './goals';
 import { isDue } from './review';
 import { arbitrationDue, isOpen } from './views';
 
-export type NotifKind = 'reminder' | 'due' | 'overdue' | 'arbitration' | 'review';
-export interface Notif { id: string; kind: NotifKind; taskId?: string; date?: string; title: string; detail: string; at: string }
+export type NotifKind = 'reminder' | 'due' | 'overdue' | 'arbitration' | 'review' | 'goal';
+export interface Notif { id: string; kind: NotifKind; taskId?: string; goalId?: string; date?: string; title: string; detail: string; at: string }
 
 /**
  * Notifications internes calculées (aucune donnée n'est envoyée hors de l'appareil).
@@ -12,7 +13,7 @@ export interface Notif { id: string; kind: NotifKind; taskId?: string; date?: st
  */
 export function computeNotifications(
   tasks: Task[], days: DayEntry[], closedDates: Set<string>, settings: Settings,
-  now: Date, today: string, nowTime: string, knowledge: Knowledge[] = [],
+  now: Date, today: string, nowTime: string, knowledge: Knowledge[] = [], goals: Goal[] = [], measures: GoalMeasure[] = [],
 ): Notif[] {
   const out: Notif[] = [];
   const nowIso = now.toISOString();
@@ -33,6 +34,21 @@ export function computeNotifications(
   if (settings.notify.reviews) {
     const n = knowledge.filter((k) => !k.archived && isDue(k.review, today)).length;
     if (n) out.push({ id: `v:${today}`, kind: 'review', title: 'Révisions ATLAS', detail: `${n} connaissance${n > 1 ? 's' : ''} à réviser`, at: `${today}T00:01` });
+  }
+  if (settings.notify.goals) {
+    for (const g of goals) {
+      if (!isOngoing(g)) continue;
+      const left = daysLeft(g, today);
+      if (left !== null && left <= 7) {
+        out.push({ id: `g:${g.id}:${today}`, kind: 'goal', goalId: g.id, title: g.title,
+          detail: left < 0 ? `Échéance de l'objectif dépassée de ${-left} jour${left < -1 ? 's' : ''}` : left === 0 ? "Échéance de l'objectif aujourd'hui" : `Échéance de l'objectif dans ${left} jour${left > 1 ? 's' : ''}`,
+          at: `${today}T00:02` });
+      }
+      const p = resultProgress(g, measures.filter((m) => m.goalId === g.id));
+      if (g.state === 'active' && p.kind === 'ok' && p.reached) {
+        out.push({ id: `gt:${g.id}`, kind: 'goal', goalId: g.id, title: g.title, detail: 'Cible atteinte : valider l\'objectif ?', at: g.updatedAt });
+      }
+    }
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));
 }

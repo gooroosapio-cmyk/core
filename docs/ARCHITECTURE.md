@@ -11,16 +11,19 @@
 src/
   data/      types.ts, db.ts (schéma Dexie), actions.ts (toutes les écritures),
              backup.ts (export/import, reprise V1), hooks.ts, save.ts,
-             atlas.ts (connaissances, révisions, pièces jointes), useAtlas.ts
+             atlas.ts (connaissances, révisions, pièces jointes), useAtlas.ts,
+             goals.ts (objectifs, listes associées, mesures), useGoals.ts
   domain/    dates.ts (fuseau, périodes), recurrence.ts, views.ts (filtres, tri,
              suggestions, arbitrage, recherche), notifications.ts, review.ts (cycle
-             J+1/3/7/14/30), atlas.ts (domaines, filtres), markdown.ts — logique pure, testée
+             J+1/3/7/14/30), atlas.ts (domaines, filtres), markdown.ts, goals.ts (complétude
+             SMART, deux progressions, formats) — logique pure, testée
   ui/        primitives (Icon, Dialog, Menu, toasts, AutoField), TaskRow, TaskDetail,
              QuickAdd, Notes (éditeur enrichi), Markdown (rendu), KnowledgeDialog,
-             TaskKnowledge, ListDialogs, nav (tâche ouverte dans l'URL)
+             TaskKnowledge, GoalWizard, GoalProgress, MeasureChart, ListDialogs, nav
   views/     MyDay, ListView (Important, Planifié, Tâches, Toutes, Terminées, liste),
              SearchView, HistoryView, TrashView, NotificationsView, SettingsView,
-             AtlasView, KnowledgeView (/atlas/:id), ReviewView (/reviser)
+             AtlasView, KnowledgeView (/atlas/:id), ReviewView (/reviser),
+             GoalsView (/objectifs), GoalView (/objectifs/:id)
   App.tsx    coque : navigation, barre haute, dispositions 1/2/3 panneaux
   sw.ts      service worker (cache versionné, navigation hors ligne, clic sur rappel)
   styles.css thèmes, papier, lignes, onglets, surligneur, ruban
@@ -35,11 +38,11 @@ src/
 
 La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écran conserve la vue et la fiche.
 
-## Schéma de données (IndexedDB `byakugan-v2`, version 2)
+## Schéma de données (IndexedDB `byakugan-v2`, version 3)
 | Table | Clé | Index | Contenu |
 |---|---|---|---|
 | `tasks` | `id` | listId, status, important, dueDate, seriesId, deletedAt, updatedAt | titre, liste, description, statut (`todo`/`done`/`cancelled`/`archived`), importance, échéance (jour `AAAA-MM-JJ`), rappel (instant UTC ISO), récurrence, série, étapes, tags, résultat attendu/obtenu, ordre, horodatages, historique des reports, `deletedAt` (corbeille) |
-| `lists` | `id` | groupId, order | titre, description, icône, couleur d'onglet, groupe, archivée, `system` (liste « Tâches » indestructible, id `tasks`) |
+| `lists` | `id` | groupId, order, goalId | titre, description, icône, couleur d'onglet, groupe, objectif principal (`goalId`, un seul), archivée, `system` (liste « Tâches » indestructible, id `tasks`) |
 | `groups` | `id` | order | titre, ordre, replié |
 | `days` | `${date}|${taskId}` | date, taskId | sélection Ma journée : ordre, retirée, décision d'arbitrage |
 | `arbitrations` | `date` | — | journée arbitrée et heure de clôture |
@@ -47,6 +50,8 @@ La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écr
 | `files` | `id` | noteId, taskId | pièces jointes : nom, type, taille, contenu (Blob) |
 | `knowledge` | `id` | domain, category, *tags, *taskIds, originTaskId, originNoteId, review.next, updatedAt | fiche ATLAS : champs de contenu, question/réponse, maîtrise, J0, tâche et note d'origine, tâches associées, plan de révision (`enabled`, `j0`, `step`, `next`, `retry`, `doneAt`, `cycle`), archivée |
 | `reviews` | `id` | knowledgeId, date | historique : date, cycle, étape, date prévue, évaluation, réponse donnée, prochaine date |
+| `goals` | `id` | state, deadline, updatedAt | objectif : titre, description, domaine, priorité, état (et état avant archivage), critères S/M/A/R/T, indicateur, unité, valeurs initiale et cible, début, échéance, ordre des listes, dates de réalisation et de clôture, bilan |
+| `measures` | `id` | goalId, date | mesure : date, valeur, commentaire, instant de saisie, date de correction |
 | `settings` | `id` (`main`) | — | thème, texture, grand texte, fuseau (défaut `Africa/Abidjan`), heure d'arbitrage (défaut 21:00), notifications, préférences de tri, notifications lues |
 
 ## Règles du moteur
@@ -61,3 +66,5 @@ La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écr
 - **Révisions** : les étapes tombent à J0 + 1, 3, 7, 14 et 30 jours (non cumulés). Maîtrisé valide l'étape ; si sa date idéale est dépassée, la suivante est placée à aujourd'hui + l'écart prévu entre les deux étapes (rattrapage réaliste). Partiel ou Oublié : nouvel essai le lendemain sans perdre l'étape ; après Oublié, un nouveau cycle (nouveau J0) peut être relancé sur confirmation. Chaque évaluation est historisée. Après J+30 le cycle est terminé et peut être relancé.
 - **Tâche « Réviser »** : identifiant déterministe `review-AAAA-MM-JJ`, donc une seule par jour.
 - **Connaissances durables** : supprimer définitivement une tâche ou une note supprime ses pièces jointes, jamais les connaissances qui en sont issues.
+- **Objectifs** : la valeur actuelle est la dernière mesure (par date), sinon la valeur initiale. Progression réelle = (actuelle − initiale) / (cible − initiale) × 100, valable à la hausse comme à la baisse ; valeur réelle conservée, barre bornée ; initiale = cible → « configuration à corriger ». Progression des actions = terminées / éligibles dans les listes associées (hors annulées, corbeille, occurrences récurrentes futures ; terminées archivées incluses) ; sans tâche → « non calculable ». Les deux ne sont jamais combinées. Tout est recalculé à l'affichage à partir des données (requêtes réactives), donc après chaque modification.
+- **Une liste, un objectif** : associer une liste à un objectif la retire du précédent (l'utilisateur en est informé). Associer, retirer, clôturer, archiver ou supprimer un objectif ne copie, ne déplace ni ne supprime aucune tâche. Une échéance dépassée est une information dérivée ; aucune clôture n'est automatique.

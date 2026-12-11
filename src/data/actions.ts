@@ -264,7 +264,7 @@ export const updateList = (id: string, patch: Partial<TaskList>) => saving(async
 export const duplicateList = (id: string) => saving(async () => {
   const l = await db.lists.get(id);
   if (!l) return null;
-  const copy: TaskList = { ...l, id: uid(), title: `${l.title} (copie)`, system: false, order: l.order + 1, createdAt: nowIso(), updatedAt: nowIso() };
+  const copy: TaskList = { ...l, id: uid(), title: `${l.title} (copie)`, system: false, goalId: null, order: l.order + 1, createdAt: nowIso(), updatedAt: nowIso() };
   const tasks = (await db.tasks.where('listId').equals(id).toArray()).filter((t) => !t.deletedAt && t.status === 'todo');
   await db.transaction('rw', db.lists, db.tasks, async () => {
     await db.lists.add(copy);

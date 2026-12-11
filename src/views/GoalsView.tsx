@@ -1,0 +1,108 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useLists, useTasks, useToday } from '../data/hooks';
+import { useGoals, useMeasures } from '../data/useGoals';
+import type { Goal, GoalState } from '../data/types';
+import { relDay } from '../domain/dates';
+import { actionProgress, isOverdue, PRIORITY_LABEL, resultProgress, smartCheck, STATE_LABEL } from '../domain/goals';
+import { normalize } from '../domain/views';
+import { ActionBar, ResultBar } from '../ui/GoalProgress';
+import { GoalWizard } from '../ui/GoalWizard';
+import { EmptyState, Icon } from '../ui/primitives';
+
+type Tab = 'ongoing' | 'draft' | 'achieved' | 'abandoned' | 'archived';
+const TABS: { key: Tab; label: string; states: GoalState[] }[] = [
+  { key: 'ongoing', label: 'En cours', states: ['active', 'paused'] },
+  { key: 'draft', label: 'Brouillons', states: ['draft'] },
+  { key: 'achieved', label: 'Atteints', states: ['achieved'] },
+  { key: 'abandoned', label: 'Abandonnés', states: ['abandoned'] },
+  { key: 'archived', label: 'Archivés', states: ['archived'] },
+];
+const PRIO = { high: 0, normal: 1, low: 2 } as const;
+
+export function GoalsView() {
+  const goals = useGoals();
+  const measures = useMeasures();
+  const lists = useLists();
+  const tasks = useTasks();
+  const today = useToday();
+  const nav = useNavigate();
+  const [tab, setTab] = useState<Tab>(() => (sessionStorage.getItem('byk-goals-tab') as Tab) || 'ongoing');
+  const [q, setQ] = useState('');
+  const [creating, setCreating] = useState(false);
+  const choose = (t: Tab) => { setTab(t); sessionStorage.setItem('byk-goals-tab', t); };
+  const count = (t: Tab) => goals.filter((g) => TABS.find((x) => x.key === t)!.states.includes(g.state)).length;
+
+  const shown = useMemo(() => {
+    const states = TABS.find((x) => x.key === tab)!.states;
+    const words = normalize(q).split(/\s+/).filter(Boolean);
+    return goals
+      .filter((g) => states.includes(g.state) && words.every((w) => normalize(`${g.title} ${g.domain} ${g.specific}`).includes(w)))
+      .sort((a, b) => PRIO[a.priority] - PRIO[b.priority] || (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999') || a.title.localeCompare(b.title, 'fr'));
+  }, [goals, tab, q]);
+
+  return (
+    <div className="byk-view">
+      <header className="byk-viewhead">
+        <div className="byk-viewhead__row">
+          <div>
+            <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Mes objectifs</span></h1>
+            <p className="byk-viewhead__date">Objectifs SMART · {count('ongoing')} en cours</p>
+          </div>
+        </div>
+      </header>
+      <div className="byk-page">
+        <div className="byk-tabs" role="tablist" aria-label="État des objectifs">
+          {TABS.map((t) => (
+            <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`byk-tabbtn ${tab === t.key ? 'is-on' : ''}`} onClick={() => choose(t.key)}>
+              {t.label} <span className="byk-count">{count(t.key)}</span>
+            </button>
+          ))}
+        </div>
+        {goals.length > 3 && (
+          <div className="byk-searchbox"><Icon name="search" size={20} />
+            <input type="search" className="byk-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un objectif" aria-label="Chercher un objectif" /></div>
+        )}
+        {!shown.length && (
+          <EmptyState title={goals.length ? 'Aucun objectif ici' : 'Aucun objectif pour l’instant'}>
+            {goals.length ? 'Change d’onglet ou de recherche.' : 'Crée un objectif SMART : un résultat mesurable, des listes d’actions, une échéance.'}
+          </EmptyState>
+        )}
+        <ul className="byk-plain byk-goals">
+          {shown.map((g) => <GoalCard key={g.id} g={g} today={today} onOpen={() => nav(`/objectifs/${g.id}`)}
+            result={resultProgress(g, measures.filter((m) => m.goalId === g.id))} actions={actionProgress(g, lists, tasks, today)} lists={lists.filter((l) => l.goalId === g.id).length} />)}
+        </ul>
+      </div>
+      <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => setCreating(true)}><Icon name="plus" size={20} />Nouvel objectif</button></div>
+      {creating && <GoalWizard today={today} onClose={() => setCreating(false)} onSaved={(g) => nav(`/objectifs/${g.id}`)} />}
+    </div>
+  );
+}
+
+function GoalCard({ g, today, onOpen, result, actions, lists }: { g: Goal; today: string; onOpen: () => void; result: ReturnType<typeof resultProgress>; actions: ReturnType<typeof actionProgress>; lists: number }) {
+  const smart = smartCheck(g).complete;
+  const late = isOverdue(g, today);
+  return (
+    <li className={`byk-gcard ${g.priority === 'high' ? 'is-high' : ''}`}>
+      <button type="button" className="byk-gcard__main" onClick={onOpen}>
+        <span className="byk-gcard__head">
+          <span className="byk-gcard__title">{g.title}</span>
+          {g.state === 'paused' && <span className="byk-tag">en pause</span>}
+          {g.state === 'draft' && <span className="byk-tag">brouillon</span>}
+        </span>
+        <span className="byk-krow__meta">
+          {g.domain && <span>{g.domain}</span>}
+          <span>Priorité {PRIORITY_LABEL[g.priority].toLowerCase()}</span>
+          {g.deadline && <span className={late ? 'byk-late' : ''}>{late ? 'Échéance dépassée : ' : 'Échéance '}{relDay(g.deadline, today).toLowerCase()}</span>}
+          {(g.state === 'achieved' || g.state === 'abandoned') && g.closedAt && <span>{STATE_LABEL[g.state]} {relDay(g.closedAt, today).toLowerCase()}</span>}
+          <span>{lists} liste{lists > 1 ? 's' : ''}</span>
+          <span className={`byk-smartbadge ${smart ? 'is-ok' : ''}`}>{smart ? 'SMART complet' : 'SMART incomplet'}</span>
+        </span>
+      </button>
+      <div className="byk-gcard__bars">
+        <ResultBar goal={g} p={result} />
+        <ActionBar p={actions} />
+      </div>
+    </li>
+  );
+}

@@ -1,6 +1,6 @@
-# Rapport de tests — v2.1.0
+# Rapport de tests — v2.2.0
 
-## Tests unitaires (`npm test`) — 37/37 réussis
+## Tests unitaires (`npm test`) — 59/59 réussis
 
 ### Moteur de tâches (22)
 Moteur testé sur IndexedDB simulée (fake-indexeddb) :
@@ -22,7 +22,15 @@ Moteur testé sur IndexedDB simulée (fake-indexeddb) :
 - Sauvegarde aller-retour avec fichier binaire, encodage base64.
 - Markdown : analyse, liens non sûrs refusés, cases à cocher, mise en forme par la barre d'outils, texte brut.
 
-## Parcours navigateur (`npm run test:e2e`) — 36/36 réussis (deux passes consécutives)
+### Phase 4 — objectifs SMART (22)
+- **Test C (liste et objectif)** : objectif SMART, deux listes associées (une créée, une existante), trois tâches ; terminer une tâche fait passer les actions à 1/3 sans toucher au résultat ; une mesure fait passer le résultat à 25 % sans toucher aux actions ; correction d'une mesure.
+- Objectif à la baisse (90 → 80 kg), recul et dépassement conservés, barre bornée, écart à la cible ; initiale = cible ; valeurs manquantes.
+- Exclusions : annulées, corbeille, occurrence récurrente future (incluse une fois sa date arrivée), terminées archivées conservées ; « non calculable » sans tâche.
+- Une liste, un objectif ; associer/retirer sans copie de tâches ; réordonner ; duplication de liste non rattachée ; message de changement d'objectif lors d'un déplacement.
+- Complétude SMART, brouillon, échéance dépassée non bloquante, pas de clôture automatique, clôture avec bilan, archivage/désarchivage, réouverture, suppression sans perte de tâches, modification des critères sans écraser l'état ni les listes.
+- Recherche, suggestions de Ma journée, notifications, sauvegarde aller-retour et anciennes sauvegardes.
+
+## Parcours navigateur (`npm run test:e2e`) — 53/53 réussis (deux passes consécutives)
 Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journal : `docs/e2e-last-run.txt`.
 - Ouverture sans compte, ajout rapide en rafale (focus conservé), tags.
 - Fiche : deux étapes saisies vite sans perte, échéance « demain », tâche ouverte dans l'URL.
@@ -33,6 +41,7 @@ Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journa
 - **Audit axe (WCAG 2 A/AA)** sans violation : fiche 412, Ma journée 412, fiche 832, Graphite 1280.
 - Phase 3 : note enrichie (titre, texte, case à cocher, image jointe), aperçu et case cochée ; transformation en connaissance (domaine VALUE, catégorie, question, réponse, J0 = hier) ; badge sur la note ; liste ATLAS « J+1 · aujourd'hui » ; fiche avec frise de 5 étapes ; session de révision en 412 (réponse masquée avant « Afficher la réponse », Maîtrisé → J+3) ; recherche « epargne » trouvant la connaissance.
 - Audit axe supplémentaire : éditeur de note, ATLAS, fiche ATLAS, session de révision.
+- Phase 4 (Test C dans le navigateur) : assistant SMART complet, objectif actif, « non calculable » sans tâche, deux listes associées, 0/3 puis 1/3 tâches avec résultat inchangé, mesure à 25 % avec actions inchangées, graphique et tableau des mesures, objectif affiché dans la fiche tâche, catalogue à deux barres en 412, bilan pré-rempli, clôture sans perte de listes, recherche « precaution ». Audit axe : assistant, fiche objectif, catalogue 412, bilan 412.
 - Aucune erreur console.
 
 ## Défauts trouvés et corrigés pendant les tests
@@ -43,9 +52,11 @@ Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journa
 - Contraste insuffisant des textes secondaires. Corrigé (passe axe).
 - **Phase 3 — texte perdu pendant une longue saisie dans une note** : les dialogues replaçaient le focus sur leur premier champ à chaque mise à jour de l'écran (défaut présent depuis la v2.0.0, touchant tous les dialogues). Corrigé. De plus, après un bouton de mise en forme, le curseur est placé en fin de zone au lieu de sélectionner la ligne, et les champs ne sont jamais resynchronisés depuis la base pendant la saisie.
 - Contraste du bouton d'accent et du bouton « Partiellement maîtrisé ». Corrigé.
+- **Phase 4** : graphique des mesures jamais redimensionné (affiché d'abord vide) et points empilés quand les mesures tombent le même jour ; titre de l'objectif tronqué dans l'en-tête ; modification des critères pouvant écraser l'état ou l'ordre des listes changés entre-temps. Corrigés.
 
 ## Captures (`docs/screenshots/`)
 412×960 : `412-ma-journee`, `412-fiche`, `412-navigation`, `412-recherche` · 832×750 : `832-ma-journee`, `832-fiche` · 1280×800 : `1280-ivoire`, `1280-graphite`, `1280-suggestions`, `1280-arbitrage`.
+Phase 4 : `1280-objectif-creation`, `1280-objectif`, `1280-objectif-mesures`, `412-objectifs`, `412-objectif`.
 Phase 3 : `1280-note-enrichie`, `1280-transformer`, `1280-atlas`, `1280-fiche-atlas`, `412-revision-question`, `412-revision-reponse`, `412-atlas`.
 
 ## Non testé

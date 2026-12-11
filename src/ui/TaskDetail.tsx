@@ -9,12 +9,17 @@ import { AutoField, Dialog, Icon, IconButton, Menu, StarFilled, toast } from './
 import { completeWithFeedback } from './TaskRow';
 import { NotesSection } from './Notes';
 import { TaskKnowledge } from './TaskKnowledge';
+import { useNavigate } from 'react-router-dom';
+import { useGoals } from '../data/useGoals';
+import { goalChangeMessage } from '../domain/goals';
 
 export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; today: string; tz: string; onClose: () => void; onOpen: (id: string) => void }) {
   const t = useLiveQuery(() => db.tasks.get(id), [id]);
   const lists = useLiveQuery(() => db.lists.orderBy('order').toArray(), []) ?? [];
   const entry = useLiveQuery(() => db.days.get(`${today}|${id}`), [id, today]);
   const [picker, setPicker] = useState<null | 'due' | 'reminder' | 'repeat' | 'purge'>(null);
+  const goals = useGoals();
+  const nav = useNavigate();
 
   if (t === undefined) return <aside className="byk-detail" aria-busy="true" />;
   if (t === null || !t) {
@@ -99,11 +104,16 @@ export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; tod
             <span className="byk-field__label">Liste</span>
             <select className="byk-input" value={t.listId} onChange={(e) => {
               const to = liveLists.find((l) => l.id === e.target.value);
-              void A.moveTask(t.id, e.target.value).then(() => toast(`Déplacée dans « ${to?.title} ». Notes, étapes et historique sont conservés.`));
+              const from = lists.find((l) => l.id === t.listId);
+              const goalMsg = goalChangeMessage(goals.find((g) => g.id === from?.goalId) ?? null, goals.find((g) => g.id === to?.goalId) ?? null);
+              void A.moveTask(t.id, e.target.value).then(() => toast(`Déplacée dans « ${to?.title} ». Notes, étapes et historique sont conservés.${goalMsg ? ` ${goalMsg}` : ''}`, undefined, goalMsg ? 9000 : 6000));
             }}>
               {liveLists.map((l) => <option key={l.id} value={l.id}>{l.icon ? `${l.icon} ` : ''}{l.title}{l.archived ? ' (archivée)' : ''}</option>)}
             </select>
           </label>
+          {(() => { const g = goals.find((x) => x.id === lists.find((l) => l.id === t.listId)?.goalId); return g ? (
+            <p className="byk-kline"><Icon name="target" size={18} />Contribue à l'objectif <button type="button" className="byk-link" onClick={() => nav(`/objectifs/${g.id}?t=${t.id}`)}>{g.title}</button> (par sa liste)</p>
+          ) : null; })()}
           <Tags task={t} />
           <label className="byk-field">
             <span className="byk-field__label">Description courte</span>

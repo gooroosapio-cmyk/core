@@ -30,4 +30,4 @@ npm run test:e2e   # parcours navigateur + captures + audit axe (après build)
 
 ## Première version (V1)
 
-La V1 (v0.10.1) n'est ni supprimée ni modifiée : elle est conservée dans l'historique Git (tag `v1-final`, commit `263a45b`) et dans le dépôt d'origine. Ses données éventuelles sur un appareil (bases `byakugan_*`) sont lues sans jamais être modifiées : **Paramètres › Reprise de la première version**.
+La V1 (v0.10.1) n'est ni supprimée ni modifiée : elle est conservée dans l'historique Git (commit `263a45b`, toujours présent dans l’historique de `main`) et dans le dépôt d'origine. Ses données éventuelles sur un appareil (bases `byakugan_*`) sont lues sans jamais être modifiées : **Paramètres › Reprise de la première version**.

@@ -11,6 +11,7 @@ import { costSummary, fmtMoney, MAIN_CURRENCY, upcomingRenewals } from '../domai
 import { isDue, MASTERY_LABEL } from '../domain/review';
 import { filterSmart, isLive, myDayEntries } from '../domain/views';
 import { Icon, type IconName } from '../ui/primitives';
+import { DashNav } from '../ui/DashNav';
 import { viewPath } from '../ui/nav';
 
 const pct = (n: number) => `${Math.round(n)} %`;
@@ -98,6 +99,7 @@ export function DashboardView() {
         <p className="byk-dash__date">{longDay(today)}</p>
         <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Tableau de bord</span></h1>
         <p className="byk-dash__hello">{hello} <span className="byk-doodle" aria-hidden>✶</span> voici ta page du jour, en un coup d'œil.</p>
+        <DashNav />
       </header>
 
       <div className="byk-page byk-dash">

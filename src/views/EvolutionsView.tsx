@@ -9,18 +9,18 @@ import { useKnowledge } from '../data/useAtlas';
 import { useGoals, useMeasures } from '../data/useGoals';
 import { useResources } from '../data/useResources';
 import { addDays } from '../domain/dates';
-import { doneByWeek, knowledgeByMonth, paymentsByMonth, trackerByWeek } from '../domain/evolutions';
+import { knowledgeByMonth, paymentsByMonth, trackerByWeek } from '../domain/evolutions';
 import { fmtValue, isOngoing, sortMeasures } from '../domain/goals';
 import { KPI_LABEL, kpis } from '../domain/perso';
 import { costSummary, fmtMoney, currencyName } from '../domain/resources';
 import { logMap, trackItems } from '../domain/tracker';
 import { BarChart, LineChart } from '../ui/Charts';
 import { fmtKpi } from '../ui/PersoPanel';
-import { IconButton } from '../ui/primitives';
+import { DashNav } from '../ui/DashNav';
 
 const RANGES = [{ key: 3, label: '3 mois' }, { key: 6, label: '6 mois' }, { key: 12, label: '12 mois' }] as const;
 
-/** Historique › Évolutions : vues graphiques des tâches, du tracker, des KPI perso, des objectifs, des savoirs et des ressources. */
+/** Dash › Évolutions : vues graphiques des tâches, du tracker, des KPI perso, des objectifs, des savoirs et des ressources. */
 export function EvolutionsView() {
   const nav = useNavigate();
   const today = useToday();
@@ -40,7 +40,6 @@ export function EvolutionsView() {
   const weeks = Math.round((months * 52) / 12);
   const from = addDays(today, -Math.round(months * 30.4));
 
-  const done = useMemo(() => doneByWeek(tasks, today, weeks), [tasks, today, weeks]);
   const track = useMemo(() => {
     const live = new Set(lists.filter((l) => !l.archived).map((l) => l.id));
     return trackerByWeek(trackItems(habits, tasks, live, addDays(today, 400)), logMap(logs), today, weeks);
@@ -55,25 +54,22 @@ export function EvolutionsView() {
     <div className="byk-view">
       <header className="byk-viewhead">
         <div className="byk-viewhead__row">
-          <IconButton icon="arrow-left" label="Retour à l'historique" onClick={() => nav('/historique')} />
           <div>
             <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Évolutions</span></h1>
             <p className="byk-viewhead__date">Calculées sur cet appareil à partir de tes données</p>
           </div>
         </div>
+        <DashNav />
         <div className="byk-seg byk-seg--sm" role="radiogroup" aria-label="Période">
           {RANGES.map((r) => <label key={r.key} className={`byk-seg__opt ${months === r.key ? 'is-on' : ''}`}><input type="radio" name="evo" checked={months === r.key} onChange={() => choose(r.key)} />{r.label}</label>)}
         </div>
       </header>
       <div className="byk-page byk-evo">
-        <Card title="Tâches terminées par semaine" note={`${done.reduce((a, b) => a + b.value, 0)} sur la période`}>
-          <BarChart data={done.map((b) => ({ label: b.label, value: b.value }))} fmt={(v) => String(v)} title="Tâches terminées par semaine" />
-        </Card>
         <Card title="Tracker : pointage par semaine" note="Jours programmés seulement ; un jour non programmé ne compte jamais comme manqué.">
           {track.some((t) => t.scheduled) ? <BarChart data={track.map((b) => ({ label: b.label, value: b.value, hint: `${b.scheduled} jour${b.scheduled > 1 ? 's' : ''} programmé${b.scheduled > 1 ? 's' : ''}` }))} fmt={(v) => `${v} %`} max={100} title="Taux de pointage du tracker par semaine" />
             : <p className="byk-muted">Aucun jour programmé sur la période.</p>}
         </Card>
-        <h2 className="byk-hand byk-section__title">Moi (Ressources › Perso)</h2>
+        <h2 className="byk-hand byk-section__title">Moi (Profil)</h2>
         <div className="byk-evo__grid">
           {ks.map((k) => (
             <Card key={k.key} title={KPI_LABEL[k.key]} note={k.value === null ? 'Aucune donnée' : `Actuel : ${fmtKpi(k, k.value)}`}>
@@ -81,7 +77,7 @@ export function EvolutionsView() {
             </Card>
           ))}
         </div>
-        <button type="button" className="byk-link" onClick={() => { sessionStorage.setItem('byk-res-tab', 'perso'); nav('/ressources'); }}>Saisir mes données dans Ressources › Perso</button>
+        <button type="button" className="byk-link" onClick={() => nav('/profil')}>Saisir mes données dans Profil</button>
         {goalSeries.length > 0 && <>
           <h2 className="byk-hand byk-section__title">Objectifs</h2>
           <div className="byk-evo__grid">

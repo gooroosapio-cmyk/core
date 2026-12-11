@@ -53,7 +53,6 @@ export function HistoryView() {
       <header className="byk-viewhead">
         <div className="byk-viewhead__row">
           <h1 className="byk-hand byk-viewhead__title">Historique</h1>
-          <div className="byk-viewhead__tools"><button type="button" className="byk-btn byk-btn--accent byk-evobtn" onClick={() => nav('/historique/evolutions')}><Icon name="evolution" size={18} />Évolutions</button></div>
         </div>
       </header>
       <div className="byk-page">

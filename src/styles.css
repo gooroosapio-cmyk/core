@@ -1322,17 +1322,17 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 
 /* ===================== 3.1 — KPI perso ===================== */
 .byk-perso__note { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin: 4px 0 12px; }
-.byk-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.byk-kpis > li { animation: byk-rise .45s var(--ease) both; animation-delay: calc(var(--i, 0) * 50ms); }
-.byk-kpi { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: inherit; text-align: left; transition: transform .2s var(--ease), border-color .2s; }
-.byk-kpi:hover { transform: translateY(-2px); border-color: var(--line-strong); }
-.byk-kpi__head { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); font-weight: 500; }
-.byk-kpi__value { font-family: var(--hand); font-size: clamp(22px, 5.5vw, 32px); overflow-wrap: anywhere; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.byk-kpi__sub { font-size: 12px; color: var(--muted); }
-.byk-kpi__foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 6px; min-height: 30px; }
-.byk-kpi__delta { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.byk-kpi__big { font-family: var(--hand); font-size: 36px; margin: 0; }
-.byk-kpi__big small { font-family: var(--font); font-size: 13px; color: var(--muted); margin-left: 6px; }
+.byk-pkpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.byk-pkpis > li { animation: byk-rise .45s var(--ease) both; animation-delay: calc(var(--i, 0) * 50ms); }
+.byk-pkpi { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: inherit; text-align: left; transition: transform .2s var(--ease), border-color .2s; }
+.byk-pkpi:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+.byk-pkpi__head { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); font-weight: 500; }
+.byk-pkpi__value { font-family: var(--hand); font-size: clamp(22px, 5.5vw, 32px); overflow-wrap: anywhere; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.byk-pkpi__sub { font-size: 12px; color: var(--muted); }
+.byk-pkpi__foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 6px; min-height: 30px; }
+.byk-pkpi__delta { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.byk-pkpi__big { font-family: var(--hand); font-size: 36px; margin: 0; }
+.byk-pkpi__big small { font-family: var(--font); font-size: 13px; color: var(--muted); margin-left: 6px; }
 .byk-spark { margin-left: auto; }
 .byk-spark path { fill: none; stroke: var(--s1); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .byk-perso__base { font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
@@ -1348,7 +1348,6 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 .byk-mchart__last { fill: var(--ink); font-size: 12px; font-weight: 600; }
 
 /* ===================== 3.1 — Évolutions ===================== */
-.byk-evobtn { white-space: nowrap; }
 .byk-evo { display: flex; flex-direction: column; gap: 12px; }
 .byk-evo .byk-section__title { margin: 12px 0 0; }
 .byk-evo__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
@@ -1360,3 +1359,16 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 /* En-têtes avec bouton retour : le titre prend la place, pas la flèche. */
 .byk-viewhead__row > .byk-iconbtn:first-child { flex: none; }
 .byk-viewhead__row > .byk-iconbtn:first-child + div { flex: 1; min-width: 0; }
+
+/* ---------- Dash : onglets Vue d'ensemble / Évolutions ---------- */
+.byk-dashnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 10px; position: relative; }
+.byk-dashnav__tabs { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); }
+.byk-dashnav__tab { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; color: var(--ink-soft, var(--muted)); text-decoration: none; font-weight: 600; font-size: 14px; }
+.byk-dashnav__tab:hover { color: var(--ink); background: var(--hover, rgba(0,0,0,.04)); }
+.byk-dashnav__tab.active { background: var(--ink); color: var(--paper); }
+.byk-dashnav__tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.byk-dashnav__hist { min-height: 36px; }
+
+/* ---------- Tracker : tâches terminées par semaine ---------- */
+.byk-trk__done { margin-top: 16px; }
+.byk-trk__donetitle { margin: 0; font-size: 15px; font-weight: 600; }

@@ -10,7 +10,7 @@ Touche le logo BYAKUGAN en haut de la navigation. Chaque indicateur est cliquabl
 
 ## Navigation
 - **Tâches** : tuiles Ma journée, Important, Planifié, En retard, Récurrentes, Toutes, Tâches, Terminées.
-- **Espaces** : boutons ronds Objectifs, Ressources, ATLAS, Réviser (une pastille signale un renouvellement proche ou des révisions dues).
+- **Mémoire** : grille 3 × 3 Objectifs · Ressources · Dash, puis Savoirs · Tracker · Journal (une pastille signale un renouvellement proche, des révisions dues ou des habitudes à pointer). En bas : Profil, Corbeille, Paramètres.
 - **Mes listes** : le bouton « couches » groupe ou dégroupe les listes ; le bouton à flèches replie ou déplie tous les groupes ; « + » crée une liste ou un groupe.
 
 ## Ma journée
@@ -71,7 +71,7 @@ Navigation › Journal › « Nouveau journal » : un titre et un modèle. Dans 
 Objectifs › bandeau « Vision board ». Les images ajoutées à tes objectifs y apparaissent seules ; « Post-it » ajoute une note colorée. « Diaporama » passe en plein écran. « Fonds d'écran » exporte chaque élément en PNG au format choisi ; dans la Galerie du téléphone, choisis ensuite une ou plusieurs images comme fond d'écran.
 
 ## Données perso et évolutions
-Ressources › Perso : les boutons du bas saisissent une valeur datée (poids, taille, sommeil, dépenses, revenus, activité). Touche un KPI pour voir sa courbe et corriger ses valeurs. Historique › Évolutions rassemble les graphiques (3, 6 ou 12 mois).
+Profil (bouton en bas de la navigation) : les boutons du bas saisissent une valeur datée (poids, taille, sommeil, dépenses, revenus, activité). Touche un KPI pour voir sa courbe et corriger ses valeurs. Dash › Évolutions rassemble les graphiques (3, 6 ou 12 mois) ; l'Historique s'ouvre depuis le bouton du Dash. Les tâches terminées par semaine sont dans le Tracker.
 
 ## Planner
 Ma journée › Planner. Dans la fiche d'une tâche, « Horaire » : heure de début et durée. Sans horaire, la tâche reste dans « Sans horaire ».

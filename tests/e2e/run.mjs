@@ -511,7 +511,9 @@ try {
   await page.getByRole('link', { name: /Récurrentes/ }).click();
   await page.getByRole('heading', { name: 'Récurrentes' }).waitFor();
   check('Vue Récurrentes accessible depuis la navigation', true);
-  check('Espaces : Objectifs et Ressources en boutons ronds, puis Savoirs · Tracker · Journal', (await page.locator('.byk-mods .byk-mod__circle').count()) === 2 && (await page.locator('.byk-tools .byk-tool').count()) === 3);
+  const b_mem = await page.locator('.byk-tools .byk-tool__label').allTextContents();
+  check('Mémoire : grille 3×3 Objectifs · Ressources · Dash / Savoirs · Tracker · Journal', b_mem.map((t) => t.split(' (')[0]).join('|') === 'Objectifs|Ressources|Dash|Savoirs|Tracker|Journal', b_mem.join('|'));
+  check('Pied de navigation : Profil à la place de Historique', (await page.locator('.byk-sidebar__foot').getByRole('link', { name: 'Profil' }).count()) === 1 && (await page.locator('.byk-sidebar__foot').getByRole('link', { name: 'Historique' }).count()) === 0);
   await page.screenshot({ path: `${SHOTS}/1280-navigation.png`, clip: { x: 0, y: 0, width: 330, height: 800 } });
   await page.goto(`${BASE}/atlas`);
   await page.waitForURL(/\/savoirs$/);
@@ -742,7 +744,11 @@ try {
 
   // KPI perso
   await page.goto(`${BASE}/ressources`);
-  await page.getByRole('tab', { name: /^Perso/ }).click();
+  await page.getByRole('heading', { name: 'Ressources' }).waitFor();
+  check('Ressources : plus d’onglet Perso', (await page.getByRole('tab', { name: /^Perso/ }).count()) === 0);
+  await page.getByRole('link', { name: 'Profil' }).click();
+  await page.getByRole('heading', { name: 'Profil' }).waitFor();
+  check('Profil : données personnelles (bouton du pied de navigation)', page.url().endsWith('/profil'));
   const b_saisir = async (chip, field, value, date, currency) => {
     await page.locator('.byk-perso__add').getByRole('button', { name: chip }).click();
     const d = page.getByRole('dialog', { name: new RegExp(`^Saisir`) });
@@ -761,7 +767,7 @@ try {
   await b_saisir('Dépenses', 'Dépenses (par mois)', '350000');
   await b_saisir('Revenus', 'Revenus (par mois)', '500000');
   await b_saisir('Activité physique', 'Activité physique (par semaine) en min', '150');
-  const b_kpiText = await page.locator('.byk-kpis').textContent();
+  const b_kpiText = await page.locator('.byk-pkpis').textContent();
   check('KPI perso : IMC calculé (78 kg, 175 cm → 25,5)', b_kpiText.includes('25,5'));
   check('KPI perso : taux d’épargne (30 %) et sommeil moyen (7 h)', b_kpiText.includes('30 %') && b_kpiText.includes('7 h'));
   await page.waitForTimeout(800);
@@ -778,18 +784,33 @@ try {
   await b_kd.getByRole('button', { name: 'Fermer' }).first().click();
 
   // évolutions
-  await page.goto(`${BASE}/historique`);
-  await page.getByRole('button', { name: 'Évolutions' }).click();
+  await page.locator('.byk-tools').getByRole('link', { name: 'Dash' }).click();
+  await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
+  await page.getByRole('navigation', { name: 'Dash' }).getByRole('link', { name: 'Évolutions' }).click();
   await page.getByRole('heading', { name: 'Évolutions' }).waitFor();
+  check('Dash › Évolutions : adresse /tableau-de-bord/evolutions', page.url().endsWith('/tableau-de-bord/evolutions'));
   await page.waitForTimeout(1300);
   const b_charts = await page.locator('.byk-evo svg[role=img]').count();
-  check('Historique › Évolutions : graphiques (tâches, tracker, KPI, objectifs, savoirs, ressources)', b_charts >= 6, `${b_charts} graphiques`);
+  check('Dash › Évolutions : graphiques (tracker, KPI, objectifs, savoirs, ressources)', b_charts >= 5, `${b_charts} graphiques`);
+  check('Évolutions : « Tâches terminées par semaine » déplacé vers le Tracker', (await page.locator('.byk-evo').getByText('Tâches terminées par semaine').count()) === 0);
   await page.locator('.byk-page').evaluate((el) => el.scrollTo(0, 0));
   await page.screenshot({ path: `${SHOTS}/1280-evolutions.png` });
   await axe(page, 'évolutions 1280');
+  await page.getByRole('button', { name: 'Historique' }).click();
+  await page.waitForURL(/\/historique$/);
+  check('Dash : bouton Historique', true);
+  await page.goto(`${BASE}/historique/evolutions`);
+  await page.waitForURL(/\/tableau-de-bord\/evolutions$/);
+  check('Ancienne adresse /historique/evolutions → Dash', true);
+  await page.goto(`${BASE}/tracker`);
+  await page.locator('.byk-trk__done svg').waitFor();
+  check('Tracker : graphique « Tâches terminées par semaine »', (await page.locator('.byk-trk__done svg[role=img]').count()) >= 1);
+  await page.locator('.byk-trk__done').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${SHOTS}/1280-tracker-taches.png` });
 
   await page.setViewportSize({ width: 412, height: 960 });
-  for (const [url, shot, wait] of [['/journaux', '412-journaux', '.byk-shelf__item'], ['/objectifs/vision', '412-vision-board', '.byk-board__item'], ['/historique/evolutions', '412-evolutions', '.byk-evo__card']]) {
+  for (const [url, shot, wait] of [['/journaux', '412-journaux', '.byk-shelf__item'], ['/objectifs/vision', '412-vision-board', '.byk-board__item'], ['/tableau-de-bord/evolutions', '412-evolutions', '.byk-evo__card']]) {
     await page.goto(`${BASE}${url}`);
     await page.locator(wait).first().waitFor();
     await page.waitForTimeout(1200);
@@ -803,9 +824,8 @@ try {
   await page.waitForTimeout(700);
   await page.screenshot({ path: `${SHOTS}/412-journal-page.png` });
   await axe(page, '412-journal-page');
-  await page.goto(`${BASE}/ressources`);
-  await page.getByRole('tab', { name: /^Perso/ }).click();
-  await page.locator('.byk-kpi').first().waitFor();
+  await page.goto(`${BASE}/profil`);
+  await page.locator('.byk-pkpi').first().waitFor();
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${SHOTS}/412-perso.png` });
   await axe(page, '412-perso');

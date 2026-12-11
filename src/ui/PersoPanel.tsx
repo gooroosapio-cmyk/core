@@ -35,15 +35,15 @@ export function PersoPanel() {
   return (
     <section className="byk-perso" aria-label="Données personnelles">
       <p className="byk-perso__note"><Icon name="lock" size={16} /> Données personnelles, gardées sur cet appareil et jamais transmises. Elles sont incluses dans tes sauvegardes JSON.</p>
-      <ul className="byk-plain byk-kpis">
+      <ul className="byk-plain byk-pkpis">
         {ks.map((k, i) => (
           <li key={k.key} style={{ ['--i' as string]: i }}>
-            <button type="button" className="byk-kpi" onClick={() => setOpen(k.key)} aria-label={`${KPI_LABEL[k.key]} : ${k.value === null ? 'aucune donnée' : fmtKpi(k, k.value)}. ${k.sub}. Ouvrir le détail`}>
-              <span className="byk-kpi__head"><span aria-hidden>{KPI_ICON[k.key]}</span>{KPI_LABEL[k.key]}</span>
-              <span className="byk-kpi__value">{k.value === null ? '—' : fmtKpi(k, k.value)}</span>
-              <span className="byk-kpi__sub">{k.sub}</span>
-              <span className="byk-kpi__foot">
-                {k.delta !== null && k.delta !== 0 && <span className="byk-kpi__delta">{k.delta > 0 ? '▲' : '▼'} {k.key === 'expenses' ? fmtMoney(Math.abs(k.delta), k.unit || 'XOF') : nf(Math.abs(k.delta), 2)}{k.key === 'savings' ? ' pt' : ''}</span>}
+            <button type="button" className="byk-pkpi" onClick={() => setOpen(k.key)} aria-label={`${KPI_LABEL[k.key]} : ${k.value === null ? 'aucune donnée' : fmtKpi(k, k.value)}. ${k.sub}. Ouvrir le détail`}>
+              <span className="byk-pkpi__head"><span aria-hidden>{KPI_ICON[k.key]}</span>{KPI_LABEL[k.key]}</span>
+              <span className="byk-pkpi__value">{k.value === null ? '—' : fmtKpi(k, k.value)}</span>
+              <span className="byk-pkpi__sub">{k.sub}</span>
+              <span className="byk-pkpi__foot">
+                {k.delta !== null && k.delta !== 0 && <span className="byk-pkpi__delta">{k.delta > 0 ? '▲' : '▼'} {k.key === 'expenses' ? fmtMoney(Math.abs(k.delta), k.unit || 'XOF') : nf(Math.abs(k.delta), 2)}{k.key === 'savings' ? ' pt' : ''}</span>}
                 <Sparkline values={k.points.slice(-12).map((p) => p.value)} />
               </span>
             </button>
@@ -69,7 +69,7 @@ function KpiDialog({ k, metrics, onAdd, onClose }: { k: KpiValue; metrics: Metri
   const ref = k.key === 'bmi' ? { value: 25, label: 'Repère 25 (OMS)' } : undefined;
   return (
     <Dialog title={KPI_LABEL[k.key]} onClose={onClose} wide>
-      <p className="byk-kpi__big">{k.value === null ? 'Aucune donnée' : fmtKpi(k, k.value)} <small>{k.key === 'bmi' && k.value !== null ? bmiBand(k.value) : k.sub}</small></p>
+      <p className="byk-pkpi__big">{k.value === null ? 'Aucune donnée' : fmtKpi(k, k.value)} <small>{k.key === 'bmi' && k.value !== null ? bmiBand(k.value) : k.sub}</small></p>
       {k.key === 'bmi' && <p className="byk-muted">IMC = poids (kg) ÷ taille (m)². Indication générale pour l'adulte, pas un avis médical.</p>}
       {k.key === 'savings' && <p className="byk-muted">Taux d'épargne = (revenus − dépenses) ÷ revenus, mois par mois, seulement quand les deux montants sont dans la même devise.</p>}
       <LineChart points={k.points} fmt={(v) => fmtKpi(k, v)} title={`Évolution : ${KPI_LABEL[k.key]}`} refLine={ref} />

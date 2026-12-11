@@ -1,4 +1,4 @@
-# Rapport de tests — v3.1.0 (lot B)
+# Rapport de tests — v3.2.0 (navigation Mémoire, Profil, Dash)
 
 ## Tests unitaires (`npm test`) — 89/89 réussis
 
@@ -53,7 +53,9 @@ Moteur testé sur IndexedDB simulée (fake-indexeddb) :
 - Tâche de renouvellement liée sans doublon ; décision « Résilier » sans effet automatique ; note hors 1–5 refusée ; confirmation qui termine la tâche.
 - Catégories (renommage propagé, retrait sans suppression), taux datés ; sauvegarde aller-retour et anciennes sauvegardes sans ressources.
 
-## Parcours navigateur (`npm run test:e2e`) — 135/135 réussis
+## Parcours navigateur (`npm run test:e2e`) — 143/143 réussis
+
+- 3.2 : grille Mémoire (6 tuiles dans l'ordre), Profil à la place de Historique, plus d'onglet Perso dans Ressources, Dash › Évolutions (`/tableau-de-bord/evolutions`), bouton Historique du Dash, redirection de `/historique/evolutions`, graphique des tâches terminées par semaine dans le Tracker.
 Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journal : `docs/e2e-last-run.txt`.
 - Image de visualisation chargée par le sélecteur de fichiers : fond fondu de l'en-tête, image réduite en JPEG avant stockage, marquée « En fond », cadrage appliqué, axe sans violation (captures `1280-objectif-image`, `1280-objectif-galerie`, `412-objectifs`).
 - Ouverture sans compte, ajout rapide en rafale (focus conservé), tags.

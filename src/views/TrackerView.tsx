@@ -7,6 +7,8 @@ import { longDay, relDay } from '../domain/dates';
 import { dayState, dayValue, logMap, scheduleText, streak, successRate, trackItems, weekGrid, WEEKDAY_SHORT, type DayState, type TrackItem } from '../domain/tracker';
 import { Dialog, EmptyState, Icon, Menu, toast } from '../ui/primitives';
 import { viewPath } from '../ui/nav';
+import { BarChart } from '../ui/Charts';
+import { doneByWeek } from '../domain/evolutions';
 
 const TONES = ['sauge', 'lavande', 'rose', 'lin', 'ciel', 'graphite'];
 const MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' });
@@ -43,6 +45,9 @@ export function TrackerView() {
     const t = item.occurrences.find((x) => x.status === 'todo') ?? item.occurrences[0];
     if (t) nav(`${t.listId === SYSTEM_LIST_ID ? viewPath.tasks : viewPath.list(t.listId)}?t=${t.id}`);
   };
+
+  const doneWeeks = useMemo(() => doneByWeek(tasks, today, 12), [tasks, today]);
+  const doneTotal = doneWeeks.reduce((a, b) => a + b.value, 0);
 
   return (
     <div className="byk-view">
@@ -102,6 +107,10 @@ export function TrackerView() {
             </p>
           </>
         )}
+        <section className="byk-evo__card byk-trk__done" aria-labelledby="trk-done">
+          <header><h2 id="trk-done" className="byk-trk__donetitle">Tâches terminées par semaine</h2><p className="byk-muted">{doneTotal} sur les 12 dernières semaines</p></header>
+          <BarChart data={doneWeeks.map((b) => ({ label: b.label, value: b.value }))} fmt={(v) => String(v)} title="Tâches terminées par semaine" />
+        </section>
       </div>
       <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => setEditing('new')}><Icon name="plus" size={20} />Nouvelle habitude</button></div>
       {editing && <HabitDialog habit={editing === 'new' ? null : editing} today={today} onClose={() => setEditing(null)} />}

@@ -35,6 +35,7 @@ const TrackerView = lazy(() => import('./views/TrackerView').then((m) => ({ defa
 const JournalsView = lazy(() => import('./views/JournalsView').then((m) => ({ default: m.JournalsView })));
 const VisionView = lazy(() => import('./views/VisionView').then((m) => ({ default: m.VisionView })));
 const EvolutionsView = lazy(() => import('./views/EvolutionsView').then((m) => ({ default: m.EvolutionsView })));
+const ProfileView = lazy(() => import('./views/ProfileView').then((m) => ({ default: m.ProfileView })));
 const NotificationsView = lazy(() => import('./views/NotificationsView').then((m) => ({ default: m.NotificationsView })));
 
 /** Anciennes adresses /atlas/:id et /connaissances/:id (favoris, notifications) → /savoirs/:id. */
@@ -112,7 +113,9 @@ export function App() {
             <Route path="/journaux/:jid/:eid" element={<JournalsView />} />
             <Route path="/recherche" element={<SearchView />} />
             <Route path="/historique" element={<HistoryView />} />
-            <Route path="/historique/evolutions" element={<EvolutionsView />} />
+            <Route path="/tableau-de-bord/evolutions" element={<EvolutionsView />} />
+            <Route path="/historique/evolutions" element={<Navigate to="/tableau-de-bord/evolutions" replace />} />
+            <Route path="/profil" element={<ProfileView />} />
             <Route path="/corbeille" element={<TrashView />} />
             <Route path="/parametres" element={<SettingsView />} />
             <Route path="/notifications" element={<NotificationsView />} />
@@ -263,14 +266,13 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
     </li>
   );
 
-  const MODULES: { to: string; label: string; icon: IconName; tone: string; count: number; badge?: number; badgeTitle?: string }[] = [
-    { to: '/objectifs', label: 'Objectifs', icon: 'target', tone: 'lavande', count: goalsCount },
-    { to: '/ressources', label: 'Ressources', icon: 'wallet', tone: 'lin', count: resCount, badge: renewSoon, badgeTitle: 'Renouvellements dans les 7 jours' },
-  ];
-  const TOOLS: { to: string; label: string; icon: IconName; tone: string; badge?: number; badgeTitle: string }[] = [
-    { to: '/savoirs', label: 'Savoirs', icon: 'savoirs', tone: 'sauge', badge: reviewDue, badgeTitle: knowledgeCount ? `${knowledgeCount} fiche(s), ${reviewDue} révision(s) due(s)` : 'Savoirs' },
-    { to: '/tracker', label: 'Tracker', icon: 'tracker', tone: 'ciel', badge: trackPending, badgeTitle: `${trackPending} habitude(s) à pointer aujourd'hui` },
-    { to: '/journaux', label: 'Journal', icon: 'journal', tone: 'rose', badgeTitle: 'Journaux' },
+  const MEMORY: { to: string; label: string; icon: IconName; tone: string; badge?: number; title: string; match?: string[] }[] = [
+    { to: '/objectifs', label: 'Objectifs', icon: 'target', tone: 'lavande', title: goalsCount ? `Objectifs · ${goalsCount} en cours` : 'Objectifs' },
+    { to: '/ressources', label: 'Ressources', icon: 'wallet', tone: 'lin', badge: renewSoon, title: renewSoon ? `Ressources · ${renewSoon} renouvellement(s) dans les 7 jours` : resCount ? `Ressources · ${resCount}` : 'Ressources' },
+    { to: '/tableau-de-bord', label: 'Dash', icon: 'dashboard', tone: 'graphite', title: 'Tableau de bord et évolutions', match: ['/tableau-de-bord'] },
+    { to: '/savoirs', label: 'Savoirs', icon: 'savoirs', tone: 'sauge', badge: reviewDue, title: knowledgeCount ? `${knowledgeCount} fiche(s), ${reviewDue} révision(s) due(s)` : 'Savoirs' },
+    { to: '/tracker', label: 'Tracker', icon: 'tracker', tone: 'ciel', badge: trackPending, title: `${trackPending} habitude(s) à pointer aujourd'hui` },
+    { to: '/journaux', label: 'Journal', icon: 'journal', tone: 'rose', title: 'Journaux' },
   ];
 
   return (
@@ -297,26 +299,13 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
         ))}
       </ul>
 
-      <ul className="byk-mods" aria-label="Espaces">
-        {MODULES.map((m) => (
+      <p className="byk-navhead" id="byk-nav-memory">Mémoire</p>
+      <ul className="byk-tools" aria-labelledby="byk-nav-memory">
+        {MEMORY.map((m) => (
           <li key={m.to}>
-            <NavLink to={m.to} className={`byk-mod byk-tone--${m.tone}`} title={m.badge ? `${m.label} · ${m.badge} ${m.badgeTitle?.toLowerCase()}` : m.count ? `${m.label} · ${m.count}` : m.label}>
-              <span className="byk-mod__circle" aria-hidden>
-                <Icon name={m.icon} size={20} />
-                {!!m.badge && <span className="byk-mod__badge">{m.badge > 9 ? '9+' : m.badge}</span>}
-              </span>
-              <span className="byk-mod__label">{m.label}{!!m.badge && <span className="byk-sr"> ({m.badge} {m.badgeTitle?.toLowerCase()})</span>}</span>
-              {m.count > 0 && <span className="byk-sr"> ({m.count})</span>}
-            </NavLink>
-          </li>
-        ))}
-      </ul>
-      <ul className="byk-tools" aria-label="Outils">
-        {TOOLS.map((m) => (
-          <li key={m.to}>
-            <NavLink to={m.to} className={`byk-tool byk-tone--${m.tone}`} title={m.badgeTitle}>
+            <NavLink to={m.to} className={`byk-tool byk-tone--${m.tone}`} title={m.title}>
               <span className="byk-tool__ico" aria-hidden><Icon name={m.icon} size={17} />{!!m.badge && <span className="byk-mod__badge">{m.badge > 9 ? '9+' : m.badge}</span>}</span>
-              <span className="byk-tool__label">{m.label}{!!m.badge && <span className="byk-sr"> ({m.badgeTitle})</span>}</span>
+              <span className="byk-tool__label">{m.label}{!!m.badge && <span className="byk-sr"> ({m.title})</span>}</span>
             </NavLink>
           </li>
         ))}
@@ -383,7 +372,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
       </div>
 
       <ul className="byk-sidebar__foot">
-        <li><NavLink to="/historique" className="byk-footlink" title="Historique"><Icon name="clock" size={18} /><span>Historique</span></NavLink></li>
+        <li><NavLink to="/profil" className="byk-footlink" title="Profil : mes ressources personnelles"><Icon name="body" size={18} /><span>Profil</span></NavLink></li>
         <li><NavLink to="/corbeille" className="byk-footlink" title="Corbeille"><Icon name="trash" size={18} /><span>Corbeille</span></NavLink></li>
         <li><NavLink to="/parametres" className="byk-footlink" title="Paramètres"><Icon name="settings" size={18} /><span>Paramètres</span></NavLink></li>
       </ul>

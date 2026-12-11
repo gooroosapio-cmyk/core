@@ -4,6 +4,7 @@ import { auditV1, exportCsv, exportJson, exportV1, importV1, parseBackup, restor
 import { useSettings } from '../data/hooks';
 import type { AccentKey, ThemeKey, ToneMode } from '../data/types';
 import { Dialog, Icon, toast } from '../ui/primitives';
+import { SyncPanel } from '../ui/SyncPanel';
 
 export const THEMES: { key: ThemeKey; label: string; swatch: [string, string, string] }[] = [
   { key: 'auto', label: 'Automatique (Ivoire / Graphite)', swatch: ['#F4EFE5', '#222328', '#806797'] },
@@ -107,6 +108,11 @@ export function SettingsView() {
           <label className="byk-switch"><input type="checkbox" checked={s.largeText} onChange={(e) => set({ largeText: e.target.checked })} /> Texte plus grand</label>
         </section>
 
+        <section className="byk-set" id="compte">
+          <h2 className="byk-set__title">Compte et synchronisation</h2>
+          <SyncPanel />
+        </section>
+
         <section className="byk-set">
           <h2 className="byk-set__title">Date et heure</h2>
           <label className="byk-field"><span>Fuseau horaire</span>
@@ -178,7 +184,7 @@ export function SettingsView() {
 
         <section className="byk-set">
           <h2 className="byk-set__title">À propos</h2>
-          <p className="byk-muted">BYAKUGAN {__APP_VERSION__} · <strong>Version pilote</strong> — Think. Act. Remember. Evolve.<br />© {new Date().getFullYear()} BYAKUGAN. Propulsé par gooroo · Patrick Dali. Tous droits réservés.<br />Mode local, sans compte. Comptes et synchronisation viendront avec le volet sécurité.</p>
+          <p className="byk-muted">BYAKUGAN {__APP_VERSION__} · <strong>Version pilote</strong> — Think. Act. Remember. Evolve.<br />© {new Date().getFullYear()} BYAKUGAN. Propulsé par gooroo · Patrick Dali. Tous droits réservés.<br />Local d'abord : tout fonctionne sans compte. Avec un compte, la synchronisation est facultative et se fait appareil par appareil.</p>
         </section>
       </div>
 

@@ -1,0 +1,192 @@
+import 'fake-indexeddb/auto';
+import { describe, expect, it } from 'vitest';
+import { useTestDb, type BykDB } from '../src/data/db';
+import { bindAccount, objectIdOf, resetCursor, stable, syncOnce, takeRemote, toData, type SyncOptions } from '../src/sync/engine';
+import type { PushOp, PushResult, Remote, RemoteRow } from '../src/sync/types';
+import type { Task } from '../src/data/types';
+
+(globalThis as Record<string, unknown>).__APP_VERSION__ = 'test';
+
+/** Serveur factice : reprend les règles de public.byk_push / byk_pull (fusion champ par champ, rejeu idempotent). */
+class FakeServer {
+  rows = new Map<string, RemoteRow & { owner: string; updatedBy?: string }>();
+  ops = new Map<string, PushResult>();
+  files = new Map<string, Blob>();
+  rev = 0;
+  remote(uid: string): Remote {
+    return {
+      uid,
+      pull: async (since, max) => [...this.rows.values()].filter((r) => r.owner === uid && r.rev > since).sort((a, b) => a.rev - b.rev).slice(0, max)
+        .map(({ owner: _o, updatedBy: _u, ...r }) => structuredClone(r)),
+      push: async (ops) => ops.map((op) => this.apply(uid, structuredClone(op))),
+      upload: async (path, blob) => { this.files.set(path, blob); },
+      download: async (path) => { const b = this.files.get(path); if (!b) throw new Error('absent'); return b; },
+    };
+  }
+  private apply(uid: string, op: PushOp): PushResult {
+    const prev = this.ops.get(op.op_id);
+    if (prev) return prev;
+    let cur = this.rows.get(op.object_id);
+    if (!cur) cur = [...this.rows.values()].find((r) => r.owner === uid && r.type === op.type && r.natural_key === op.natural_key);
+    const res = (status: 'applied' | 'conflict', rev: number, kind?: string): PushResult => ({ op_id: op.op_id, object_id: cur?.id ?? op.object_id, status, rev, conflict_kind: kind });
+    let out: PushResult;
+    if (!cur) {
+      const rev = ++this.rev;
+      this.rows.set(op.object_id, { id: op.object_id, owner: uid, type: op.type, natural_key: op.natural_key, data: op.kind === 'delete' ? {} : op.patch ?? {}, rev, deleted: op.kind === 'delete', updatedBy: op.op_id });
+      out = res('applied', rev);
+    } else if (cur.deleted) {
+      out = op.kind === 'delete' ? res('applied', cur.rev) : res('conflict', cur.rev, 'deleted_remotely');
+    } else if (op.kind === 'delete') {
+      if (op.base_rev != null && op.base_rev < cur.rev && cur.updatedBy !== op.op_id) out = res('conflict', cur.rev, 'modified_remotely');
+      else { const rev = ++this.rev; Object.assign(cur, { deleted: true, data: {}, rev, updatedBy: op.op_id }); out = res('applied', rev); }
+    } else {
+      const patch = op.patch ?? {}, base = op.base ?? {};
+      const applied: Record<string, unknown> = {}; let clash = false;
+      for (const k of Object.keys(patch)) {
+        const c = cur.data[k] ?? null;
+        if ((op.base_rev != null && op.base_rev >= cur.rev) || stable(c) === stable(base[k] ?? null) || stable(c) === stable(patch[k] ?? null)) applied[k] = patch[k];
+        else clash = true;
+      }
+      let rev = cur.rev;
+      if (Object.keys(applied).length) { rev = ++this.rev; cur.data = { ...cur.data, ...applied }; cur.rev = rev; cur.updatedBy = op.op_id; }
+      out = res(clash ? 'conflict' : 'applied', rev, clash ? 'field' : undefined);
+    }
+    this.ops.set(op.op_id, out);
+    return out;
+  }
+}
+
+let n = 0;
+const opts: SyncOptions = { includePersonal: false, prefer: 'local' };
+const task = (id: string, title: string, extra: Partial<Task> = {}): Task => ({
+  id, listId: 'tasks', title, status: 'todo', important: false, dueDate: null, reminder: null, repeat: null, seriesId: null,
+  steps: [], tags: [], note: '', createdAt: '2026-12-01T10:00:00.000Z', updatedAt: '2026-12-01T10:00:00.000Z', completedAt: null, deletedAt: null, order: 0, ...extra,
+} as unknown as Task);
+
+/** Deux appareils (deux bases locales) reliés au même compte. */
+async function devices() {
+  const server = new FakeServer();
+  const names = [`syncA${n}`, `syncB${n++}`];
+  const open = async (i: number) => { const d = useTestDb(names[i]); await d.open(); return d; };
+  const a = await open(0); await bindAccount('u1');
+  const b = await open(1); await bindAccount('u1');
+  const on = async <T>(i: number, fn: (db: BykDB) => Promise<T>) => { const d = useTestDb(names[i]); await d.open(); return fn(d); };
+  return { server, a, b, on, sync: (i: number, o: SyncOptions = opts) => on(i, () => syncOnce(server.remote('u1'), o)) };
+}
+
+describe('Synchronisation (lot C)', () => {
+  it('identifiant serveur stable et au format UUID', async () => {
+    const x = await objectIdOf('tasks', 'abc'), y = await objectIdOf('tasks', 'abc'), z = await objectIdOf('lists', 'abc');
+    expect(x).toBe(y); expect(x).not.toBe(z);
+    expect(x).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
+  it('une tâche créée sur A apparaît sur B ; une modification sur B revient sur A', async () => {
+    const d = await devices();
+    await d.on(0, (db) => db.tasks.put(task('11111111-1111-4111-8111-111111111111', 'Lire')));
+    await d.sync(0); await d.sync(1);
+    expect((await d.on(1, (db) => db.tasks.get('11111111-1111-4111-8111-111111111111')))?.title).toBe('Lire');
+    await d.on(1, (db) => db.tasks.update('11111111-1111-4111-8111-111111111111', { title: 'Lire 20 pages' }));
+    await d.sync(1); await d.sync(0);
+    expect((await d.on(0, (db) => db.tasks.get('11111111-1111-4111-8111-111111111111')))?.title).toBe('Lire 20 pages');
+  });
+
+  it('deux champs différents modifiés en parallèle : les deux sont gardés, sans conflit', async () => {
+    const d = await devices(); const id = '22222222-2222-4222-8222-222222222222';
+    await d.on(0, (db) => db.tasks.put(task(id, 'Budget'))); await d.sync(0); await d.sync(1);
+    await d.on(0, (db) => db.tasks.update(id, { important: true }));
+    await d.on(1, (db) => db.tasks.update(id, { title: 'Budget du mois' }));
+    await d.sync(0); await d.sync(1); await d.sync(0);
+    for (const i of [0, 1]) {
+      const t = await d.on(i, (db) => db.tasks.get(id));
+      expect(t?.title).toBe('Budget du mois'); expect(t?.important).toBe(true);
+    }
+    expect(await d.on(1, (db) => db.syncConflicts.count())).toBe(0);
+  });
+
+  it('même champ modifié des deux côtés : la version locale est gardée et le conflit est signalé, l’autre version reste récupérable', async () => {
+    const d = await devices(); const id = '33333333-3333-4333-8333-333333333333';
+    await d.on(0, (db) => db.tasks.put(task(id, 'Appeler'))); await d.sync(0); await d.sync(1);
+    await d.on(0, (db) => db.tasks.update(id, { title: 'Appeler le fournisseur' })); await d.sync(0);
+    await d.on(1, (db) => db.tasks.update(id, { title: 'Appeler la banque' }));
+    await d.sync(1);
+    const conflicts = await d.on(1, (db) => db.syncConflicts.toArray());
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0].fields.title).toEqual({ local: 'Appeler la banque', remote: 'Appeler le fournisseur' });
+    expect((await d.on(1, (db) => db.tasks.get(id)))?.title).toBe('Appeler la banque');
+    await d.on(1, () => takeRemote(conflicts[0]));
+    expect((await d.on(1, (db) => db.tasks.get(id)))?.title).toBe('Appeler le fournisseur');
+  });
+
+  it('suppression propagée ; élément supprimé ailleurs mais modifié ici : copie conservée', async () => {
+    const d = await devices(); const x = '44444444-4444-4444-8444-444444444444', y = '55555555-5555-4555-8555-555555555555';
+    await d.on(0, async (db) => { await db.tasks.put(task(x, 'A supprimer')); await db.tasks.put(task(y, 'Modifiée ici')); });
+    await d.sync(0); await d.sync(1);
+    await d.on(0, async (db) => { await db.tasks.delete(x); await db.tasks.delete(y); }); await d.sync(0);
+    await d.on(1, (db) => db.tasks.update(y, { title: 'Modifiée ici, pas encore envoyée' }));
+    await d.sync(1);
+    expect(await d.on(1, (db) => db.tasks.get(x))).toBeUndefined();
+    const kept = await d.on(1, (db) => db.tasks.filter((t) => t.title === 'Modifiée ici, pas encore envoyée').toArray());
+    expect(kept).toHaveLength(1); expect(kept[0].id).not.toBe(y);
+    expect((await d.on(1, (db) => db.syncConflicts.toArray()))[0].kind).toBe('deleted_remotely');
+  });
+
+  it('données du Profil jamais envoyées sans accord ; envoyées une fois incluses', async () => {
+    const d = await devices();
+    await d.on(0, (db) => db.metrics.put({ id: '66666666-6666-4666-8666-666666666666', key: 'weight', date: '2026-12-11', value: 78, unit: 'kg', note: '', at: '2026-12-11T08:00:00.000Z' }));
+    await d.sync(0);
+    expect([...d.server.rows.values()].some((r) => r.type === 'b3_metrics')).toBe(false);
+    await d.sync(0, { ...opts, includePersonal: true });
+    expect([...d.server.rows.values()].some((r) => r.type === 'b3_metrics')).toBe(true);
+    await d.on(1, () => resetCursor());
+    await d.sync(1, { ...opts, includePersonal: true });
+    expect(await d.on(1, (db) => db.metrics.count())).toBe(1);
+  });
+
+  it('réglages : seuls les réglages partagés voyagent (pas le thème)', async () => {
+    const d = await devices();
+    await d.on(0, (db) => db.settings.update('main', { theme: 'graphite', reviewLimit: 7, resourceCategories: ['Pro'] }));
+    await d.sync(0); await d.sync(1);
+    const s = await d.on(1, (db) => db.settings.get('main'));
+    expect(s?.reviewLimit).toBe(7); expect(s?.resourceCategories).toEqual(['Pro']); expect(s?.theme).not.toBe('graphite');
+    expect(toData('settings', { theme: 'x', rates: [] })).toEqual({ rates: [] });
+  });
+
+  it('pièces jointes : fichier envoyé au stockage et récupéré sur l’autre appareil', async () => {
+    const d = await devices(); const f = '77777777-7777-4777-8777-777777777777';
+    await d.on(0, (db) => db.files.put({ id: f, noteId: null, taskId: null, name: 'photo.png', type: 'image/png', size: 3, blob: new Blob(['abc'], { type: 'image/png' }), createdAt: '2026-12-11T08:00:00.000Z' } as never));
+    await d.sync(0);
+    expect(d.server.files.has(`u1/${f}`)).toBe(true);
+    expect(JSON.stringify([...d.server.rows.values()].find((r) => r.type === 'b3_files')?.data)).not.toContain('blob');
+    await d.sync(1);
+    const got = await d.on(1, (db) => db.files.get(f));
+    expect(got?.name).toBe('photo.png'); expect(got?.blob).toBeTruthy();
+  });
+
+  it('autre compte sur le même appareil : on repart de zéro côté synchronisation, sans effacer les données', async () => {
+    const d = await devices();
+    await d.on(0, (db) => db.tasks.put(task('88888888-8888-4888-8888-888888888888', 'Locale'))); await d.sync(0);
+    expect(await d.on(0, (db) => db.syncShadow.count())).toBeGreaterThan(0);
+    expect(await d.on(0, () => bindAccount('u2'))).toBe('new');
+    expect(await d.on(0, (db) => db.syncShadow.count())).toBe(0);
+    expect(await d.on(0, (db) => db.tasks.count())).toBeGreaterThan(0);
+  });
+
+  it('rien à envoyer quand rien n’a changé (idempotent)', async () => {
+    const d = await devices();
+    await d.on(0, (db) => db.tasks.put(task('99999999-9999-4999-8999-999999999999', 'X')));
+    const r1 = await d.sync(0); const r2 = await d.sync(0);
+    expect(r1.pushed).toBeGreaterThan(0); expect(r2.pushed).toBe(0);
+  });
+});
+
+describe('Synchronisation : suppression contre modification', () => {
+  it('supprimé ici, modifié ailleurs avant l’envoi : l’élément est remis en place et signalé', async () => {
+    const d = await devices(); const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    await d.on(0, (db) => db.tasks.put(task(id, 'Partagée'))); await d.sync(0); await d.sync(1);
+    await d.on(1, (db) => db.tasks.update(id, { title: 'Modifiée sur B' })); await d.sync(1);
+    await d.on(0, (db) => db.tasks.delete(id)); await d.sync(0);
+    expect((await d.on(0, (db) => db.tasks.get(id)))?.title).toBe('Modifiée sur B');
+    expect((await d.on(0, (db) => db.syncConflicts.toArray()))[0].kind).toBe('restored');
+  });
+});

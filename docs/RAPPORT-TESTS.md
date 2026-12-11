@@ -1,4 +1,4 @@
-# Rapport de tests — v3.4.0 (version pilote)
+# Rapport de tests — v3.5.0 (version pilote, lot C)
 
 ## Tests unitaires (`npm test`) — 89/89 réussis
 
@@ -53,7 +53,9 @@ Moteur testé sur IndexedDB simulée (fake-indexeddb) :
 - Tâche de renouvellement liée sans doublon ; décision « Résilier » sans effet automatique ; note hors 1–5 refusée ; confirmation qui termine la tâche.
 - Catégories (renommage propagé, retrait sans suppression), taux datés ; sauvegarde aller-retour et anciennes sauvegardes sans ressources.
 
-## Parcours navigateur (`npm run test:e2e`) — 160/160 réussis
+## Parcours navigateur (`npm run test:e2e`) — 165/165 réussis
+
+- 3.5 : aucune requête vers Supabase sans connexion pendant tout le parcours ; formulaire de compte (erreur traduite sur réponse serveur simulée, Google, mot de passe ≥ 8), audit axe. Tests unitaires de synchronisation (11) sur deux appareils simulés et un serveur reproduisant `byk_push`/`byk_pull` : création et modification croisées, fusion de champs, conflit signalé puis « Prendre l'autre version », suppressions (propagée, copie gardée, remise en place), Profil jamais envoyé sans accord, réglages partagés seulement, pièces jointes, changement de compte, idempotence. **Non testé ici** : la connexion réelle (création de compte, e-mail de confirmation, Google), qui demande un compte et la configuration du fournisseur Google.
 
 - 3.4 : copyright présent, courbes et mini-courbes en Bézier, Profil (axe), deux réglages successifs conservés, thèmes papier en couleurs douces. Tests unitaires : 92 (dont 3 pour l'arrondi monotone des courbes). Audit : aucune icône manquante dans le sprite, aucune classe CSS orpheline ; script principal 60 Ko gzip + bibliothèques 88 Ko gzip (en cache).
 

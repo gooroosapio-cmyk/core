@@ -10,6 +10,7 @@ Touche le logo BYAKUGAN en haut de la navigation. Chaque indicateur est cliquabl
 
 ## Navigation
 - **Tâches** : tuiles Ma journée, Important, Planifié, En retard, Récurrentes, Toutes, Tâches, Terminées.
+- **Compte et synchronisation** : Paramètres › Compte. Crée un compte (ou Continuer avec Google), puis « Activer la synchronisation… » sur chaque appareil. Coche « Inclure mes données du Profil » seulement si tu veux retrouver poids, sommeil et budget ailleurs. Les différences à vérifier apparaissent sous le bouton.
 - **Apparence** : choisis un thème, puis tes couleurs secondaires (douces ou vives) et une couleur d'accent. « Écran clair » est un vrai mode blanc ; les thèmes Graphite, Minuit et Forêt sont les modes sombres.
 - **Mémoire** : grille 3 × 3 Objectifs · Ressources · Dash, puis Savoirs · Tracker · Journal (une pastille signale un renouvellement proche, des révisions dues ou des habitudes à pointer). En bas : Profil, Corbeille, Paramètres.
 - **Mes listes** : le bouton « couches » groupe ou dégroupe les listes ; le bouton à flèches replie ou déplie tous les groupes ; « + » crée une liste ou un groupe.

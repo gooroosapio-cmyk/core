@@ -44,6 +44,9 @@ function ThemeSync() {
   return null;
 }
 
+// Synchronisation : ne se charge que si une session existe déjà sur cet appareil.
+void import('./sync/controller').then((m) => m.initSync());
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

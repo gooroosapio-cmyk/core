@@ -1,0 +1,264 @@
+import type { Table } from 'dexie';
+import { db } from '../data/db';
+import type { PushOp, Remote, RemoteRow, SyncConflict, SyncShadow } from './types';
+
+/**
+ * Moteur de synchronisation « local d'abord ».
+ *
+ * - L'appareil reste la source de vérité immédiate ; le serveur garde une copie par élément (table `objects`).
+ * - Chaque ligne locale a une « ombre » : le dernier état connu du serveur. La différence ligne ↔ ombre
+ *   donne exactement ce qui a changé ici ; seuls ces champs sont envoyés, avec leur valeur de base.
+ * - Le serveur (fonction byk_push) applique champ par champ et refuse d'écraser un champ modifié ailleurs.
+ * - Quand un même champ a changé des deux côtés, la version de cet appareil est gardée et la différence
+ *   est inscrite dans la liste des conflits : l'utilisateur peut reprendre l'autre version.
+ * - Un élément supprimé ailleurs mais modifié ici est conservé sous un nouvel identifiant (jamais perdu).
+ */
+
+export const SYNC_TABLES = ['groups', 'lists', 'tasks', 'days', 'arbitrations', 'notes', 'knowledge', 'reviews', 'goals', 'measures',
+  'resources', 'habits', 'trackLogs', 'journals', 'entries', 'vision', 'files', 'settings', 'metrics'] as const;
+export type SyncTable = (typeof SYNC_TABLES)[number];
+/** Données de santé et de budget (Profil) : envoyées seulement si l'utilisateur l'a choisi. */
+export const PERSONAL_TABLES: SyncTable[] = ['metrics'];
+/** Réglages partagés entre appareils ; l'apparence, les notifications et l'état d'affichage restent propres à chaque appareil. */
+export const SHARED_SETTINGS = ['timeZone', 'arbitrationTime', 'resourceCategories', 'rates', 'reviewLimit', 'visionHidden', 'persoCurrency'] as const;
+
+const PK: Partial<Record<SyncTable, string>> = { arbitrations: 'date' };
+const pkOf = (t: SyncTable) => PK[t] ?? 'id';
+const TYPE = (t: SyncTable) => `b3_${t}`;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const BATCH = 200;
+
+const table = (t: SyncTable) => (db as unknown as Record<string, Table<Record<string, unknown>, string>>)[t];
+
+/** JSON à clés triées : deux valeurs égales ont la même écriture. */
+export function stable(v: unknown): string {
+  if (v === undefined) return 'null';
+  if (v === null || typeof v !== 'object') return JSON.stringify(v);
+  if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
+  const o = v as Record<string, unknown>;
+  return `{${Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stable(o[k])}`).join(',')}}`;
+}
+const eq = (a: unknown, b: unknown) => stable(a) === stable(b);
+
+/** Ce qui part au serveur pour une ligne : jamais le contenu binaire d'un fichier, seulement les réglages partagés. */
+export function toData(t: SyncTable, row: Record<string, unknown>): Record<string, unknown> {
+  let r: Record<string, unknown> = row;
+  if (t === 'files') { const { blob: _b, ...rest } = row; r = rest; }
+  if (t === 'settings') r = Object.fromEntries(SHARED_SETTINGS.filter((k) => row[k] !== undefined).map((k) => [k, row[k]]));
+  return JSON.parse(JSON.stringify(r)) as Record<string, unknown>;
+}
+
+/** Identifiant serveur stable (format UUID v5) dérivé de la table et de la clé locale. */
+export async function objectIdOf(t: SyncTable, pk: string): Promise<string> {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(`byakugan-v2:${t}:${pk}`))).slice(0, 16);
+  h[6] = (h[6] & 0x0f) | 0x50; h[8] = (h[8] & 0x3f) | 0x80;
+  const x = [...h].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}
+
+const filePath = (uid: string, id: string) => `${uid}/${id}`;
+const meta = async <T>(key: string, fallback: T): Promise<T> => ((await db.syncMeta.get(key))?.value as T | undefined) ?? fallback;
+const setMeta = (key: string, value: unknown) => db.syncMeta.put({ key, value });
+
+export interface SyncOptions { includePersonal: boolean; prefer: 'local' | 'remote' }
+export interface SyncReport { pulled: number; pushed: number; conflicts: number; pendingFiles: number }
+
+const activeTables = (o: SyncOptions) => SYNC_TABLES.filter((t) => o.includePersonal || !PERSONAL_TABLES.includes(t));
+
+/**
+ * Prépare l'appareil pour un compte. Si l'appareil a déjà été synchronisé avec un AUTRE compte,
+ * on repart de zéro côté synchronisation (ombres et curseur) ; les données locales ne sont jamais effacées.
+ */
+export async function bindAccount(uid: string): Promise<'same' | 'new'> {
+  const prev = await meta<string | null>('uid', null);
+  if (prev === uid) return 'same';
+  await db.transaction('rw', db.syncShadow, db.syncMeta, async () => {
+    await db.syncShadow.clear();
+    await db.syncMeta.bulkPut([{ key: 'uid', value: uid }, { key: 'lastRev', value: 0 }, { key: 'pendingFiles', value: [] }]);
+  });
+  return 'new';
+}
+
+/** Repart d'une lecture complète (par exemple quand le Profil vient d'être inclus). */
+export const resetCursor = () => setMeta('lastRev', 0);
+
+async function writeLocal(t: SyncTable, pk: string, data: Record<string, unknown>, blob?: Blob) {
+  if (t === 'settings') {
+    const cur = await db.settings.get('main');
+    const shared = Object.fromEntries(SHARED_SETTINGS.filter((k) => k in data).map((k) => [k, data[k]]));
+    if (cur) await db.settings.put({ ...cur, ...shared, id: 'main' });
+    return;
+  }
+  const row = { ...data, [pkOf(t)]: pk } as Record<string, unknown>;
+  if (t === 'files') {
+    if (!blob) { const cur = await db.files.get(pk); if (!cur) return; row.blob = cur.blob; } else row.blob = blob;
+  }
+  await table(t).put(row);
+}
+
+async function addConflict(c: Omit<SyncConflict, 'id' | 'at'>) {
+  await db.syncConflicts.put({ ...c, id: crypto.randomUUID(), at: new Date().toISOString() });
+}
+
+/** Applique une ligne venue du serveur, en gardant les changements locaux pas encore envoyés. */
+async function applyRemote(remote: Remote, row: RemoteRow, o: SyncOptions): Promise<boolean> {
+  if (!row.type.startsWith('b3_') || !row.natural_key) return false;
+  const sep = row.natural_key.indexOf(':');
+  const t = row.natural_key.slice(0, sep) as SyncTable, pk = row.natural_key.slice(sep + 1);
+  if (!activeTables(o).includes(t) || TYPE(t) !== row.type) return false;
+  const k = `${t}:${pk}`;
+  const shadow = await db.syncShadow.get(k);
+  const localRow = t === 'settings' ? await db.settings.get('main') : await table(t).get(pk);
+  const local = localRow ? toData(t, localRow as Record<string, unknown>) : null;
+
+  if (row.deleted) {
+    if (!local) { if (shadow) await db.syncShadow.delete(k); return true; }
+    const changedHere = shadow ? !eq(local, shadow.data) : true;
+    if (changedHere && UUID.test(pk) && t !== 'settings') {
+      // Supprimé ailleurs mais modifié ici : on garde une copie sous un nouvel identifiant.
+      const newPk = crypto.randomUUID();
+      await db.transaction('rw', table(t), db.syncShadow, async () => {
+        await table(t).delete(pk);
+        await table(t).put({ ...(localRow as Record<string, unknown>), [pkOf(t)]: newPk });
+        await db.syncShadow.delete(k);
+      });
+      await addConflict({ table: t, pk, kind: 'deleted_remotely', fields: {}, kept: 'local', newPk });
+    } else if (t !== 'settings') {
+      await db.transaction('rw', table(t), db.syncShadow, async () => { await table(t).delete(pk); await db.syncShadow.delete(k); });
+    }
+    return true;
+  }
+
+  const remoteData = row.data ?? {};
+  const nextShadow: SyncShadow = { k, table: t, pk, objectId: row.id, rev: row.rev, data: remoteData };
+  if (!local && shadow) {
+    // Supprimé ici, suppression pas encore envoyée : on la garde, sauf si l'élément a changé ailleurs entre-temps.
+    if (eq(remoteData, shadow.data)) { await db.syncShadow.put({ ...shadow, rev: Math.max(shadow.rev, row.rev) }); return true; }
+    await addConflict({ table: t, pk, kind: 'restored', fields: {}, kept: 'remote' });
+  }
+  if (!local) {
+    if (t === 'files') {
+      try { await writeLocal(t, pk, remoteData, await remote.download(filePath(remote.uid, pk))); }
+      catch { const p = await meta<string[]>('pendingFiles', []); if (!p.includes(pk)) await setMeta('pendingFiles', [...p, pk]); return true; }
+    } else await writeLocal(t, pk, remoteData);
+    await db.syncShadow.put(nextShadow);
+    return true;
+  }
+  if (!shadow) {
+    // Première rencontre d'un élément présent des deux côtés (premier appareil relié, liste système, réglages).
+    // Les éléments créés d'office sur chaque appareil (réglages, liste « Tâches ») prennent la version du compte.
+    const builtIn = t === 'settings' || (t === 'lists' && pk === 'tasks');
+    if (o.prefer === 'remote' || builtIn) await writeLocal(t, pk, remoteData);
+    await db.syncShadow.put(nextShadow);
+    return true;
+  }
+  const keys = new Set([...Object.keys(remoteData), ...Object.keys(local), ...Object.keys(shadow.data)]);
+  const merged: Record<string, unknown> = {};
+  const clash: SyncConflict['fields'] = {};
+  for (const key of keys) {
+    const base = shadow.data[key], mine = local[key], theirs = remoteData[key];
+    const changedHere = !eq(mine, base), changedThere = !eq(theirs, base);
+    if (changedHere) {
+      if (changedThere && !eq(mine, theirs)) clash[key] = { local: mine, remote: theirs };
+      if (mine !== undefined) merged[key] = mine;
+    } else if (theirs !== undefined) merged[key] = theirs;
+  }
+  if (!eq(merged, local)) await writeLocal(t, pk, merged);
+  if (Object.keys(clash).length) await addConflict({ table: t, pk, kind: 'field', fields: clash, kept: 'local' });
+  await db.syncShadow.put(nextShadow);
+  return true;
+}
+
+async function pullAll(remote: Remote, o: SyncOptions): Promise<number> {
+  let since = await meta<number>('lastRev', 0), n = 0;
+  for (;;) {
+    const rows = await remote.pull(since, 500);
+    for (const r of rows) { if (await applyRemote(remote, r, o)) n++; since = Math.max(since, r.rev); }
+    await setMeta('lastRev', since);
+    if (rows.length < 500) return n;
+  }
+}
+
+async function retryFiles(remote: Remote) {
+  const pending = await meta<string[]>('pendingFiles', []);
+  if (!pending.length) return 0;
+  const left: string[] = [];
+  for (const id of pending) {
+    const sh = await db.syncShadow.get(`files:${id}`);
+    try {
+      if (!sh) { left.push(id); continue; }
+      await writeLocal('files', id, sh.data, await remote.download(filePath(remote.uid, id)));
+    } catch { left.push(id); }
+  }
+  await setMeta('pendingFiles', left);
+  return left.length;
+}
+
+async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number; conflicts: number }> {
+  const ops: { op: PushOp; t: SyncTable; pk: string; data?: Record<string, unknown> }[] = [];
+  for (const t of activeTables(o)) {
+    const rows = t === 'settings' ? [await db.settings.get('main')].filter(Boolean) as unknown as Record<string, unknown>[] : await table(t).toArray();
+    const shadows = new Map((await db.syncShadow.where('table').equals(t).toArray()).map((s) => [s.pk, s]));
+    const seen = new Set<string>();
+    for (const row of rows) {
+      const pk = t === 'settings' ? 'main' : String(row[pkOf(t)]);
+      seen.add(pk);
+      const data = toData(t, row), sh = shadows.get(pk);
+      const objectId = sh?.objectId ?? await objectIdOf(t, pk);
+      const base = { op_id: crypto.randomUUID(), object_id: objectId, type: TYPE(t), natural_key: `${t}:${pk}` };
+      if (!sh) {
+        if (t === 'files' && row.blob instanceof Blob) await remote.upload(filePath(remote.uid, pk), row.blob);
+        ops.push({ op: { ...base, kind: 'upsert', patch: data, base: {}, base_rev: null }, t, pk, data });
+      } else if (!eq(data, sh.data)) {
+        const patch: Record<string, unknown> = {}, was: Record<string, unknown> = {};
+        for (const key of new Set([...Object.keys(data), ...Object.keys(sh.data)])) {
+          if (!eq(data[key], sh.data[key])) { patch[key] = data[key] ?? null; was[key] = sh.data[key] ?? null; }
+        }
+        ops.push({ op: { ...base, kind: 'upsert', patch, base: was, base_rev: sh.rev }, t, pk, data });
+      }
+    }
+    if (t !== 'settings') for (const [pk, sh] of shadows) if (!seen.has(pk)) {
+      ops.push({ op: { op_id: crypto.randomUUID(), object_id: sh.objectId, type: TYPE(t), kind: 'delete', natural_key: `${t}:${pk}`, base_rev: sh.rev }, t, pk });
+    }
+  }
+  let conflicts = 0;
+  for (let i = 0; i < ops.length; i += BATCH) {
+    const chunk = ops.slice(i, i + BATCH);
+    const results = await remote.push(chunk.map((c) => c.op));
+    const byOp = new Map(results.map((r) => [r.op_id, r]));
+    for (const c of chunk) {
+      const r = byOp.get(c.op.op_id);
+      if (!r) continue;
+      const k = `${c.t}:${c.pk}`;
+      if (r.status === 'conflict') { conflicts++; continue; } // la prochaine lecture apporte l'état du serveur et fusionne
+      if (c.op.kind === 'delete') await db.syncShadow.delete(k);
+      else await db.syncShadow.put({ k, table: c.t, pk: c.pk, objectId: r.object_id, rev: r.rev, data: c.data! });
+    }
+  }
+  return { pushed: ops.length, conflicts };
+}
+
+/** Un cycle : lire ce qui a changé ailleurs, fusionner, envoyer ce qui a changé ici. */
+export async function syncOnce(remote: Remote, o: SyncOptions): Promise<SyncReport> {
+  let pulled = await pullAll(remote, o);
+  const { pushed, conflicts } = await pushAll(remote, o);
+  if (conflicts) { pulled += await pullAll(remote, o); await pushAll(remote, o); }
+  const pendingFiles = await retryFiles(remote);
+  await setMeta('lastSync', new Date().toISOString());
+  return { pulled, pushed, conflicts: await db.syncConflicts.count(), pendingFiles };
+}
+
+/** Reprend la version de l'autre appareil pour un conflit de champs. */
+export async function takeRemote(c: SyncConflict) {
+  if (c.kind !== 'field') return;
+  const t = c.table as SyncTable;
+  const row = t === 'settings' ? await db.settings.get('main') : await table(t).get(c.pk);
+  if (row) {
+    const data = toData(t, row as Record<string, unknown>);
+    for (const [k, v] of Object.entries(c.fields)) { if (v.remote === undefined) delete data[k]; else data[k] = v.remote; }
+    await writeLocal(t, c.pk, data);
+  }
+  await db.syncConflicts.delete(c.id);
+}
+export const dismissConflict = (id: string) => db.syncConflicts.delete(id);
+export const syncMeta = meta;

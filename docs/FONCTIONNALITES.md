@@ -1,6 +1,15 @@
 # Fonctionnalités, limites et suite
 
-## Disponible (v3.4.0 — version pilote)
+## Disponible (v3.5.0 — version pilote, lot C)
+
+- **Compte** (Paramètres › Compte et synchronisation) : créer un compte par e-mail et mot de passe (8 caractères minimum, confirmation par e-mail), se connecter, mot de passe oublié, ou « Continuer avec Google ».
+- **Synchronisation facultative**, activée appareil par appareil. Au premier lien, les données de l'appareil et du compte sont fusionnées (rien n'est supprimé) et l'utilisateur choisit la version prioritaire. Il est invité à exporter une sauvegarde avant.
+- **Fusion sûre** : changements sur des champs différents tous gardés ; même champ modifié des deux côtés → la version de l'appareil est gardée et la différence est listée, avec « Prendre l'autre version ».
+- **Hors ligne** : tout continue de fonctionner ; les changements partent au retour du réseau. Synchronisation en temps réel quand deux appareils sont ouverts.
+- **Profil** (santé, budget) exclu par défaut ; pièces jointes envoyées dans un stockage privé ; l'apparence reste propre à chaque appareil.
+- **Se déconnecter** ou **Arrêter sur cet appareil** ne supprime jamais les données locales.
+
+## v3.4.0
 
 - **Courbes arrondies** : toutes les courbes (graphiques, KPI, mesures d'objectifs, mini-courbes) sont lissées par interpolation monotone. La courbe passe par chaque valeur et n'invente jamais de bosse entre deux points.
 - **Lisibilité** : lignes, filets et fonds de page un peu plus marqués, dans tous les thèmes.

@@ -1,0 +1,189 @@
+import { useSyncExternalStore } from 'react';
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import { db } from '../data/db';
+import { authMessage, getClient, hasSessionHint, supabaseRemote, syncConfigured } from './client';
+import { bindAccount, resetCursor, SYNC_TABLES, syncMeta, syncOnce, type SyncReport } from './engine';
+
+/**
+ * Pilote de la synchronisation : compte, activation (toujours un choix explicite de l'utilisateur),
+ * déclenchement (au démarrage, au retour en ligne, au retour sur l'onglet, après une modification, chaque minute).
+ */
+export interface SyncState {
+  configured: boolean;
+  ready: boolean;
+  user: { id: string; email: string; provider: string } | null;
+  enabled: boolean;
+  includePersonal: boolean;
+  status: 'idle' | 'syncing' | 'error' | 'offline';
+  lastSync: string | null;
+  last: SyncReport | null;
+  error: string | null;
+  recovery: boolean;          // retour d'un lien « mot de passe oublié »
+}
+
+let state: SyncState = {
+  configured: syncConfigured, ready: !syncConfigured, user: null, enabled: false, includePersonal: false,
+  status: 'idle', lastSync: null, last: null, error: null, recovery: false,
+};
+const listeners = new Set<() => void>();
+const set = (p: Partial<SyncState>) => { state = { ...state, ...p }; listeners.forEach((l) => l()); };
+export const getSyncState = () => state;
+export function useSync(): SyncState {
+  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => state, () => state);
+}
+
+let sb: SupabaseClient | null = null;
+let channel: RealtimeChannel | null = null;
+let timer: ReturnType<typeof setTimeout> | null = null;
+let interval: ReturnType<typeof setInterval> | null = null;
+let running = false, again = false, hooked = false, started = false, attached = false;
+
+async function client() {
+  sb ??= await getClient();
+  return sb;
+}
+
+function toUser(u: { id: string; email?: string; app_metadata?: { provider?: string } } | null | undefined): SyncState['user'] {
+  return u ? { id: u.id, email: u.email ?? '', provider: u.app_metadata?.provider ?? 'email' } : null;
+}
+
+/** Démarrage : ne charge Supabase que si une session existe déjà sur cet appareil (rien n'est envoyé sans compte ni accord). */
+export async function initSync() {
+  if (started || !syncConfigured) return;
+  started = true;
+  const [enabled, includePersonal, lastSync] = await Promise.all([syncMeta('enabled', false), syncMeta('includePersonal', false), syncMeta<string | null>('lastSync', null)]);
+  set({ enabled, includePersonal, lastSync });
+  if (!hasSessionHint()) { set({ ready: true }); return; }
+  await attach();
+}
+
+async function attach() {
+  if (attached) return;
+  attached = true;
+  const c = await client();
+  c.auth.onAuthStateChange((event, session) => {
+    set({ user: toUser(session?.user), ...(event === 'PASSWORD_RECOVERY' ? { recovery: true } : {}) });
+    if (event === 'SIGNED_OUT') stopLoop();
+    if (event === 'SIGNED_IN' && state.enabled) void bindAccount(session!.user.id).then(startLoop);
+  });
+  const { data } = await c.auth.getSession();
+  set({ user: toUser(data.session?.user), ready: true });
+  if (/[?&](code|error_description)=/.test(location.search)) history.replaceState(null, '', location.pathname);
+  if (state.user && state.enabled) { await bindAccount(state.user.id); startLoop(); }
+}
+
+// ---------- Compte ----------
+const redirect = () => `${location.origin}/parametres`;
+async function run(fn: (c: SupabaseClient) => Promise<{ error: Error | null; data?: unknown }>): Promise<unknown> {
+  set({ error: null });
+  try {
+    const c = await client();
+    await attach();
+    const { error, data } = await fn(c);
+    if (error) throw error;
+    return data;
+  } catch (e) { const m = authMessage(e); set({ error: m }); throw new Error(m); }
+}
+export const signIn = (email: string, password: string) => run((c) => c.auth.signInWithPassword({ email, password }));
+export async function signUp(email: string, password: string): Promise<'confirm' | 'signed'> {
+  const data = await run((c) => c.auth.signUp({ email, password, options: { emailRedirectTo: redirect() } }));
+  return (data as { session: unknown } | undefined)?.session ? 'signed' : 'confirm';
+}
+export const sendReset = (email: string) => run((c) => c.auth.resetPasswordForEmail(email, { redirectTo: redirect() }));
+export async function setNewPassword(password: string) { await run((c) => c.auth.updateUser({ password })); set({ recovery: false }); }
+export const signInGoogle = () => run((c) => c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirect() } }));
+export async function signOut() {
+  stopLoop();
+  await run((c) => c.auth.signOut());
+  set({ user: null });
+}
+
+// ---------- Activation ----------
+/** L'utilisateur relie cet appareil : fusion, jamais d'écrasement silencieux (voir engine.ts). */
+export async function enableSync(prefer: 'local' | 'remote', includePersonal: boolean) {
+  if (!state.user) return;
+  await bindAccount(state.user.id);
+  await db.syncMeta.bulkPut([{ key: 'enabled', value: true }, { key: 'includePersonal', value: includePersonal }, { key: 'prefer', value: prefer }]);
+  set({ enabled: true, includePersonal });
+  startLoop();
+}
+export async function disableSync() {
+  stopLoop();
+  await db.syncMeta.put({ key: 'enabled', value: false });
+  set({ enabled: false, status: 'idle' });
+}
+export async function setIncludePersonal(on: boolean) {
+  await db.syncMeta.put({ key: 'includePersonal', value: on });
+  if (on) await resetCursor(); // relit le compte pour récupérer le Profil déjà envoyé depuis un autre appareil
+  set({ includePersonal: on });
+  schedule(0);
+}
+
+// ---------- Boucle ----------
+export function schedule(ms = 2500) {
+  if (!state.enabled || !state.user) return;
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => void syncNow(), ms);
+}
+
+export async function syncNow(): Promise<SyncReport | null> {
+  if (!state.enabled || !state.user) return null;
+  if (running) { again = true; return null; }
+  if (!navigator.onLine) { set({ status: 'offline' }); return null; }
+  running = true;
+  set({ status: 'syncing', error: null });
+  try {
+    const c = await client();
+    const prefer = await syncMeta<'local' | 'remote'>('prefer', 'local');
+    const report = await syncOnce(supabaseRemote(c, state.user.id), { includePersonal: state.includePersonal, prefer });
+    await db.syncMeta.put({ key: 'prefer', value: 'local' }); // le choix « compte prioritaire » ne vaut que pour la première fusion
+    set({ status: 'idle', last: report, lastSync: new Date().toISOString() });
+    return report;
+  } catch (e) {
+    set({ status: navigator.onLine ? 'error' : 'offline', error: authMessage(e) });
+    return null;
+  } finally {
+    running = false;
+    if (again) { again = false; schedule(500); }
+  }
+}
+
+function hookTables() {
+  if (hooked) return;
+  hooked = true;
+  for (const t of SYNC_TABLES) {
+    const tb = db.table(t);
+    tb.hook('creating', () => { schedule(); });
+    tb.hook('updating', () => { schedule(); });
+    tb.hook('deleting', () => { schedule(); });
+  }
+}
+
+const onOnline = () => schedule(0);
+const onVisible = () => { if (document.visibilityState === 'visible') schedule(0); };
+
+function startLoop() {
+  hookTables();
+  window.addEventListener('online', onOnline);
+  document.addEventListener('visibilitychange', onVisible);
+  interval ??= setInterval(() => { if (document.visibilityState === 'visible') void syncNow(); }, 60_000);
+  void (async () => {
+    const c = await client();
+    if (!channel && state.user) {
+      channel = c.channel(`byk-${state.user.id}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'objects', filter: `owner_id=eq.${state.user.id}` }, () => schedule(1200))
+        .subscribe();
+    }
+  })();
+  schedule(0);
+}
+
+function stopLoop() {
+  if (timer) clearTimeout(timer);
+  if (interval) clearInterval(interval);
+  interval = null;
+  window.removeEventListener('online', onOnline);
+  document.removeEventListener('visibilitychange', onVisible);
+  if (channel && sb) void sb.removeChannel(channel);
+  channel = null;
+}

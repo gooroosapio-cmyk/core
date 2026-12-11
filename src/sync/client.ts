@@ -1,0 +1,67 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { PushOp, PushResult, Remote, RemoteRow } from './types';
+
+/** Seules l'URL du projet et la clé PUBLIQUE sont dans l'application ; l'accès aux données est protégé par RLS (owner_id = auth.uid()). */
+const URL = import.meta.env.VITE_SUPABASE_URL ?? '';
+const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
+export const syncConfigured = Boolean(URL && KEY);
+const REF = URL.replace(/^https:\/\/([^.]+)\..*$/, '$1');
+
+let client: Promise<SupabaseClient> | null = null;
+/** Le client Supabase n'est chargé qu'à la demande (connexion, ou session déjà ouverte sur cet appareil). */
+export function getClient(): Promise<SupabaseClient> {
+  if (!syncConfigured) return Promise.reject(new Error('Synchronisation non configurée.'));
+  client ??= import('@supabase/supabase-js').then(({ createClient }) => createClient(URL, KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
+  }));
+  return client;
+}
+
+/** Une session existe-t-elle déjà (ou revient-on d'une connexion Google / d'un lien e-mail) ? */
+export function hasSessionHint(): boolean {
+  if (!syncConfigured) return false;
+  try {
+    if (localStorage.getItem(`sb-${REF}-auth-token`)) return true;
+  } catch { /* stockage indisponible */ }
+  const q = new URLSearchParams(location.search), h = location.hash;
+  return q.has('code') || q.has('error_description') || /access_token|type=recovery/.test(h);
+}
+
+export function supabaseRemote(c: SupabaseClient, uid: string): Remote {
+  const bucket = () => c.storage.from('attachments');
+  return {
+    uid,
+    async pull(since, max) {
+      const { data, error } = await c.rpc('byk_pull', { since, max_rows: max });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as RemoteRow[];
+    },
+    async push(ops: PushOp[]) {
+      const { data, error } = await c.rpc('byk_push', { ops });
+      if (error) throw new Error(error.message);
+      return ((data as { results: PushResult[] }).results ?? []);
+    },
+    async upload(path, blob) {
+      const { error } = await bucket().upload(path, blob, { upsert: true, contentType: blob.type || 'application/octet-stream' });
+      if (error) throw new Error(error.message);
+    },
+    async download(path) {
+      const { data, error } = await bucket().download(path);
+      if (error || !data) throw new Error(error?.message ?? 'Fichier introuvable');
+      return data;
+    },
+  };
+}
+
+/** Messages d'erreur d'authentification en français clair. */
+export function authMessage(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e);
+  if (/Invalid login credentials/i.test(m)) return 'E-mail ou mot de passe incorrect.';
+  if (/Email not confirmed/i.test(m)) return 'Confirme d’abord ton adresse e-mail grâce au lien reçu.';
+  if (/already registered|already exists/i.test(m)) return 'Un compte existe déjà avec cet e-mail : connecte-toi.';
+  if (/provider is not enabled|Unsupported provider/i.test(m)) return 'La connexion Google n’est pas encore activée sur le serveur.';
+  if (/Password should be|weak/i.test(m)) return 'Mot de passe trop faible : au moins 8 caractères, mélange lettres et chiffres.';
+  if (/rate limit|too many/i.test(m)) return 'Trop de tentatives : réessaie dans quelques minutes.';
+  if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Pas de connexion au serveur. Tes données restent sur cet appareil.';
+  return m;
+}

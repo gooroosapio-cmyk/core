@@ -28,6 +28,8 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 960 }, deviceScaleFactor: 2, locale: 'fr-FR', timezoneId: 'Africa/Abidjan' });
   const page = await ctx.newPage();
   const errors = [];
+  const supa = [];
+  page.on('request', (r) => { if (/supabase\.co/.test(r.url())) supa.push(r.url()); });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
@@ -883,6 +885,30 @@ try {
   check('Mini-courbes arrondies', /C/.test(c_spark), c_spark.slice(0, 40));
   await page.screenshot({ path: `${SHOTS}/1280-profil.png` });
   await axe(page, 'profil 1280');
+  // Lot C : compte et synchronisation (aucun appel serveur sans connexion ; réponses du serveur simulées)
+  check('Aucune donnée envoyée au serveur sans compte ni accord', supa.length === 0, supa.slice(0, 2).join(' | '));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.route(/supabase\.co\/auth\/v1\/token/, (r) => r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid login credentials', code: 'invalid_credentials', msg: 'Invalid login credentials' }) }));
+  await page.goto(`${BASE}/parametres#compte`);
+  const c_sec = page.locator('#compte');
+  await c_sec.scrollIntoViewIfNeeded();
+  if (await c_sec.getByText('pas configurée').count()) {
+    check('Compte : installation sans configuration → message clair', true);
+  } else {
+    await c_sec.getByRole('textbox', { name: 'E-mail' }).fill('test@example.com');
+    await c_sec.getByLabel('Mot de passe').fill('mauvais-mdp');
+    await c_sec.getByRole('button', { name: 'Se connecter' }).last().click();
+    await c_sec.getByText('E-mail ou mot de passe incorrect.').waitFor();
+    check('Compte : erreur de connexion en français', true);
+    for (let i = errors.length - 1; i >= 0; i--) if (/status of 400/.test(errors[i])) errors.splice(i, 1); // réponse simulée volontairement
+    check('Compte : bouton « Continuer avec Google »', (await c_sec.getByRole('button', { name: 'Continuer avec Google' }).count()) === 1);
+    await c_sec.getByRole('radio', { name: 'Créer un compte' }).click();
+    check('Compte : création de compte (mot de passe ≥ 8 caractères)', (await c_sec.getByLabel('Mot de passe').getAttribute('minlength')) === '8');
+    await c_sec.getByRole('radio', { name: 'Se connecter' }).click();
+    await page.waitForTimeout(300);
+    await c_sec.screenshot({ path: `${SHOTS}/1280-compte.png` });
+    await axe(page, 'compte');
+  }
   check('Aucune erreur console', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 } catch (e) {

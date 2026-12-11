@@ -1398,3 +1398,25 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 /* ---------- Unités de mesure plus petites que le nombre ---------- */
 .byk-measure { white-space: nowrap; }
 .byk-unit { font-family: var(--font); font-size: .46em; margin-left: .08em; font-weight: 500; letter-spacing: .01em; color: var(--muted); white-space: nowrap; }
+
+/* ---------- 3.5 : compte et synchronisation ---------- */
+.byk-auth { display: flex; flex-direction: column; gap: 2px; max-width: 460px; }
+.byk-auth .byk-seg { margin: 4px 0 2px; }
+.byk-auth__actions { gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.byk-auth__err { color: var(--danger); font-size: 14px; margin: 4px 0; }
+.byk-auth__or { display: flex; align-items: center; gap: 10px; margin: 12px 0 8px; color: var(--muted); font-size: 13px; }
+.byk-auth__or::before, .byk-auth__or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.byk-auth__google { justify-content: center; gap: 10px; background: var(--paper); }
+.byk-sync { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.byk-sync__who { display: flex; align-items: center; gap: 6px; margin: 0; flex-wrap: wrap; }
+.byk-sync__state { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; color: var(--muted); }
+.byk-sync__state.is-error { color: var(--danger); }
+.byk-sync__state.is-syncing svg { animation: byk-spin 1.2s linear infinite; }
+@keyframes byk-spin { to { transform: rotate(360deg); } }
+.byk-sync__actions { gap: 8px; flex-wrap: wrap; }
+.byk-sync__out { margin-top: 6px; }
+.byk-sync__conf { width: 100%; border: 1px solid color-mix(in srgb, var(--star) 45%, var(--line)); border-radius: var(--r); padding: 8px 12px; background: color-mix(in srgb, var(--star) 7%, var(--paper)); }
+.byk-sync__conf > ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.byk-sync__conf li p { margin: 2px 0; font-size: 14px; }
+.byk-sync__fields { margin: 2px 0 6px; padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; }
+.byk-radio { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 15px; }

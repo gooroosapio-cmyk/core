@@ -44,7 +44,7 @@ src/
 
 La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écran conserve la vue et la fiche.
 
-## Schéma de données (IndexedDB `byakugan-v2`, version 6)
+## Schéma de données (IndexedDB `byakugan-v2`, version 7 — 3 tables de synchronisation : `syncShadow`, `syncMeta`, `syncConflicts`)
 | Table | Clé | Index | Contenu |
 |---|---|---|---|
 | `tasks` | `id` | listId, status, important, dueDate, seriesId, deletedAt, updatedAt | titre, horaire planner (`startTime` HH:MM, `durationMin`), type de pointage (`trackKind`), liste, description, statut (`todo`/`done`/`cancelled`/`archived`), importance, échéance (jour `AAAA-MM-JJ`), rappel (instant UTC ISO), récurrence, série, étapes, tags, résultat attendu/obtenu, ordre, horodatages, historique des reports, `deletedAt` (corbeille) |
@@ -84,3 +84,18 @@ La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écr
 - **Connaissances durables** : supprimer définitivement une tâche ou une note supprime ses pièces jointes, jamais les connaissances qui en sont issues.
 - **Objectifs** : la valeur actuelle est la dernière mesure (par date), sinon la valeur initiale. Progression réelle = (actuelle − initiale) / (cible − initiale) × 100, valable à la hausse comme à la baisse ; valeur réelle conservée, barre bornée ; initiale = cible → « configuration à corriger ». Progression des actions = terminées / éligibles dans les listes associées (hors annulées, corbeille, occurrences récurrentes futures ; terminées archivées incluses) ; sans tâche → « non calculable ». Les deux ne sont jamais combinées. Tout est recalculé à l'affichage à partir des données (requêtes réactives), donc après chaque modification.
 - **Une liste, un objectif** : associer une liste à un objectif la retire du précédent (l'utilisateur en est informé). Associer, retirer, clôturer, archiver ou supprimer un objectif ne copie, ne déplace ni ne supprime aucune tâche. Une échéance dépassée est une information dérivée ; aucune clôture n'est automatique.
+
+
+## Synchronisation (lot C, v3.5)
+
+- **Local d'abord** : l'application fonctionne sans compte et hors ligne. Rien n'est envoyé tant que l'utilisateur ne s'est pas connecté **et** n'a pas activé la synchronisation sur l'appareil. Le client Supabase n'est chargé qu'à ce moment-là.
+- **Serveur** : projet Supabase `byakugan`. Table `public.objects` (un élément par ligne : `type` = `b3_<table>`, `natural_key` = `<table>:<clé locale>`, `data` en JSON, `rev` croissante). RLS `owner_id = auth.uid()` sur `objects`, `sync_ops`, `sync_conflicts` et le dossier `attachments/<uid>/` du stockage. Fonctions `byk_push` (fusion champ par champ, rejeu idempotent par `op_id`) et `byk_pull` (lecture par révision). Seule la clé **publique** est dans l'application.
+- **Moteur** (`src/sync/engine.ts`) : chaque ligne locale a une « ombre », le dernier état connu du serveur. La différence ligne ↔ ombre donne les champs à envoyer, avec leur valeur de base. Un cycle lit d'abord ce qui a changé ailleurs, fusionne, puis envoie.
+  - Champs différents modifiés sur deux appareils : les deux changements sont gardés.
+  - Même champ modifié des deux côtés : la version de l'appareil est gardée et la différence est listée dans Paramètres › Compte, avec « Prendre l'autre version ».
+  - Supprimé ailleurs mais modifié ici : la version modifiée est conservée sous un nouvel identifiant. Supprimé ici mais modifié ailleurs : l'élément est remis en place et signalé.
+  - Pièces jointes : métadonnées dans `objects`, fichier dans le stockage privé `attachments/<uid>/<id>`.
+  - Réglages : seuls les réglages partagés voyagent (fuseau, heure d'arbitrage, catégories, taux saisis, limite de révisions, vision board, devise) ; l'apparence reste propre à chaque appareil.
+  - **Profil** (poids, sommeil, budget…) : jamais envoyé sans la case « Inclure mes données du Profil ».
+- **Déclenchement** : au démarrage, au retour du réseau, au retour sur l'onglet, 2,5 s après une modification, chaque minute, et en temps réel (Realtime sur `objects`).
+- **Changement de compte** sur un appareil : on repart de zéro côté synchronisation (ombres et curseur), sans jamais effacer les données locales.

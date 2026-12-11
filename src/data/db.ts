@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import type { SyncConflict, SyncShadow } from '../sync/types';
 import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type Arbitration, type Attachment, type Goal, type GoalMeasure, type DayEntry, type Knowledge, type ReviewLog, type Resource, type Habit, type TrackLog, type Journal, type JournalEntry, type VisionNote, type Metric, type ListGroup, type Note, type Settings, type Task, type TaskList } from './types';
 
 /**
@@ -25,6 +26,9 @@ export class BykDB extends Dexie {
   entries!: Table<JournalEntry, string>;
   vision!: Table<VisionNote, string>;
   metrics!: Table<Metric, string>;
+  syncShadow!: Table<SyncShadow, string>;
+  syncMeta!: Table<{ key: string; value: unknown }, string>;
+  syncConflicts!: Table<SyncConflict, string>;
 
   constructor(name = 'byakugan-v2') {
     super(name);
@@ -65,6 +69,12 @@ export class BykDB extends Dexie {
       entries: 'id, journalId, date, updatedAt',
       vision: 'id, order',
       metrics: 'id, key, date',
+    });
+    // 3.5 : synchronisation (copie du dernier état synchronisé, curseur, conflits). Aucune donnée existante modifiée.
+    this.version(7).stores({
+      syncShadow: 'k, table',
+      syncMeta: 'key',
+      syncConflicts: 'id, at',
     });
     this.on('populate', (tx) => {
       const now = new Date().toISOString();

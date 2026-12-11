@@ -642,6 +642,17 @@ try {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/1280-planner.png` });
   await axe(page, 'planner 1280');
+  await page.setViewportSize({ width: 412, height: 900 });
+  await page.waitForTimeout(400);
+  const plan412 = await page.evaluate(() => {
+    const r = (s) => document.querySelector(s)?.getBoundingClientRect();
+    const root = document.querySelector('.byk-plan');
+    const wk = r('.byk-plan__week'), it = r('.byk-plan__item'), un = r('.byk-plan__untimed');
+    return { flex: root && getComputedStyle(root).display === 'flex', stacked: !!(wk && it && un && it.top >= wk.bottom && un.top >= it.bottom), fits: document.documentElement.scrollWidth <= 412 };
+  });
+  check('Planner mobile 412 : semaine, frise et « Sans horaire » empilées, sans débordement', !plan412.flex && plan412.stacked && plan412.fits);
+  await page.screenshot({ path: `${SHOTS}/412-planner.png` });
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   // thèmes papier
   for (const [name, key, shot] of [['Papier blanc', 'white', '1280-papier-blanc'], ['Papier beige', 'beige', '1280-papier-beige']]) {

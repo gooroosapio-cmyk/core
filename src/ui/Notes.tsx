@@ -196,9 +196,9 @@ function BodyEditor({ note }: { note: Note }) {
   return (
     <div className="byk-editor">
       <div className="byk-toolbar" role="toolbar" aria-label="Mise en forme">
-        {TOOLS.map((t) => <button key={t.kind} type="button" className="byk-tool" aria-label={t.label} title={t.label} onMouseDown={(e) => e.preventDefault()} onClick={() => format(t.kind)}>{t.text}</button>)}
-        <button type="button" className="byk-tool" aria-label="Insérer une image" title="Image" onClick={() => imgInput.current?.click()}><Icon name="eye" size={18} /></button>
-        <button type="button" className="byk-tool" aria-label="Joindre un document" title="Document" onClick={() => docInput.current?.click()}><Icon name="attachment" size={18} /></button>
+        {TOOLS.map((t) => <button key={t.kind} type="button" className="byk-etool" aria-label={t.label} title={t.label} onMouseDown={(e) => e.preventDefault()} onClick={() => format(t.kind)}>{t.text}</button>)}
+        <button type="button" className="byk-etool" aria-label="Insérer une image" title="Image" onClick={() => imgInput.current?.click()}><Icon name="eye" size={18} /></button>
+        <button type="button" className="byk-etool" aria-label="Joindre un document" title="Document" onClick={() => docInput.current?.click()}><Icon name="attachment" size={18} /></button>
         <input ref={imgInput} type="file" accept="image/*" multiple hidden onChange={(e) => { if (e.target.files?.length) void attach(e.target.files, true); e.target.value = ''; }} />
         <input ref={docInput} type="file" multiple hidden onChange={(e) => { if (e.target.files?.length) void attach(e.target.files, false); e.target.value = ''; }} />
       </div>

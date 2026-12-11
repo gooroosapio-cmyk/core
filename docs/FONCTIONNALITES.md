@@ -1,5 +1,9 @@
 # Fonctionnalités, limites et suite
 
+## v3.7.4
+
+- Correctif : la vue Planner de Ma journée s’affichait en colonnes écrasées (le style de la ligne « Version » du compte réutilisait le nom `byk-plan`) ; renommé `byk-planrow`. Même cause pour les boutons de la barre d’outils des notes (`byk-tool`, partagé avec la grille Mémoire du menu) ; renommés `byk-etool`. Nouvelle vérification e2e du Planner en 412 px.
+
 ## v3.7.3
 
 - Accueil : illustration plein écran (`public/art/welcome.webp`, version 960 px sur mobile) derrière la carte en verre dépoli, placée à gauche sur grand écran, centrée sur mobile, assombrie sur les thèmes sombres. La page de connexion ne change pas.

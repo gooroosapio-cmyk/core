@@ -426,8 +426,8 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 .byk-editor { display: flex; flex-direction: column; gap: 6px; }
 .byk-toolbar { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border: 1px solid var(--line-strong); border-bottom: 0; border-radius: var(--r-sm) var(--r-sm) 0 0; background: var(--sheet); }
 .byk-toolbar + .byk-notebody { border-radius: 0 0 var(--r-sm) var(--r-sm); margin-top: -6px; }
-.byk-tool { min-width: 44px; height: 44px; border: 0; background: none; border-radius: var(--r-sm); color: var(--muted); font-weight: 600; display: grid; place-items: center; }
-.byk-tool:hover { background: var(--accent-soft); color: var(--ink); }
+.byk-etool { min-width: 44px; height: 44px; border: 0; background: none; border-radius: var(--r-sm); color: var(--muted); font-weight: 600; display: grid; place-items: center; }
+.byk-etool:hover { background: var(--accent-soft); color: var(--ink); }
 .byk-notepreview { min-height: 200px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--sheet); }
 .byk-md { overflow-wrap: anywhere; line-height: 1.6; }
 .byk-md > :first-child { margin-top: 0; }
@@ -1684,10 +1684,10 @@ li:nth-child(4n+4) > .byk-kpi, li:nth-child(4n+4) > .byk-pkpi, li:nth-child(4n+4
 .byk-pro.is-compact .byk-pro__hero { min-height: 160px; }
 .byk-pro.is-compact .byk-pro__benefits li:nth-child(n+4) { display: none; }
 
-.byk-plan { width: 100%; max-width: 520px; display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 12px 0 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
-.byk-plan__ico { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--s2) 18%, var(--paper)); color: var(--s2); }
-.byk-plan__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.byk-plan__body small { color: var(--muted); font-size: 12.5px; }
+.byk-planrow { width: 100%; max-width: 520px; display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 12px 0 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
+.byk-planrow__ico { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--s2) 18%, var(--paper)); color: var(--s2); }
+.byk-planrow__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.byk-planrow__body small { color: var(--muted); font-size: 12.5px; }
 
 /* ---------- Connexion (carte vitrée sur halo aux couleurs du thème) ---------- */
 .byk-login { position: relative; isolation: isolate; overflow: hidden; max-width: 460px; padding: 36px 18px; border-radius: 26px; background: color-mix(in srgb, var(--ink) 4%, var(--bg)); }

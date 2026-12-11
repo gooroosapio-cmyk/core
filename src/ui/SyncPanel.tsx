@@ -26,9 +26,9 @@ const GOOGLE = <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden><path
 function PlanRow() {
   const nav = useNavigate();
   return (
-    <div className="byk-plan">
-      <span className="byk-plan__ico"><Icon name="crown" size={20} /></span>
-      <span className="byk-plan__body"><strong>Version {CURRENT_PLAN.label}</strong><small>{CURRENT_PLAN.detail}</small></span>
+    <div className="byk-planrow">
+      <span className="byk-planrow__ico"><Icon name="crown" size={20} /></span>
+      <span className="byk-planrow__body"><strong>Version {CURRENT_PLAN.label}</strong><small>{CURRENT_PLAN.detail}</small></span>
       <button type="button" className="byk-btn byk-btn--sm byk-plan__btn" onClick={() => nav('/premium')}>Découvrir Pro</button>
     </div>
   );

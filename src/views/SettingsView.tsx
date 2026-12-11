@@ -1,0 +1,150 @@
+import { useEffect, useRef, useState } from 'react';
+import * as A from '../data/actions';
+import { auditV1, exportCsv, exportJson, exportV1, importV1, parseBackup, restoreBackup, type Backup, type V1Audit } from '../data/backup';
+import { useSettings } from '../data/hooks';
+import type { ThemeKey } from '../data/types';
+import { Dialog, Icon, toast } from '../ui/primitives';
+
+export const THEMES: { key: ThemeKey; label: string; swatch: [string, string, string] }[] = [
+  { key: 'auto', label: 'Automatique (Ivoire / Graphite)', swatch: ['#F4EFE5', '#222328', '#806797'] },
+  { key: 'ivory', label: 'Ivoire', swatch: ['#F4EFE5', '#302C34', '#806797'] },
+  { key: 'sage', label: 'Sauge', swatch: ['#E5EBE0', '#28372E', '#607C68'] },
+  { key: 'lavender', label: 'Lavande', swatch: ['#EDE7F4', '#392F49', '#806797'] },
+  { key: 'graphite', label: 'Graphite', swatch: ['#222328', '#EEEAE5', '#B8A2D4'] },
+  { key: 'midnight', label: 'Minuit', swatch: ['#1D2939', '#EDF1F5', '#9AB7D9'] },
+  { key: 'forest', label: 'Forêt', swatch: ['#202D26', '#E7EDE5', '#9CB89B'] },
+];
+
+const ZONES: string[] = (() => { try { return (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf('timeZone'); } catch { return ['Africa/Abidjan', 'Europe/Paris', 'UTC']; } })();
+
+export function SettingsView() {
+  const s = useSettings();
+  const set = (p: Partial<typeof s>) => void A.updateSettings(p);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [pending, setPending] = useState<Backup | null>(null);
+  const [v1, setV1] = useState<V1Audit[] | null>(null);
+  const [storage, setStorage] = useState<{ persisted: boolean | null; usage?: number; quota?: number }>({ persisted: null });
+  const perm = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
+  const [, force] = useState(0);
+
+  useEffect(() => {
+    void (async () => {
+      const persisted = (await navigator.storage?.persisted?.()) ?? null;
+      const est = await navigator.storage?.estimate?.();
+      setStorage({ persisted, usage: est?.usage, quota: est?.quota });
+    })();
+  }, []);
+
+  const onFile = async (f: File) => {
+    try { setPending(parseBackup(await f.text())); } catch (e) { toast(`Fichier refusé : ${(e as Error).message}`); }
+  };
+  const doRestore = async () => {
+    await exportJson(); // filet de sécurité : l'état actuel est téléchargé avant tout remplacement
+    await restoreBackup(pending!);
+    setPending(null);
+    toast('Sauvegarde restaurée. Une copie de l’état précédent a été téléchargée.');
+  };
+  const askPermission = async () => {
+    if (perm === 'unsupported') return;
+    const r = await Notification.requestPermission();
+    if (r === 'granted') set({ deviceNotifications: true });
+    force((x) => x + 1);
+  };
+
+  const n = s.notify;
+  return (
+    <div className="byk-view">
+      <header className="byk-viewhead"><h1 className="byk-hand byk-viewhead__title">Paramètres</h1></header>
+      <div className="byk-page byk-settings">
+        <section className="byk-set">
+          <h2 className="byk-set__title">Apparence</h2>
+          <div className="byk-themes" role="radiogroup" aria-label="Thème">
+            {THEMES.map((t) => (
+              <button key={t.key} type="button" role="radio" aria-checked={s.theme === t.key} className={`byk-theme ${s.theme === t.key ? 'is-on' : ''}`} onClick={() => set({ theme: t.key })}>
+                <span className="byk-theme__sw" style={{ background: t.swatch[0], color: t.swatch[1], borderColor: t.swatch[2] }} aria-hidden>Aa<i style={{ background: t.swatch[2] }} /></span>
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </div>
+          <label className="byk-switch"><input type="checkbox" checked={s.texture} onChange={(e) => set({ texture: e.target.checked })} /> Texture papier légère</label>
+          <label className="byk-switch"><input type="checkbox" checked={s.largeText} onChange={(e) => set({ largeText: e.target.checked })} /> Texte plus grand</label>
+        </section>
+
+        <section className="byk-set">
+          <h2 className="byk-set__title">Date et heure</h2>
+          <label className="byk-field"><span>Fuseau horaire</span>
+            <select className="byk-input" value={s.timeZone} onChange={(e) => set({ timeZone: e.target.value })}>
+              {(ZONES.includes(s.timeZone) ? ZONES : [s.timeZone, ...ZONES]).map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}
+            </select>
+          </label>
+          <label className="byk-field"><span>Heure de l'arbitrage du soir</span>
+            <input type="time" className="byk-input" value={s.arbitrationTime} onChange={(e) => e.target.value && set({ arbitrationTime: e.target.value })} />
+          </label>
+        </section>
+
+        <section className="byk-set">
+          <h2 className="byk-set__title">Notifications</h2>
+          <label className="byk-switch"><input type="checkbox" checked={n.reminders} onChange={(e) => set({ notify: { ...n, reminders: e.target.checked } })} /> Rappels</label>
+          <label className="byk-switch"><input type="checkbox" checked={n.due} onChange={(e) => set({ notify: { ...n, due: e.target.checked } })} /> Échéances du jour et retards</label>
+          <label className="byk-switch"><input type="checkbox" checked={n.arbitration} onChange={(e) => set({ notify: { ...n, arbitration: e.target.checked } })} /> Arbitrage du soir</label>
+          <div className="byk-set__row">
+            <span>Notifications de l'appareil : {perm === 'granted' ? (s.deviceNotifications ? 'activées' : 'autorisées, désactivées') : perm === 'denied' ? 'bloquées par le navigateur' : perm === 'unsupported' ? 'non prises en charge' : 'non demandées'}</span>
+            {perm === 'default' && <button type="button" className="byk-btn" onClick={() => void askPermission()}>Autoriser</button>}
+            {perm === 'granted' && <button type="button" className="byk-btn" onClick={() => set({ deviceNotifications: !s.deviceNotifications })}>{s.deviceNotifications ? 'Désactiver' : 'Activer'}</button>}
+          </div>
+          <p className="byk-hint">Cette version ne dispose pas de serveur de notifications : les rappels sur l'appareil ne s'affichent que lorsque l'application est ouverte (même en arrière-plan d'onglet). Le centre de notifications interne fonctionne toujours.</p>
+        </section>
+
+        <section className="byk-set">
+          <h2 className="byk-set__title">Sauvegarde</h2>
+          <p className="byk-hint">Tes données sont enregistrées uniquement sur cet appareil (aucun compte, aucune synchronisation pour l'instant). Exporte régulièrement.</p>
+          <div className="byk-set__actions">
+            <button type="button" className="byk-btn byk-btn--accent" onClick={() => void exportJson()}><Icon name="download" size={20} />Exporter (JSON complet)</button>
+            <button type="button" className="byk-btn" onClick={() => void exportCsv()}><Icon name="download" size={20} />Exporter (CSV tableur)</button>
+            <button type="button" className="byk-btn" onClick={() => fileRef.current?.click()}><Icon name="upload" size={20} />Restaurer une sauvegarde…</button>
+            <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void onFile(f); }} />
+          </div>
+        </section>
+
+        <section className="byk-set">
+          <h2 className="byk-set__title">Reprise de la première version</h2>
+          <p className="byk-hint">Les données de la V1 éventuellement présentes sur cet appareil sont lues sans jamais être modifiées ni supprimées.</p>
+          {!v1 && <button type="button" className="byk-btn" onClick={() => void auditV1().then(setV1)}><Icon name="search" size={20} />Rechercher des données V1</button>}
+          {v1 && !v1.length && <p className="byk-muted">Aucune donnée V1 trouvée sur cet appareil.</p>}
+          {v1?.map((a) => (
+            <div key={a.dbName} className="byk-set__row byk-set__row--wrap">
+              <span><strong>{a.dbName}</strong> : {a.total} objet(s) — {Object.entries(a.byType).map(([k, c]) => `${k} ${c}`).join(', ') || 'vide'}</span>
+              <button type="button" className="byk-btn" onClick={() => exportV1(a)}>Exporter tel quel</button>
+              <button type="button" className="byk-btn" onClick={() => void importV1(a).then((r) => toast(`${r.added} tâche(s) ajoutée(s) à « Reprise V1 »${r.skipped ? `, ${r.skipped} déjà présente(s)` : ''}.`))}>Importer actions et pensées</button>
+            </div>
+          ))}
+        </section>
+
+        <section className="byk-set">
+          <h2 className="byk-set__title">Stockage</h2>
+          <div className="byk-set__row">
+            <span>Stockage {storage.persisted ? 'persistant (protégé du nettoyage automatique)' : storage.persisted === false ? 'non persistant : le navigateur peut le vider en cas de manque d’espace' : 'inconnu'}</span>
+            {storage.persisted === false && <button type="button" className="byk-btn" onClick={() => void navigator.storage.persist().then((p) => { setStorage((x) => ({ ...x, persisted: p })); toast(p ? 'Stockage protégé.' : 'Le navigateur a refusé ; installe l’application ou exporte régulièrement.'); })}>Protéger</button>}
+          </div>
+          {storage.usage != null && <p className="byk-muted">Utilisé : {(storage.usage / 1024 / 1024).toFixed(1)} Mo</p>}
+        </section>
+
+        <section className="byk-set">
+          <h2 className="byk-set__title">À propos</h2>
+          <p className="byk-muted">BYAKUGAN {__APP_VERSION__} — Think. Act. Remember. Evolve.<br />Mode local, sans compte. Comptes et synchronisation viendront avec le volet sécurité.</p>
+        </section>
+      </div>
+
+      {pending && (
+        <Dialog title="Remplacer les données ?" onClose={() => setPending(null)} footer={<>
+          <button type="button" className="byk-btn" onClick={() => setPending(null)}>Annuler</button>
+          <button type="button" className="byk-btn byk-btn--danger" onClick={() => void doRestore()}>Exporter l'état actuel puis restaurer</button>
+        </>}>
+          <p><strong>Attention :</strong> la restauration remplace toutes les données actuelles de cet appareil par celles du fichier.</p>
+          <p className="byk-muted">Fichier du {new Date(pending.exportedAt).toLocaleString('fr-FR')} (version {pending.version}) : {pending.data.tasks.length} tâche(s), {pending.data.lists.length} liste(s), {pending.data.notes.length} note(s).</p>
+          <p className="byk-muted">Une copie de l'état actuel sera d'abord téléchargée.</p>
+        </Dialog>
+      )}
+    </div>
+  );
+}

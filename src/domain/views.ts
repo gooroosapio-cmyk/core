@@ -1,0 +1,173 @@
+import type { DayEntry, Note, SortKey, Task, TaskList } from '../data/types';
+import { addDays, daysBetween, periodOf, type Period } from './dates';
+
+/** Tâche visible dans les vues actives (ni supprimée, ni archivée). */
+export const isLive = (t: Task) => !t.deletedAt && t.status !== 'archived';
+export const isOpen = (t: Task) => isLive(t) && t.status === 'todo';
+
+export type SmartView = 'myday' | 'important' | 'planned' | 'tasks' | 'all' | 'completed';
+
+export const SMART_TITLES: Record<SmartView, string> = {
+  myday: 'Ma journée', important: 'Important', planned: 'Planifié', tasks: 'Tâches', all: 'Toutes les tâches', completed: 'Terminées',
+};
+
+/** Les listes intelligentes sont des filtres : elles ne contiennent jamais de copie. */
+export function filterSmart(view: Exclude<SmartView, 'myday'>, tasks: Task[], systemListId: string, liveListIds: Set<string>): Task[] {
+  const inLiveList = (t: Task) => liveListIds.has(t.listId);
+  switch (view) {
+    case 'important': return tasks.filter((t) => isLive(t) && t.important && t.status !== 'cancelled' && inLiveList(t));
+    case 'planned': return tasks.filter((t) => isOpen(t) && !!t.dueDate && inLiveList(t));
+    case 'tasks': return tasks.filter((t) => isLive(t) && t.listId === systemListId);
+    case 'all': return tasks.filter((t) => isLive(t) && t.status !== 'cancelled' && inLiveList(t));
+    case 'completed': return tasks.filter((t) => !t.deletedAt && t.status === 'done');
+  }
+}
+
+export function groupPlanned(tasks: Task[], ref: string): { period: Period; tasks: Task[] }[] {
+  const order: Period[] = ['overdue', 'today', 'tomorrow', 'week', 'later'];
+  const by = new Map<Period, Task[]>();
+  for (const t of tasks) {
+    if (!t.dueDate) continue;
+    const p = periodOf(t.dueDate, ref);
+    by.set(p, [...(by.get(p) ?? []), t]);
+  }
+  return order.filter((p) => by.has(p)).map((p) => ({ period: p, tasks: by.get(p)!.sort((a, b) => a.dueDate!.localeCompare(b.dueDate!) || a.order - b.order) }));
+}
+
+const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+
+/** Tri propre à une vue : ne modifie jamais l'ordre stocké des autres vues. */
+export function sortTasks(tasks: Task[], sort: SortKey, ctx: { myDayIds?: Set<string>; manualOrder?: (t: Task) => number } = {}): Task[] {
+  const manual = ctx.manualOrder ?? ((t: Task) => t.order);
+  const list = [...tasks];
+  const cmp: Record<SortKey, (a: Task, b: Task) => number> = {
+    manual: (a, b) => manual(a) - manual(b),
+    importance: (a, b) => Number(b.important) - Number(a.important) || manual(a) - manual(b),
+    due: (a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || manual(a) - manual(b),
+    created: (a, b) => b.createdAt.localeCompare(a.createdAt),
+    alpha: (a, b) => collator.compare(a.title, b.title),
+    myday: (a, b) => Number(ctx.myDayIds?.has(b.id) ?? false) - Number(ctx.myDayIds?.has(a.id) ?? false) || manual(a) - manual(b),
+    status: (a, b) => statusRank(a) - statusRank(b) || manual(a) - manual(b),
+  };
+  return list.sort(cmp[sort]);
+}
+const statusRank = (t: Task) => ({ todo: 0, done: 1, cancelled: 2, archived: 3 })[t.status];
+
+export const SORT_LABEL: Record<SortKey, string> = {
+  manual: 'Ordre manuel', importance: 'Importance', due: "Date d'échéance", created: 'Date de création',
+  alpha: 'Ordre alphabétique', myday: 'Ajoutées à Ma journée', status: 'État',
+};
+
+// ---------- Ma journée ----------
+
+export function myDayEntries(entries: DayEntry[], date: string): DayEntry[] {
+  return entries.filter((e) => e.date === date && !e.removed).sort((a, b) => a.order - b.order);
+}
+
+export type SuggestionKind = 'yesterday' | 'due' | 'overdue' | 'important' | 'recurring' | 'recent';
+export const SUGGESTION_LABEL: Record<SuggestionKind, string> = {
+  yesterday: 'Non terminées hier', due: "Échéance aujourd'hui", overdue: 'En retard',
+  important: 'Importantes', recurring: 'Récurrentes disponibles', recent: 'Créées récemment',
+};
+
+/** Suggestions déterministes : rien n'est ajouté automatiquement. Une tâche n'apparaît qu'une fois. */
+export function suggestions(tasks: Task[], entries: DayEntry[], date: string, liveListIds: Set<string>): { kind: SuggestionKind; tasks: Task[] }[] {
+  const inToday = new Set(myDayEntries(entries, date).map((e) => e.taskId));
+  const yesterday = addDays(date, -1);
+  const yIds = new Set(entries.filter((e) => e.date === yesterday && !e.removed && e.decision === null).map((e) => e.taskId));
+  const pool = tasks.filter((t) => isOpen(t) && !inToday.has(t.id) && liveListIds.has(t.listId));
+  const rules: [SuggestionKind, (t: Task) => boolean][] = [
+    ['yesterday', (t) => yIds.has(t.id)],
+    ['due', (t) => t.dueDate === date],
+    ['overdue', (t) => !!t.dueDate && t.dueDate < date],
+    ['important', (t) => t.important],
+    ['recurring', (t) => !!t.recurrence && (!t.dueDate || t.dueDate <= date)],
+    ['recent', (t) => daysBetween(t.createdAt.slice(0, 10), date) <= 2],
+  ];
+  const used = new Set<string>();
+  const out: { kind: SuggestionKind; tasks: Task[] }[] = [];
+  for (const [kind, ok] of rules) {
+    const hit = pool.filter((t) => !used.has(t.id) && ok(t));
+    hit.forEach((t) => used.add(t.id));
+    if (hit.length) out.push({ kind, tasks: hit });
+  }
+  return out;
+}
+
+/** Tâches encore à arbitrer pour une journée : sélectionnées, non terminées, sans décision. */
+export function arbitrationCandidates(tasks: Task[], entries: DayEntry[], date: string): Task[] {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  return myDayEntries(entries, date)
+    .filter((e) => e.decision === null)
+    .map((e) => byId.get(e.taskId))
+    .filter((t): t is Task => !!t && isOpen(t));
+}
+
+// ---------- Recherche ----------
+
+export const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+export interface SearchHit { kind: 'task' | 'step' | 'note' | 'list' | 'tag'; id: string; taskId?: string; title: string; excerpt: string; origin: string; archived: boolean }
+
+function excerpt(text: string, q: string): string {
+  const n = normalize(text);
+  const i = n.indexOf(q);
+  if (i < 0) return text.slice(0, 120);
+  const start = Math.max(0, i - 40);
+  return (start > 0 ? '…' : '') + text.slice(start, i + q.length + 80).replace(/\s+/g, ' ') + (i + q.length + 80 < text.length ? '…' : '');
+}
+
+/** Recherche globale insensible aux accents et à la casse ; tous les mots doivent être présents. */
+export function search(query: string, data: { tasks: Task[]; notes: Note[]; lists: TaskList[] }, includeArchived: boolean): SearchHit[] {
+  const words = normalize(query).trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const has = (s: string) => { const n = normalize(s); return words.every((w) => n.includes(w)); };
+  const listName = new Map(data.lists.map((l) => [l.id, l.title]));
+  const taskById = new Map(data.tasks.map((t) => [t.id, t]));
+  const hits: SearchHit[] = [];
+  const archivedTask = (t: Task) => !!t.deletedAt || t.status === 'archived';
+  for (const t of data.tasks) {
+    const arch = archivedTask(t);
+    if (arch && !includeArchived) continue;
+    const origin = listName.get(t.listId) ?? 'Liste supprimée';
+    const blob = [t.title, t.description, t.expected, t.result, t.tags.map((x) => '#' + x).join(' ')].join('\n');
+    if (has(blob)) hits.push({ kind: 'task', id: t.id, taskId: t.id, title: t.title, excerpt: excerpt(has(t.title) ? t.description || t.title : blob, words[0]), origin: `${origin}${t.status === 'done' ? ' · terminée' : ''}`, archived: arch });
+    for (const s of t.steps) if (has(s.title)) hits.push({ kind: 'step', id: `${t.id}:${s.id}`, taskId: t.id, title: s.title, excerpt: `Étape de « ${t.title} »`, origin, archived: arch });
+  }
+  for (const n of data.notes) {
+    const t = taskById.get(n.taskId);
+    const arch = n.archived || !t || archivedTask(t);
+    if (arch && !includeArchived) continue;
+    if (has(`${n.title}\n${n.body}`)) hits.push({ kind: 'note', id: n.id, taskId: n.taskId, title: n.title || 'Note sans titre', excerpt: excerpt(n.body, words[0]), origin: t ? `Note de « ${t.title} »` : 'Note', archived: arch });
+  }
+  for (const l of data.lists) {
+    if (l.archived && !includeArchived) continue;
+    if (has(`${l.title}\n${l.description}`)) hits.push({ kind: 'list', id: l.id, title: l.title, excerpt: l.description, origin: 'Liste', archived: l.archived });
+  }
+  return hits;
+}
+
+/** Extrait les #tags d'un titre saisi rapidement. Le titre est conservé sans les tags. */
+export function parseTags(raw: string): { title: string; tags: string[] } {
+  const tags: string[] = [];
+  const title = raw.replace(/(^|\s)#([\p{L}\p{N}_-]+)/gu, (_m, sp: string, tag: string) => { tags.push(tag.toLowerCase()); return sp; }).replace(/\s+/g, ' ').trim();
+  return { title: title || raw.trim(), tags: [...new Set(tags)] };
+}
+
+/**
+ * Arbitrage à proposer : d'abord une journée passée restée sans décision (7 jours au plus),
+ * sinon la journée en cours une fois l'heure d'arbitrage atteinte.
+ */
+export function arbitrationDue(tasks: Task[], entries: DayEntry[], closedDates: Set<string>, today: string, nowTime: string, arbitrationTime: string): { date: string; count: number; reason: 'pending' | 'tonight' } | null {
+  for (let i = 1; i <= 7; i++) {
+    const d = addDays(today, -i);
+    if (closedDates.has(d)) continue;
+    const c = arbitrationCandidates(tasks, entries, d).length;
+    if (c) return { date: d, count: c, reason: 'pending' };
+  }
+  if (nowTime >= arbitrationTime && !closedDates.has(today)) {
+    const c = arbitrationCandidates(tasks, entries, today).length;
+    if (c) return { date: today, count: c, reason: 'tonight' };
+  }
+  return null;
+}

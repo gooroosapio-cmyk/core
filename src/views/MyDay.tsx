@@ -1,0 +1,203 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import * as A from '../data/actions';
+import { useArbitrations, useDays, useLists, useNotes, useNow, useSettings, useTasks, useToday } from '../data/hooks';
+import { SYSTEM_LIST_ID, type Task } from '../data/types';
+import { addDays, longDay, relDay, timeOf } from '../domain/dates';
+import { arbitrationCandidates, arbitrationDue, isLive, myDayEntries, suggestions, SUGGESTION_LABEL } from '../domain/views';
+import { Dialog, EmptyState, Icon, Menu, toast } from '../ui/primitives';
+import { QuickAdd } from '../ui/QuickAdd';
+import { TaskRow } from '../ui/TaskRow';
+import { useOpenTask, viewPath } from '../ui/nav';
+
+export function MyDay() {
+  const tasks = useTasks();
+  const days = useDays();
+  const lists = useLists();
+  const notes = useNotes();
+  const arbs = useArbitrations();
+  const settings = useSettings();
+  const today = useToday();
+  const now = useNow();
+  const { open } = useOpenTask();
+  const nav = useNavigate();
+  const [showDone, setShowDone] = useState(true);
+  const [dialog, setDialog] = useState<null | 'suggest' | { arbitrate: string }>(null);
+
+  const byId = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+  const listName = useMemo(() => new Map(lists.map((l) => [l.id, l.title])), [lists]);
+  const liveIds = useMemo(() => new Set(lists.filter((l) => !l.archived).map((l) => l.id)), [lists]);
+  const noteCount = useMemo(() => { const m = new Map<string, number>(); for (const n of notes) if (!n.archived) m.set(n.taskId, (m.get(n.taskId) ?? 0) + 1); return m; }, [notes]);
+
+  const entries = myDayEntries(days, today);
+  const selected = entries.map((e) => byId.get(e.taskId)).filter((t): t is Task => !!t && isLive(t));
+  const reportedIds = new Set(entries.filter((e) => e.decision === 'reported').map((e) => e.taskId));
+  const openTasks = selected.filter((t) => t.status === 'todo' && !reportedIds.has(t.id));
+  const reportedTasks = selected.filter((t) => t.status === 'todo' && reportedIds.has(t.id));
+  const doneTasks = selected.filter((t) => t.status === 'done');
+  const sugg = suggestions(tasks, days, today, liveIds);
+  const suggCount = sugg.reduce((n, g) => n + g.tasks.length, 0);
+  const due = arbitrationDue(tasks, days, new Set(arbs.map((a) => a.date)), today, timeOf(now, settings.timeZone), settings.arbitrationTime);
+
+  const row = (t: Task, i: number) => (
+    <TaskRow key={t.id} task={t} ctx={{
+      today, onOpen: (id) => open(id), notesCount: noteCount.get(t.id),
+      listName: listName.get(t.listId),
+      menu: [
+        t.status === 'todo' && i > 0 && { label: 'Monter', icon: 'arrow-left', onSelect: () => void A.moveInMyDay(today, t.id, -1) },
+        t.status === 'todo' && i < openTasks.length - 1 && { label: 'Descendre', icon: 'arrow-right', onSelect: () => void A.moveInMyDay(today, t.id, 1) },
+        { label: 'Retirer de Ma journée', icon: 'sun', onSelect: () => { void A.removeFromMyDay(t.id, today); toast('Retirée de Ma journée. La tâche reste dans sa liste.', [{ label: 'Annuler', run: () => void A.addToMyDay([t.id], today) }]); } },
+        { label: "Ouvrir la liste d'origine", icon: 'inbox', onSelect: () => nav(t.listId === SYSTEM_LIST_ID ? viewPath.tasks : viewPath.list(t.listId)) },
+        { label: 'Mettre à la corbeille', icon: 'trash', danger: true, onSelect: () => { void A.trashTask(t.id); toast('Tâche placée dans la corbeille.', [{ label: 'Annuler', run: () => void A.restoreTask(t.id) }]); } },
+      ],
+    }} />
+  );
+
+  return (
+    <div className="byk-view byk-view--myday">
+      <header className="byk-viewhead byk-viewhead--myday">
+        <span className="byk-ribbon" aria-hidden />
+        <div className="byk-viewhead__row">
+          <div>
+            <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Ma journée</span></h1>
+            <p className="byk-viewhead__date">{longDay(today)}</p>
+          </div>
+          <div className="byk-viewhead__tools">
+            <button type="button" className="byk-btn byk-btn--ghost byk-suggest" onClick={() => setDialog('suggest')} aria-label={`Suggestions (${suggCount})`}>
+              <Icon name="ideas" size={20} /><span className="byk-suggest__label">Suggestions</span>{suggCount > 0 && <span className="byk-badge">{suggCount}</span>}
+            </button>
+            <Menu label="Options de Ma journée" items={[
+              { label: 'Arbitrer la journée', icon: 'decision', onSelect: () => setDialog({ arbitrate: due?.date ?? today }) },
+              { label: showDone ? 'Masquer les terminées' : 'Afficher les terminées', icon: showDone ? 'eye-off' : 'eye', onSelect: () => setShowDone((s) => !s) },
+            ]} />
+          </div>
+        </div>
+      </header>
+
+      <div className="byk-page">
+        {due && (
+          <div className="byk-banner" role="status">
+            <Icon name="decision" size={22} />
+            <p>{due.reason === 'tonight'
+              ? <>C'est l'heure de l'<strong>arbitrage du soir</strong> : {due.count} tâche{due.count > 1 ? 's' : ''} non réalisée{due.count > 1 ? 's' : ''}.</>
+              : <>Décision en attente pour <strong>{relDay(due.date, today).toLowerCase()}</strong> : {due.count} tâche{due.count > 1 ? 's' : ''} sans arbitrage.</>}</p>
+            <button type="button" className="byk-btn byk-btn--accent" onClick={() => setDialog({ arbitrate: due.date })}>Arbitrer</button>
+          </div>
+        )}
+
+        <ul className="byk-tasks">{openTasks.map(row)}</ul>
+
+        {openTasks.length === 0 && (
+          <EmptyState title={doneTasks.length ? 'Tout est fait pour aujourd’hui' : 'Une page blanche pour aujourd’hui'}>
+            {doneTasks.length ? 'Belle journée.' : <>Ajoute une tâche ci-dessous ou pioche dans les <button type="button" className="byk-link" onClick={() => setDialog('suggest')}>suggestions</button>.</>}
+          </EmptyState>
+        )}
+
+        {reportedTasks.length > 0 && (
+          <details className="byk-section byk-details">
+            <summary className="byk-section__toggle">Reportées <span className="byk-count">{reportedTasks.length}</span></summary>
+            <ul className="byk-plain">{reportedTasks.map((t) => {
+              const to = t.postpones[t.postpones.length - 1]?.to;
+              return (
+                <li key={t.id} className="byk-reminderline">
+                  <button type="button" className="byk-link" onClick={() => open(t.id)}>{t.title}</button>
+                  <span className="byk-muted">{to ? `→ ${relDay(to, today).toLowerCase()}` : ''}</span>
+                </li>
+              );
+            })}</ul>
+          </details>
+        )}
+
+        {showDone && doneTasks.length > 0 && (
+          <details className="byk-section byk-details" open>
+            <summary className="byk-section__toggle">Terminées <span className="byk-count">{doneTasks.length}</span></summary>
+            <ul className="byk-tasks">{doneTasks.map(row)}</ul>
+          </details>
+        )}
+      </div>
+
+      <div className="byk-dock"><QuickAdd opts={{ myDay: today }} placeholder="Ajouter une tâche à Ma journée" /></div>
+
+      {dialog === 'suggest' && <SuggestionsDialog groups={sugg} today={today} listName={listName} onClose={() => setDialog(null)} />}
+      {dialog && typeof dialog === 'object' && <ArbitrationDialog date={dialog.arbitrate} today={today} tasks={tasks} onClose={() => setDialog(null)} />}
+    </div>
+  );
+}
+
+function SuggestionsDialog({ groups, today, listName, onClose }: { groups: ReturnType<typeof suggestions>; today: string; listName: Map<string, string>; onClose: () => void }) {
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const add = async (ids: string[]) => { await A.addToMyDay(ids, today); toast(`${ids.length} tâche${ids.length > 1 ? 's' : ''} ajoutée${ids.length > 1 ? 's' : ''} à Ma journée.`); setSel((s) => { const n = new Set(s); ids.forEach((i) => n.delete(i)); return n; }); };
+  return (
+    <Dialog title="Suggestions" onClose={onClose} wide footer={<>
+      <button type="button" className="byk-btn" onClick={onClose}>Fermer</button>
+      <button type="button" className="byk-btn byk-btn--accent" disabled={!sel.size} onClick={() => void add([...sel]).then(onClose)}>Ajouter {sel.size || ''} à Ma journée</button>
+    </>}>
+      {groups.length === 0 && <p className="byk-muted">Aucune suggestion pour le moment : rien en retard, rien d'échu, rien d'important en attente.</p>}
+      {groups.map((g) => (
+        <section key={g.kind} className="byk-section">
+          <h3 className="byk-section__title">{SUGGESTION_LABEL[g.kind]} <span className="byk-count">{g.tasks.length}</span></h3>
+          <ul className="byk-plain">{g.tasks.map((t) => (
+            <li key={t.id} className="byk-pick">
+              <label className="byk-pick__label"><input type="checkbox" checked={sel.has(t.id)} onChange={() => toggle(t.id)} />
+                <span><span className="byk-pick__title">{t.title}</span><span className="byk-pick__meta">{listName.get(t.listId)}{t.dueDate ? ` · échéance ${relDay(t.dueDate, today).toLowerCase()}` : ''}{t.important ? ' · ★' : ''}</span></span>
+              </label>
+              <button type="button" className="byk-iconbtn" aria-label={`Ajouter « ${t.title} » à Ma journée`} onClick={() => void add([t.id])}><Icon name="plus" size={20} /></button>
+            </li>
+          ))}</ul>
+        </section>
+      ))}
+      <p className="byk-hint">Règles fixes, sans IA : non terminées hier, échéances, retards, importantes, récurrentes, créées récemment. Rien n'est ajouté sans ton choix.</p>
+    </Dialog>
+  );
+}
+
+function ArbitrationDialog({ date, today, tasks, onClose }: { date: string; today: string; tasks: Task[]; onClose: () => void }) {
+  const days = useDays();
+  const candidates = arbitrationCandidates(tasks, days, date);
+  // Tant que l'utilisateur n'a rien décoché, toutes les tâches candidates sont sélectionnées
+  // (les données arrivent de façon asynchrone après l'ouverture du dialogue).
+  const [picked, setSel] = useState<Set<string> | null>(null);
+  const sel = picked ?? new Set(candidates.map((t) => t.id));
+  const [moveDue, setMoveDue] = useState(false);
+  const [custom, setCustom] = useState(addDays(date, 2));
+  const next = addDays(date, 1);
+  const ids = [...sel].filter((id) => candidates.some((t) => t.id === id));
+  const nextLabel = next === today ? "Reprendre aujourd'hui" : next === addDays(today, 1) ? 'Reporter à demain' : `Reporter au ${longDay(next).toLowerCase()}`;
+
+  const run = async (d: A.Decision, msg: string) => {
+    await A.arbitrate(date, ids, d, today);
+    toast(msg);
+    setSel(new Set());
+    if (candidates.length - ids.length <= 0) onClose();
+  };
+  const toggle = (id: string) => { const n = new Set(sel); if (n.has(id)) n.delete(id); else n.add(id); setSel(n); };
+
+  return (
+    <Dialog title={date === today ? 'Arbitrage du soir' : `Arbitrage de ${relDay(date, today).toLowerCase()}`} onClose={onClose} wide footer={
+      <button type="button" className="byk-btn" onClick={onClose}>Décider plus tard</button>
+    }>
+      {candidates.length === 0 ? <p className="byk-muted">Rien à arbitrer : toutes les tâches de cette journée ont une décision.</p> : <>
+        <p className="byk-hint">Aucune tâche n'est supprimée ni close sans ton choix. Le report ajoute la tâche à une autre journée ; son échéance ne change que si tu le demandes.</p>
+        <label className="byk-pick__label byk-pick__all"><input type="checkbox" checked={ids.length === candidates.length} onChange={(e) => setSel(e.target.checked ? new Set(candidates.map((t) => t.id)) : new Set())} /> Tout sélectionner ({candidates.length})</label>
+        <ul className="byk-plain">{candidates.map((t) => (
+          <li key={t.id} className="byk-pick"><label className="byk-pick__label"><input type="checkbox" checked={sel.has(t.id)} onChange={() => toggle(t.id)} />
+            <span><span className="byk-pick__title">{t.title}</span>{t.dueDate && <span className="byk-pick__meta">Échéance {relDay(t.dueDate, today).toLowerCase()}</span>}</span></label></li>
+        ))}</ul>
+        <div className="byk-arbitrate">
+          <label className="byk-pick__label"><input type="checkbox" checked={moveDue} onChange={(e) => setMoveDue(e.target.checked)} /> Déplacer aussi l'échéance (si elle existe)</label>
+          <div className="byk-arbitrate__actions">
+            <button type="button" className="byk-btn byk-btn--accent" disabled={!ids.length} onClick={() => void run({ kind: 'report', to: next, moveDue }, 'Reporté.')}>{nextLabel}</button>
+            <span className="byk-arbitrate__date">
+              <input type="date" className="byk-input" value={custom} min={next} onChange={(e) => setCustom(e.target.value)} aria-label="Autre date d'exécution" />
+              <button type="button" className="byk-btn" disabled={!ids.length || !custom} onClick={() => void run({ kind: 'report', to: custom, moveDue }, `Reporté au ${longDay(custom).toLowerCase()}.`)}>Reporter à cette date</button>
+            </span>
+            <button type="button" className="byk-btn" disabled={!ids.length} onClick={() => void run({ kind: 'remove' }, 'Retiré de Ma journée, conservé dans sa liste.')}>Retirer de Ma journée</button>
+            <button type="button" className="byk-btn" disabled={!ids.length} onClick={() => void run({ kind: 'done' }, 'Marqué comme terminé.')}>Marquer terminé</button>
+            <button type="button" className="byk-btn byk-btn--danger" disabled={!ids.length} onClick={() => void run({ kind: 'cancel' }, 'Tâche annulée (rétablissable depuis sa fiche).')}>Annuler la tâche</button>
+          </div>
+        </div>
+      </>}
+    </Dialog>
+  );
+}

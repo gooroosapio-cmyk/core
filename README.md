@@ -1,49 +1,33 @@
-# BYAKUGAN
+# BYAKUGAN — V2 « carnet numérique »
 
-Système nerveux numérique personnel : PWA hors ligne d'abord, synchronisée entre appareils via Supabase.
+*Think. Act. Remember. Evolve.*
 
-> Voir clairement. Comprendre profondément. Agir délibérément.
+Application personnelle de tâches au comportement proche de Microsoft To Do (Ma journée, listes intelligentes, étapes, échéances, rappels, récurrences, notes), dans une interface de carnet papier premium. Pensée d'abord pour le Samsung Galaxy Z Fold7 (plié et déplié), utilisable sur tout navigateur récent et installable (PWA, hors ligne).
 
-## Démarrage
+- **Production** : https://byakugan-rho.vercel.app (déploiement Vercel depuis la branche `main`)
+- **Version** : 2.0.0. Phases 1 et 2 du cahier des charges : fondations, moteur de tâches, Ma journée.
+- **Données** : locales à l'appareil (IndexedDB `byakugan-v2`). Pas de compte, pas de synchronisation pour l'instant ; le volet sécurité (comptes Supabase) est prévu ensuite.
+
+## Démarrer
 
 ```bash
 npm install
-cp .env.example .env.local   # renseigner l'URL Supabase et la clé publiable
-npm run dev                  # http://localhost:5173
+npm run dev        # http://localhost:5173
+npm test           # tests unitaires du moteur (vitest)
+npm run build      # vérification des types + build de production (dist/)
+npm run test:e2e   # parcours navigateur + captures + audit axe (après build)
 ```
-
-## Scripts
-
-| Commande | Rôle |
-|---|---|
-| `npm run dev` | Serveur de développement |
-| `npm run build` | Vérification des types + build de production (`dist/`, service worker inclus) |
-| `npm test` | Tests unitaires (dépôt local) |
-| `npm run test:sql` | Règles SYN et isolation des comptes sur un PostgreSQL local jetable |
-| `npm run test:e2e` | Scénarios de synchronisation bout en bout (2 appareils simulés + vraies fonctions SQL) |
-| `npm run test:all` | Les trois |
-| `node tests/browser/offline-smoke.mjs` | Fumée navigateur hors ligne (nécessite `npx vite preview --port 4173`) |
-
-Les tests SQL et e2e exigent les binaires PostgreSQL (`/usr/lib/postgresql/*/bin`).
-
-## Base de données
-
-Migrations versionnées dans `supabase/migrations/`. Application : `supabase db push` (CLI) ou éditeur SQL du tableau de bord, dans l'ordre des noms de fichiers.
 
 ## Documentation
 
 | Document | Contenu |
 |---|---|
-| [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | Vision, décisions de cadrage, glossaire des noms |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Choix techniques et justification |
-| [DATA_MODEL.md](DATA_MODEL.md) | Modèle de données |
-| [SYNC_PROTOCOL.md](SYNC_PROTOCOL.md) | Moteur de synchronisation |
-| [SECURITY.md](SECURITY.md) | Authentification, isolation, limites |
-| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Tokens, polices, mise en page Fold |
-| [TEST_REPORT.md](TEST_REPORT.md) | Résultats de recette |
-| [CHANGELOG.md](CHANGELOG.md) | Historique des versions |
-| [ROADMAP.md](ROADMAP.md) | Livré / restant |
-| [HANDOFF.md](HANDOFF.md) | Reprise par un autre développeur ou assistant |
-| [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | Sauvegarde et restauration |
-| [docs/GUIDE_FOLD7.md](docs/GUIDE_FOLD7.md) | Guide utilisateur Galaxy Z Fold7 |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Registre des décisions techniques |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture, schéma de données, règles du moteur |
+| [docs/GUIDE.md](docs/GUIDE.md) | Guide d'utilisation (Fold7 plié / déplié) |
+| [docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md) | Fonctionnalités disponibles, limites connues, phases restantes |
+| [docs/EXPLOITATION.md](docs/EXPLOITATION.md) | Sauvegarde, restauration, reprise V1, déploiement, maintenance |
+| [docs/RAPPORT-TESTS.md](docs/RAPPORT-TESTS.md) | Rapport de tests et captures |
+
+## Première version (V1)
+
+La V1 (v0.10.1) n'est ni supprimée ni modifiée : elle est conservée dans l'historique Git (tag `v1-final`, commit `263a45b`) et dans le dépôt d'origine. Ses données éventuelles sur un appareil (bases `byakugan_*`) sont lues sans jamais être modifiées : **Paramètres › Reprise de la première version**.

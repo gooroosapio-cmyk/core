@@ -1,11 +1,59 @@
-import { StrictMode } from 'react';
+import '@fontsource/caveat/500.css';
+import '@fontsource/caveat/600.css';
+import './styles.css';
+import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
+import { registerSW } from 'virtual:pwa-register';
+import sprite from './assets/sprite.svg?raw';
 import { App } from './App';
-import { applyPrefs, loadPrefs } from './ui/prefs';
-import './ui/tokens.css';
-import './ui/app.css';
-import { startServiceWorker } from './ui/swRegistration';
+import { useSettings } from './data/hooks';
+import { toast } from './ui/primitives';
 
-applyPrefs(loadPrefs());
-startServiceWorker();
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+// Jeu d'icônes injecté une seule fois (fichier local, sans script).
+const holder = document.createElement('div');
+holder.hidden = true;
+holder.setAttribute('aria-hidden', 'true');
+holder.innerHTML = sprite;
+document.body.prepend(holder);
+
+const BG: Record<string, string> = { ivory: '#F4EFE5', sage: '#E5EBE0', lavender: '#EDE7F4', graphite: '#222328', midnight: '#1D2939', forest: '#202D26' };
+
+/** Applique thème, texture et taille de texte sur <html>. « Automatique » suit le mode clair/sombre du système. */
+function ThemeSync() {
+  const s = useSettings();
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const theme = s.theme === 'auto' ? (mq.matches ? 'graphite' : 'ivory') : s.theme;
+      const root = document.documentElement;
+      root.dataset.theme = theme;
+      root.dataset.texture = s.texture ? 'on' : 'off';
+      root.dataset.text = s.largeText ? 'large' : 'normal';
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', BG[theme]);
+    };
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [s.theme, s.texture, s.largeText]);
+  return null;
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <ThemeSync />
+      <App />
+    </BrowserRouter>
+  </StrictMode>,
+);
+
+// Demande au navigateur de ne pas effacer la base locale sous pression d'espace.
+void navigator.storage?.persist?.().catch(() => undefined);
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  const update = registerSW({
+    onNeedRefresh() { toast('Une nouvelle version est prête.', [{ label: 'Mettre à jour', run: () => void update(true) }], 60_000); },
+    onOfflineReady() { toast('Application disponible hors ligne.'); },
+  });
+}

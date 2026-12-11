@@ -1,0 +1,22 @@
+✓ Ma journée s’ouvre sans compte
+✓ Ajout rapide (Entrée, focus conservé)
+✓ Tags extraits du titre
+✓ Fiche : deux étapes saisies vite, aucune perdue
+✓ Continuité : tâche ouverte dans l’URL
+✓ axe fiche 412
+✓ Terminer → message avec Annuler
+✓ axe Ma journée 412
+✓ Données conservées après rechargement
+✓ Liste personnalisée + ajout
+✓ Planifié groupé par période
+✓ Recherche insensible aux accents (étape)
+✓ 832 : navigation + liste côte à côte
+✓ 832 : liste + fiche côte à côte
+✓ axe 832 fiche
+✓ Pliage : la fiche ouverte est conservée
+✓ axe 1280 graphite
+✓ Arbitrage : choix explicites (reporter/retirer/terminer/annuler)
+✓ Arbitrage appliqué (report) sans suppression
+✓ Aucune erreur console
+
+20/20 vérifications réussies

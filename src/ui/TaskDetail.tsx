@@ -1,0 +1,255 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useState } from 'react';
+import { db } from '../data/db';
+import * as A from '../data/actions';
+import type { Recurrence, RecurrenceUnit, Step, Task } from '../data/types';
+import { addDays, dayOf, fmtInstant, longDay, nextMonday, relDay, timeOf } from '../domain/dates';
+import { describeRecurrence, RECURRENCE_LABEL } from '../domain/recurrence';
+import { AutoField, Dialog, Icon, IconButton, Menu, StarFilled, toast } from './primitives';
+import { completeWithFeedback } from './TaskRow';
+import { NotesSection } from './Notes';
+
+export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; today: string; tz: string; onClose: () => void; onOpen: (id: string) => void }) {
+  const t = useLiveQuery(() => db.tasks.get(id), [id]);
+  const lists = useLiveQuery(() => db.lists.orderBy('order').toArray(), []) ?? [];
+  const entry = useLiveQuery(() => db.days.get(`${today}|${id}`), [id, today]);
+  const [picker, setPicker] = useState<null | 'due' | 'reminder' | 'repeat' | 'purge'>(null);
+
+  if (t === undefined) return <aside className="byk-detail" aria-busy="true" />;
+  if (t === null || !t) {
+    return (
+      <aside className="byk-detail" aria-label="Fiche tâche">
+        <div className="byk-detail__bar"><IconButton icon="close" label="Fermer la fiche" onClick={onClose} /></div>
+        <p className="byk-muted byk-pad">Cette tâche n'existe plus.</p>
+      </aside>
+    );
+  }
+  const inMyDay = !!entry && !entry.removed;
+  const done = t.status === 'done';
+  const liveLists = lists.filter((l) => !l.archived || l.id === t.listId);
+
+  return (
+    <aside className="byk-detail" aria-label={`Fiche de la tâche « ${t.title} »`}>
+      <div className="byk-detail__bar">
+        <IconButton icon="arrow-left" label="Fermer la fiche" onClick={onClose} className="byk-detail__back" />
+        <span className="byk-detail__crumb">{lists.find((l) => l.id === t.listId)?.title ?? 'Liste'}</span>
+        <Menu label="Plus d'actions sur la tâche" items={[
+          { label: 'Dupliquer', icon: 'copy', onSelect: async () => { const c = await A.duplicateTask(t.id); if (c) { toast('Copie créée.'); onOpen(c.id); } } },
+          t.status === 'cancelled'
+            ? { label: 'Rétablir (à faire)', icon: 'restore', onSelect: () => void A.setStatus(t.id, 'todo') }
+            : { label: 'Annuler la tâche', icon: 'close', onSelect: () => void A.setStatus(t.id, 'cancelled') },
+          t.status === 'archived'
+            ? { label: 'Désarchiver', icon: 'restore', onSelect: () => void A.setStatus(t.id, 'todo') }
+            : { label: 'Archiver', icon: 'archive', onSelect: () => { void A.setStatus(t.id, 'archived'); toast('Tâche archivée (consultable dans Historique).'); } },
+          t.recurrence && { label: 'Arrêter la récurrence', icon: 'repeat', onSelect: () => void A.setRecurrence(t, null, today) },
+          { label: 'Mettre à la corbeille', icon: 'trash', danger: true, onSelect: () => { void A.trashTask(t.id); onClose(); toast('Tâche placée dans la corbeille.', [{ label: 'Annuler', run: () => void A.restoreTask(t.id) }]); } },
+        ]} />
+      </div>
+
+      <div className="byk-detail__scroll">
+        <section className="byk-sheet">
+          <div className="byk-detail__head">
+            <button type="button" className={`byk-check ${done ? 'is-checked' : ''}`} role="checkbox" aria-checked={done}
+              aria-label={done ? 'Rouvrir la tâche' : 'Terminer la tâche'} disabled={t.status === 'cancelled'}
+              onClick={() => (done ? void A.reopenTask(t.id) : void completeWithFeedback(t, today, onOpen))}>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden><circle cx="12" cy="12" r="9.2" /><path d="M7.6 12.4l3 3 5.8-6.4" /></svg>
+            </button>
+            <AutoField value={t.title} label="Titre de la tâche" className={`byk-detail__title ${done ? 'is-done' : ''}`} multiline rows={1}
+              onSave={(v) => { if (v.trim()) void A.updateTask(t.id, { title: v.trim().replace(/\n/g, ' ') }); }} />
+            <button type="button" className={`byk-star ${t.important ? 'is-on' : ''}`} aria-pressed={t.important} aria-label={t.important ? "Retirer l'importance" : 'Marquer comme importante'} onClick={() => void A.toggleImportant(t)}>
+              {t.important ? <StarFilled /> : <Icon name="star" size={22} />}
+            </button>
+          </div>
+          {t.status === 'cancelled' && <p className="byk-note-inline">Tâche annulée.</p>}
+          {t.status === 'archived' && <p className="byk-note-inline">Tâche archivée.</p>}
+          <Steps task={t} />
+        </section>
+
+        <section className="byk-sheet byk-props">
+          <button type="button" className={`byk-prop ${inMyDay ? 'is-set' : ''}`} onClick={() => (inMyDay ? void A.removeFromMyDay(t.id, today) : void A.addToMyDay([t.id], today))}>
+            <Icon name="sun" size={20} /><span>{inMyDay ? 'Ajoutée à Ma journée' : 'Ajouter à Ma journée'}</span>
+            {inMyDay && <span className="byk-prop__x" aria-hidden><Icon name="close" size={16} /></span>}
+            {inMyDay && <span className="byk-sr"> — retirer</span>}
+          </button>
+          <PropMenu icon="bell" set={!!t.reminderAt} text={t.reminderAt ? `Rappel ${fmtInstant(t.reminderAt, tz, today).toLowerCase()}` : 'Me rappeler'} items={[
+            { label: "Aujourd'hui (fin de journée)", onSelect: () => { const r = A.reminderToday(tz); void A.setReminder(t.id, r.day, r.time, tz); } },
+            { label: 'Demain (9 h)', onSelect: () => void A.setReminder(t.id, addDays(today, 1), '09:00', tz) },
+            { label: 'Date et heure…', icon: 'clock', onSelect: () => setPicker('reminder') },
+            !!t.reminderAt && { label: 'Supprimer le rappel', icon: 'trash', danger: true, onSelect: () => void A.setReminder(t.id, null, '', tz) },
+          ]} />
+          <PropMenu icon="calendar" set={!!t.dueDate} late={!!t.dueDate && t.dueDate < today && !done}
+            text={t.dueDate ? `Échéance : ${relDay(t.dueDate, today).toLowerCase()}${t.dueDate < today && !done ? ' (en retard)' : ''}` : "Ajouter une date d'échéance"} items={[
+              { label: "Aujourd'hui", onSelect: () => void A.setDue(t.id, today) },
+              { label: 'Demain', onSelect: () => void A.setDue(t.id, addDays(today, 1)) },
+              { label: 'La semaine prochaine (lundi)', onSelect: () => void A.setDue(t.id, nextMonday(today)) },
+              { label: 'Choisir une date…', icon: 'calendar', onSelect: () => setPicker('due') },
+              !!t.dueDate && { label: "Supprimer l'échéance", icon: 'trash', danger: true, onSelect: () => void A.setDue(t.id, null) },
+            ]} />
+          <PropMenu icon="repeat" set={!!t.recurrence} text={t.recurrence ? describeRecurrence(t.recurrence) : 'Répéter'} items={[
+            ...(['daily', 'weekdays', 'weekly', 'monthly', 'yearly'] as const).map((k) => ({ label: RECURRENCE_LABEL[k], onSelect: () => void A.setRecurrence(t, { kind: k, interval: 1, unit: 'day' }, today) })),
+            { label: 'Personnalisée…', icon: 'settings', onSelect: () => setPicker('repeat') },
+            t.recurrence && { label: 'Ne plus répéter', icon: 'close', danger: true, onSelect: () => void A.setRecurrence(t, null, today) },
+          ]} />
+          {t.recurrence && <p className="byk-hint">À la clôture, l'occurrence suivante est créée avec les étapes remises à zéro. Les modifications faites ici s'appliquent à cette occurrence et aux suivantes.</p>}
+        </section>
+
+        <section className="byk-sheet">
+          <label className="byk-field">
+            <span className="byk-field__label">Liste</span>
+            <select className="byk-input" value={t.listId} onChange={(e) => {
+              const to = liveLists.find((l) => l.id === e.target.value);
+              void A.moveTask(t.id, e.target.value).then(() => toast(`Déplacée dans « ${to?.title} ». Notes, étapes et historique sont conservés.`));
+            }}>
+              {liveLists.map((l) => <option key={l.id} value={l.id}>{l.icon ? `${l.icon} ` : ''}{l.title}{l.archived ? ' (archivée)' : ''}</option>)}
+            </select>
+          </label>
+          <Tags task={t} />
+          <label className="byk-field">
+            <span className="byk-field__label">Description courte</span>
+            <AutoField value={t.description} label="Description courte" multiline rows={2} placeholder="Facultatif" onSave={(v) => void A.updateTask(t.id, { description: v })} />
+          </label>
+        </section>
+
+        <NotesSection taskId={t.id} />
+
+        <section className="byk-sheet">
+          <details className="byk-details" open={!!(t.expected || t.result)}>
+            <summary>Résultat attendu et obtenu</summary>
+            <label className="byk-field"><span className="byk-field__label">Résultat attendu</span>
+              <AutoField value={t.expected} label="Résultat attendu" multiline rows={2} placeholder="Facultatif" onSave={(v) => void A.updateTask(t.id, { expected: v })} /></label>
+            <label className="byk-field"><span className="byk-field__label">Résultat obtenu</span>
+              <AutoField value={t.result} label="Résultat obtenu" multiline rows={2} placeholder="Facultatif" onSave={(v) => void A.updateTask(t.id, { result: v })} /></label>
+          </details>
+          {t.postpones.length > 0 && (
+            <details className="byk-details">
+              <summary>Historique des reports ({t.postpones.length})</summary>
+              <ul className="byk-plain">{t.postpones.map((p) => (
+                <li key={p.at}>{longDay(p.from)} → {longDay(p.to)}{p.dueChanged ? ' · échéance déplacée' : ''}</li>
+              ))}</ul>
+            </details>
+          )}
+        </section>
+
+        <p className="byk-detail__foot byk-muted">
+          Créée le {longDay(dayOf(t.createdAt, tz)).toLowerCase()} · modifiée {relDay(dayOf(t.updatedAt, tz), today).toLowerCase()} à {timeOf(t.updatedAt, tz)}
+          {t.completedAt && <> · terminée le {longDay(dayOf(t.completedAt, tz)).toLowerCase()}</>}
+        </p>
+      </div>
+
+      {picker === 'due' && <DateDialog title="Date d'échéance" initial={t.dueDate ?? today} onClose={() => setPicker(null)} onSave={(d) => void A.setDue(t.id, d)} />}
+      {picker === 'reminder' && <ReminderDialog initial={t.reminderAt} tz={tz} today={today} onClose={() => setPicker(null)} onSave={(d, h) => void A.setReminder(t.id, d, h, tz)} />}
+      {picker === 'repeat' && <RepeatDialog initial={t.recurrence} onClose={() => setPicker(null)} onSave={(r) => void A.setRecurrence(t, r, today)} />}
+    </aside>
+  );
+}
+
+function PropMenu({ icon, text, set, late, items }: { icon: 'bell' | 'calendar' | 'repeat'; text: string; set: boolean; late?: boolean; items: Parameters<typeof Menu>[0]['items'] }) {
+  return (
+    <div className={`byk-prop byk-prop--menu ${set ? 'is-set' : ''} ${late ? 'is-late' : ''}`}>
+      <Icon name={icon} size={20} /><span className="byk-prop__text">{text}</span>
+      <Menu label={text} items={items} icon="chevron-down" className="byk-prop__btn" />
+    </div>
+  );
+}
+
+function Steps({ task: t }: { task: Task }) {
+  const [v, setV] = useState('');
+  const save = (fn: (steps: Step[]) => Step[]) => void A.editSteps(t.id, fn);
+  const done = t.steps.filter((s) => s.done).length;
+  return (
+    <div className="byk-steps">
+      {t.steps.length > 0 && <p className="byk-steps__progress">{done}/{t.steps.length} étape{t.steps.length > 1 ? 's' : ''}</p>}
+      <ul className="byk-plain">
+        {t.steps.map((s, i) => (
+          <li key={s.id} className={`byk-step ${s.done ? 'is-done' : ''}`}>
+            <button type="button" className={`byk-check byk-check--sm ${s.done ? 'is-checked' : ''}`} role="checkbox" aria-checked={s.done} aria-label={`${s.done ? 'Décocher' : 'Cocher'} l'étape « ${s.title} »`}
+              onClick={() => save((st) => st.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)))}>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><circle cx="12" cy="12" r="9.2" /><path d="M7.6 12.4l3 3 5.8-6.4" /></svg>
+            </button>
+            <AutoField value={s.title} label={`Étape ${i + 1}`} className="byk-step__title" onSave={(nv) => { if (nv.trim()) save((st) => st.map((x) => (x.id === s.id ? { ...x, title: nv.trim() } : x))); }} />
+            <Menu label={`Actions pour l'étape « ${s.title} »`} items={[
+              i > 0 && { label: 'Monter', icon: 'arrow-left', onSelect: () => save((st) => { const a = [...st]; const j = a.findIndex((x) => x.id === s.id); if (j > 0) [a[j - 1], a[j]] = [a[j], a[j - 1]]; return a; }) },
+              i < t.steps.length - 1 && { label: 'Descendre', icon: 'arrow-right', onSelect: () => save((st) => { const a = [...st]; const j = a.findIndex((x) => x.id === s.id); if (j >= 0 && j < a.length - 1) [a[j + 1], a[j]] = [a[j], a[j + 1]]; return a; }) },
+              { label: "Supprimer l'étape", icon: 'trash', danger: true, onSelect: () => save((st) => st.filter((x) => x.id !== s.id)) },
+            ]} />
+          </li>
+        ))}
+      </ul>
+      <form className="byk-step byk-step--add" onSubmit={(e) => { e.preventDefault(); if (v.trim()) { const step = A.newStep(v.trim()); save((st) => [...st, step]); setV(''); } }}>
+        <span className="byk-step__plus" aria-hidden><Icon name="plus" size={18} /></span>
+        <input className="byk-input byk-step__title" value={v} onChange={(e) => setV(e.target.value)} placeholder={t.steps.length ? 'Étape suivante' : 'Ajouter une étape'} aria-label="Ajouter une étape" enterKeyHint="done" />
+      </form>
+    </div>
+  );
+}
+
+function Tags({ task: t }: { task: Task }) {
+  const [v, setV] = useState('');
+  const add = () => {
+    const tags = v.split(/[\s,]+/).map((x) => x.replace(/^#/, '').toLowerCase()).filter(Boolean);
+    if (tags.length) void A.editTags(t.id, (cur) => [...new Set([...cur, ...tags])]);
+    setV('');
+  };
+  return (
+    <div className="byk-field">
+      <span className="byk-field__label">Tags</span>
+      <div className="byk-tags">
+        {t.tags.map((g) => (
+          <span key={g} className="byk-chip">#{g}
+            <button type="button" aria-label={`Retirer le tag ${g}`} onClick={() => void A.editTags(t.id, (cur) => cur.filter((x) => x !== g))}><Icon name="close" size={14} /></button>
+          </span>
+        ))}
+        <input className="byk-input byk-tags__input" value={v} placeholder="#finance, #lecture…" aria-label="Ajouter des tags" onChange={(e) => setV(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(); } }} onBlur={add} />
+      </div>
+    </div>
+  );
+}
+
+export function DateDialog({ title, initial, onClose, onSave }: { title: string; initial: string; onClose: () => void; onSave: (d: string) => void }) {
+  const [d, setD] = useState(initial);
+  return (
+    <Dialog title={title} onClose={onClose} footer={<>
+      <button type="button" className="byk-btn" onClick={onClose}>Annuler</button>
+      <button type="button" className="byk-btn byk-btn--accent" disabled={!d} onClick={() => { onSave(d); onClose(); }}>Enregistrer</button>
+    </>}>
+      <label className="byk-field"><span className="byk-field__label">Date</span><input type="date" className="byk-input" value={d} onChange={(e) => setD(e.target.value)} /></label>
+    </Dialog>
+  );
+}
+
+function ReminderDialog({ initial, tz, today, onClose, onSave }: { initial: string | null; tz: string; today: string; onClose: () => void; onSave: (d: string, h: string) => void }) {
+  const [d, setD] = useState(initial ? dayOf(initial, tz) : today);
+  const [h, setH] = useState(initial ? timeOf(initial, tz) : '09:00');
+  return (
+    <Dialog title="Rappel" onClose={onClose} footer={<>
+      <button type="button" className="byk-btn" onClick={onClose}>Annuler</button>
+      <button type="button" className="byk-btn byk-btn--accent" disabled={!d || !h} onClick={() => { onSave(d, h); onClose(); }}>Enregistrer</button>
+    </>}>
+      <div className="byk-row">
+        <label className="byk-field"><span className="byk-field__label">Date</span><input type="date" className="byk-input" value={d} onChange={(e) => setD(e.target.value)} /></label>
+        <label className="byk-field"><span className="byk-field__label">Heure</span><input type="time" className="byk-input" value={h} onChange={(e) => setH(e.target.value)} /></label>
+      </div>
+      <p className="byk-hint">Fuseau : {tz}. Le rappel apparaît dans le centre de notifications ; une notification de l'appareil n'est possible que si tu l'as autorisée et que l'application est ouverte.</p>
+    </Dialog>
+  );
+}
+
+function RepeatDialog({ initial, onClose, onSave }: { initial: Recurrence | null; onClose: () => void; onSave: (r: Recurrence) => void }) {
+  const [n, setN] = useState(initial?.kind === 'custom' ? initial.interval : 2);
+  const [u, setU] = useState<RecurrenceUnit>(initial?.kind === 'custom' ? initial.unit : 'day');
+  return (
+    <Dialog title="Répétition personnalisée" onClose={onClose} footer={<>
+      <button type="button" className="byk-btn" onClick={onClose}>Annuler</button>
+      <button type="button" className="byk-btn byk-btn--accent" onClick={() => { onSave({ kind: 'custom', interval: Math.max(1, Math.floor(n) || 1), unit: u }); onClose(); }}>Enregistrer</button>
+    </>}>
+      <div className="byk-row">
+        <label className="byk-field"><span className="byk-field__label">Tous les</span><input type="number" min={1} max={365} className="byk-input" value={n} onChange={(e) => setN(Number(e.target.value))} /></label>
+        <label className="byk-field"><span className="byk-field__label">Unité</span>
+          <select className="byk-input" value={u} onChange={(e) => setU(e.target.value as RecurrenceUnit)}>
+            <option value="day">jours</option><option value="week">semaines</option><option value="month">mois</option><option value="year">ans</option>
+          </select></label>
+      </div>
+    </Dialog>
+  );
+}

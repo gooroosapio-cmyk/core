@@ -906,7 +906,7 @@ try {
   await page.goto(`${BASE}/profil`);
   await page.locator('.byk-pkpi').first().waitFor();
   const c_copy = await page.locator('.byk-copy').textContent();
-  check('Copyright : « Propulsé par gooroo · Patrick Dali » et « Version pilote »', /©\s*\d{4} BYAKUGAN/.test(c_copy) && c_copy.includes('Propulsé par gooroo · Patrick Dali') && c_copy.includes('Version pilote'), c_copy);
+  check('Copyright : « Propulsé par gooroo · Patrick Dali » et « Version pilote »', /©\s*\d{4} B\.I\.KUGAN/.test(c_copy) && c_copy.includes('Propulsé par gooroo · Patrick Dali') && c_copy.includes('Version pilote'), c_copy);
   await page.getByRole('button', { name: /^Poids :/ }).click();
   const c_line = await page.locator('.byk-mchart__line').first().getAttribute('d');
   check('Courbes arrondies (Bézier) dans les graphiques', /C/.test(c_line) && !/L/.test(c_line), c_line.slice(0, 60));
@@ -1020,7 +1020,7 @@ try {
     await p2.locator('.byk-dayhero').waitFor();
     check('Pro : pas d’ouverture avant 2 minutes', (await p2.getByRole('dialog').count()) === 0);
     await p2.clock.fastForward(121000);
-    await p2.getByRole('dialog', { name: 'Découvre BYAKUGAN Pro' }).waitFor({ timeout: 5000 });
+    await p2.getByRole('dialog', { name: 'Découvre B.I.KUGAN Pro' }).waitFor({ timeout: 5000 });
     check('Pro : ouverture automatique après 2 minutes', true);
     await p2.getByRole('button', { name: 'Plus tard' }).click();
     await p2.reload();

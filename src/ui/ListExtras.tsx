@@ -70,7 +70,7 @@ export function ListExtras({ tasks, onOpenTask }: { tasks: Task[]; onOpenTask: (
       )}
       {links && (
         <Dialog title="Liens et applications" onClose={() => setLinks(false)}>
-          <p className="byk-hint">Raccourcis vers les sites et applications des ressources liées aux tâches de la liste. Ils s'ouvrent hors de BYAKUGAN.</p>
+          <p className="byk-hint">Raccourcis vers les sites et applications des ressources liées aux tâches de la liste. Ils s'ouvrent hors de B.I.KUGAN.</p>
           <ul className="byk-plain byk-extras__linklist">{shortcuts.map((s) => (
             <li key={s.r.id + s.label}><a className="byk-result" href={s.url} target="_blank" rel="noopener noreferrer">
               <ResourceLogo r={s.r} size={28} /><span className="byk-result__body"><span className="byk-result__title">{s.r.name}</span><span className="byk-result__origin">{s.label} · {s.url.replace(/^https?:\/\//, '').slice(0, 48)}</span></span><Icon name="arrow-right" size={16} />

@@ -33,8 +33,8 @@ export function PremiumOffer({ onLater, compact }: { onLater?: () => void; compa
     <div className={`byk-pro ${compact ? 'is-compact' : ''}`}>
       <div className="byk-pro__hero">
         <img className="byk-pro__scene" src="/art/pro-hero.webp" alt="" width="1600" height="628" decoding="async" />
-        <div className="byk-pro__ticket" aria-hidden><Icon name="crown" size={22} /><span>BYAKUGAN</span><em>Pro</em></div>
-        <h2 className="byk-pro__title">BYAKUGAN <em>Pro</em></h2>
+        <div className="byk-pro__ticket" aria-hidden><Icon name="crown" size={22} /><span>B.I.KUGAN</span><em>Pro</em></div>
+        <h2 className="byk-pro__title">B.I.KUGAN <em>Pro</em></h2>
         <p className="byk-pro__lead">Va plus loin dans ton organisation, tes savoirs et tes finances.</p>
       </div>
       <div className="byk-pro__plans" role="radiogroup" aria-label="Formule">
@@ -99,5 +99,5 @@ export function PremiumPrompt() {
     return () => clearTimeout(t);
   }, []);
   if (!open) return null;
-  return <Dialog title="Découvre BYAKUGAN Pro" onClose={() => setOpen(false)}><PremiumOffer compact onLater={() => setOpen(false)} /></Dialog>;
+  return <Dialog title="Découvre B.I.KUGAN Pro" onClose={() => setOpen(false)}><PremiumOffer compact onLater={() => setOpen(false)} /></Dialog>;
 }

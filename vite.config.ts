@@ -25,8 +25,8 @@ export default defineConfig({
       injectManifest: { globPatterns: ['**/*.{js,css,html,woff2,png,svg,webp}'] },
       manifest: {
         id: '/',
-        name: 'BYAKUGAN',
-        short_name: 'Byakugan',
+        name: 'B.I.KUGAN',
+        short_name: 'B.I.KUGAN',
         description: 'Think. Act. Remember. Evolve.',
         lang: 'fr',
         start_url: '/',

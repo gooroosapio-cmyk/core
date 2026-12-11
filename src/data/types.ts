@@ -1,4 +1,4 @@
-/** Modèle de données BYAKUGAN V2 — Phases 1 et 2 (moteur de tâches). */
+/** Modèle de données B.I.KUGAN V2 — Phases 1 et 2 (moteur de tâches). */
 
 export type TaskStatus = 'todo' | 'done' | 'cancelled' | 'archived';
 

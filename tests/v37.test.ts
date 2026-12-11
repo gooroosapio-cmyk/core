@@ -90,7 +90,7 @@ describe('Rapport et annotations', () => {
     expect(r.summary.journalPages).toBe(1);
     const js = reportJson(r, '3.7.0');
     expect(js.schema).toBe('byakugan-report/1');
-    expect(reportMarkdown(r)).toContain('# Rapport BYAKUGAN');
+    expect(reportMarkdown(r)).toContain('# Rapport B.I.KUGAN');
     if (b) { expect(r.journal[0].annotations[0].note).toBe('à refaire'); expect(reportMarkdown(r)).toContain('belle journée'); }
   });
 

@@ -9,7 +9,7 @@ export type IconName =
   | 'quote' | 'offline' | 'evolution' | 'attachment' | 'atlas' | 'brain' | 'graph' | 'source' | 'play' | 'pause' | 'target' | 'vision' | 'wallet' | 'business' | 'source' | 'lock' | 'sync' | 'dashboard' | 'fold' | 'unfold' | 'list' | 'overdue' | 'body' | 'globe' | 'coins' | 'savoirs' | 'tracker' | 'journal' | 'planner' | 'flame' | 'images' | 'user' | 'bank' | 'phone' | 'cash' | 'home' | 'handshake' | 'debt' | 'crown' | 'mail' | 'receipt'
   | 'note' | 'vault' | 'idcard' | 'passport' | 'file' | 'car' | 'chart' | 'gem' | 'expand' | 'shrink' | 'report' | 'shield' | 'land' | 'device';
 
-/** Icône du jeu BYAKUGAN (sprite SVG injecté une fois). */
+/** Icône du jeu B.I.KUGAN (sprite SVG injecté une fois). */
 export function Icon({ name, size = 24, label, className }: { name: IconName; size?: number; label?: string; className?: string }) {
   return (
     <svg className={`byk-icon ${className ?? ''}`} width={size} height={size} aria-hidden={label ? undefined : true} role={label ? 'img' : undefined} aria-label={label} focusable="false">

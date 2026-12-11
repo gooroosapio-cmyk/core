@@ -94,16 +94,16 @@ export type Report = ReturnType<typeof buildReport>;
 export function reportJson(r: Report, appVersion: string) {
   return {
     schema: 'byakugan-report/1',
-    generator: `BYAKUGAN ${appVersion}`,
+    generator: `B.I.KUGAN ${appVersion}`,
     generatedAt: new Date().toISOString(),
-    readme: 'Export personnel BYAKUGAN sur une période. Dates AAAA-MM-JJ. tasksDone = tâches terminées dans la période ; habits.ratePct = jours tenus / jours programmés ; journal = pages de journal (texte brut) ; finance (facultatif) = montants par devise. Les documents du coffre ne sont jamais exportés ici.',
+    readme: 'Export personnel B.I.KUGAN sur une période. Dates AAAA-MM-JJ. tasksDone = tâches terminées dans la période ; habits.ratePct = jours tenus / jours programmés ; journal = pages de journal (texte brut) ; finance (facultatif) = montants par devise. Les documents du coffre ne sont jamais exportés ici.',
     ...r,
   };
 }
 
 const esc = (s: string) => s.replace(/\n+/g, ' ').trim();
 export function reportMarkdown(r: Report): string {
-  const L: string[] = [`# Rapport BYAKUGAN — ${r.period.from} → ${r.period.to}`, ''];
+  const L: string[] = [`# Rapport B.I.KUGAN — ${r.period.from} → ${r.period.to}`, ''];
   const s = r.summary;
   L.push('## Synthèse', `- Tâches terminées : ${s.tasksDone}`, `- Tâches créées : ${s.tasksCreated}`, `- Ouvertes : ${s.tasksOpen} (dont ${s.tasksOverdue} en retard)`, `- Objectifs actifs : ${s.goalsActive}`, `- Pages de journal : ${s.journalPages}`, `- Série en cours : ${s.streak.current} j (record ${s.streak.best} j)`, '');
   if (r.tasksDone.length) { L.push('## Tâches terminées'); for (const t of r.tasksDone) L.push(`- ${t.completedAt} · ${esc(t.title)}${t.list ? ` _(${t.list})_` : ''}`); L.push(''); }

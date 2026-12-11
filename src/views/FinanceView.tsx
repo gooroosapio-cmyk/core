@@ -110,7 +110,7 @@ function Overview({ d, open, goto }: { d: Data; open: Open; goto: (t: Tab) => vo
         {w.accountsWithoutBalance > 0 && <p className="byk-fin-hero__warn">{w.accountsWithoutBalance} compte(s) sans solde : fais le point pour les inclure.</p>}
       </section>
 
-      {nothing && <EmptyState title="Commence par tes comptes">Ajoute tes comptes (banque, mobile money, espèces…), puis fais le point chaque semaine : BYAKUGAN déduit tes dépenses de l’évolution des soldes.</EmptyState>}
+      {nothing && <EmptyState title="Commence par tes comptes">Ajoute tes comptes (banque, mobile money, espèces…), puis fais le point chaque semaine : B.I.KUGAN déduit tes dépenses de l’évolution des soldes.</EmptyState>}
 
       <section className="byk-fin__sec" aria-labelledby="fin-acc">
         <div className="byk-fin__sechead"><h2 id="fin-acc" className="byk-fin__h">Mes comptes</h2><button type="button" className="byk-link" onClick={() => goto('comptes')}>Tout voir</button></div>

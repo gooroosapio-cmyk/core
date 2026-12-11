@@ -111,7 +111,7 @@ export async function exportCsv() {
 /** Vérifie une sauvegarde sans rien écrire. */
 export function parseBackup(text: string): Backup {
   const b = JSON.parse(text) as Backup;
-  if (b?.format !== BACKUP_FORMAT || !b.data || !Array.isArray(b.data.tasks) || !Array.isArray(b.data.lists)) throw new Error("Ce fichier n'est pas une sauvegarde BYAKUGAN V2.");
+  if (b?.format !== BACKUP_FORMAT || !b.data || !Array.isArray(b.data.tasks) || !Array.isArray(b.data.lists)) throw new Error("Ce fichier n'est pas une sauvegarde B.I.KUGAN V2.");
   return b;
 }
 

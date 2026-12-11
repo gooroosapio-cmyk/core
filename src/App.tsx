@@ -409,7 +409,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
         <li><NavLink to="/corbeille" className="byk-footlink" title="Corbeille"><Icon name="trash" size={18} /><span>Corbeille</span></NavLink></li>
         <li><NavLink to="/parametres" className="byk-footlink" title="Paramètres"><Icon name="settings" size={18} /><span>Paramètres</span></NavLink></li>
       </ul>
-      <p className="byk-copy"><span>© {COPY_YEAR} BYAKUGAN · <b>Version pilote</b> {__APP_VERSION__}</span><span>Propulsé par gooroo · Patrick Dali</span></p>
+      <p className="byk-copy"><span>© {COPY_YEAR} B.I.KUGAN · <b>Version pilote</b> {__APP_VERSION__}</span><span>Propulsé par gooroo · Patrick Dali</span></p>
       <ListDialogs dialog={dialog} setDialog={setDialog} onCreated={(l) => nav(viewPath.list(l.id))} />
     </nav>
   );
@@ -430,7 +430,7 @@ function useReminderWatcher() {
     const due = tasks.filter((t) => t.status === 'todo' && !t.deletedAt && t.reminderAt && t.reminderAt <= iso && t.reminderSeenAt !== t.reminderAt);
     for (const t of due) {
       void A.updateTask(t.id, { reminderSeenAt: t.reminderAt });
-      const body = t.dueDate ? `Échéance : ${t.dueDate}` : 'Rappel BYAKUGAN';
+      const body = t.dueDate ? `Échéance : ${t.dueDate}` : 'Rappel B.I.KUGAN';
       navigator.serviceWorker?.getRegistration().then((reg) => {
         if (reg) return reg.showNotification(t.title, { body, tag: `r-${t.id}`, data: { url: `/?t=${t.id}` }, icon: '/icons/icon-192.png' });
         new Notification(t.title, { body, tag: `r-${t.id}` });

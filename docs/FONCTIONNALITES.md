@@ -1,5 +1,9 @@
 # Fonctionnalités, limites et suite
 
+## v3.7.2
+
+- L’application est renommée B.I.KUGAN dans tout ce qui s’affiche (onglet, application installée, accueil, rapport, offre Pro, copyright). Les identifiants techniques (base locale `byakugan-v2`, format de sauvegarde, schéma du rapport JSON) ne changent pas, pour que les données et sauvegardes existantes restent lisibles.
+
 ## v3.7.1
 
 - Nouveau logo B.I.KUGAN (œil-cible et nom, B et I en or) : l’encre suit le thème, sombre sur les thèmes clairs, blanc cassé sur les thèmes sombres. Barre latérale, accueil, connexion, rapport, favicon et icônes PWA mis à jour. Fichiers source : `public/brand/logo-horizontal.svg` (thèmes clairs) et `logo-horizontal-dark.svg` (thèmes sombres).

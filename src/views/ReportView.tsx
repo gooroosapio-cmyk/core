@@ -71,7 +71,7 @@ export function ReportView() {
       <div className="byk-page" tabIndex={0} role="region" aria-label="Aperçu du rapport"><article className="byk-doc">
         <header className="byk-doc__head">
           <BrandLogo height={36} />
-          <div><h2>Rapport BYAKUGAN</h2><p>{longDay(range.from)} → {longDay(range.to)} · {r.period.days} jours</p></div>
+          <div><h2>Rapport B.I.KUGAN</h2><p>{longDay(range.from)} → {longDay(range.to)} · {r.period.days} jours</p></div>
         </header>
         <section className="byk-doc__kpis" aria-label="Synthèse">
           {[['Tâches terminées', sm.tasksDone], ['Créées', sm.tasksCreated], ['Ouvertes', sm.tasksOpen], ['En retard', sm.tasksOverdue], ['Objectifs actifs', sm.goalsActive], ['Pages de journal', sm.journalPages], ['Série', `${sm.streak.current} j`], ['Record', `${sm.streak.best} j`]].map(([l, v]) => (
@@ -86,7 +86,7 @@ export function ReportView() {
         <Sec title="Journal" n={r.journal.length}>{r.journal.map((j, i) => <li key={i} className="byk-doc__entry"><time>{j.date}</time><strong>{j.title || j.journal}</strong>{j.text && <p>{j.text.slice(0, 600)}{j.text.length > 600 ? '…' : ''}</p>}</li>)}</Sec>
         <Sec title="Savoirs" n={r.knowledge.length}>{r.knowledge.map((k, i) => <li key={i}><strong>{k.title}</strong>{k.category && <small> · {k.category}</small>}</li>)}</Sec>
         {r.finance && <Sec title="Finances" n={1}><li>Patrimoine estimé : {r.finance.netWorth.map((m) => `${m.amount.toLocaleString('fr-FR')} ${m.currency}`).join(' · ') || '—'}</li><li>Dépenses estimées : {r.finance.spending.map((m) => `${m.amount.toLocaleString('fr-FR')} ${m.currency}`).join(' · ') || '—'}</li><li><small>{r.finance.note}</small></li></Sec>}
-        <footer className="byk-doc__foot">Généré le {new Date().toLocaleString('fr-FR')} · BYAKUGAN {__APP_VERSION__}</footer>
+        <footer className="byk-doc__foot">Généré le {new Date().toLocaleString('fr-FR')} · B.I.KUGAN {__APP_VERSION__}</footer>
       </article></div>
     </div>
   );

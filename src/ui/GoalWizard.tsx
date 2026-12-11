@@ -127,7 +127,7 @@ export function GoalWizard({ goal, today, onClose, onSaved }: { goal?: Goal; tod
               ? <p><Icon name="check" size={18} /> Tous les critères SMART sont renseignés.</p>
               : <><p>Critères à compléter (tu peux aussi enregistrer un brouillon) :</p>
                 <ul>{STEPS.filter((k) => !check.ok[k]).map((k) => <li key={k}><strong>{k}</strong> — {SMART_NAMES[k]} : {check.missing[k].join(', ')}</li>)}</ul></>}
-            <p className="byk-hint">BYAKUGAN vérifie que les champs sont remplis ; il ne peut pas garantir que l'objectif est réellement atteignable.</p>
+            <p className="byk-hint">B.I.KUGAN vérifie que les champs sont remplis ; il ne peut pas garantir que l'objectif est réellement atteignable.</p>
           </div>
         </>}
         <button type="submit" hidden aria-hidden tabIndex={-1} />

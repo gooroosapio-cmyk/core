@@ -96,7 +96,7 @@ export function DashboardView() {
   return (
     <div className="byk-view">
       <header className="byk-viewhead byk-dash__head">
-        <Sprig className="byk-sprig byk-dash__sprig" />
+        <Sun className="byk-sun byk-dash__sun" />
         <p className="byk-dash__date">{longDay(today)}</p>
         <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Tableau de bord</span></h1>
         <p className="byk-dash__hello">{hello} <span className="byk-doodle" aria-hidden>✶</span> voici ta page du jour, en un coup d'œil.</p>
@@ -298,18 +298,36 @@ export function Flourish() {
   );
 }
 
-/** Brin de lavande stylisé. */
-export function Sprig({ className }: { className?: string }) {
+/** Soleil décoratif : cœur en dégradé, anneaux, rayons longs et courts qui tournent lentement, halo qui respire. */
+export function Sun({ className }: { className?: string }) {
+  const rays = Array.from({ length: 16 }, (_, i) => i);
   return (
-    <svg className={className} width="64" height="88" viewBox="0 0 64 88" aria-hidden focusable="false">
-      <path d="M30 86C32 60 34 36 40 6" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" />
-      <path d="M33 60c-8-4-14-12-16-20M35 48c8-4 13-11 14-19" stroke="currentColor" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity=".7" />
-      {[10, 17, 24, 31, 38].map((yy, i) => (
-        <g key={yy} fill="currentColor" opacity={0.9 - i * 0.08}>
-          <ellipse cx={39 - i * 0.6 - 3} cy={yy} rx="2.6" ry="4" transform={`rotate(-25 ${36 - i * 0.6} ${yy})`} />
-          <ellipse cx={39 - i * 0.6 + 3} cy={yy + 2} rx="2.6" ry="4" transform={`rotate(25 ${42 - i * 0.6} ${yy + 2})`} />
-        </g>
-      ))}
+    <svg className={className} width="92" height="92" viewBox="0 0 100 100" aria-hidden focusable="false">
+      <defs>
+        <radialGradient id="byk-sun-core" cx="42%" cy="38%" r="65%">
+          <stop offset="0" className="byk-sun__c0" />
+          <stop offset=".65" className="byk-sun__c1" />
+          <stop offset="1" className="byk-sun__c2" />
+        </radialGradient>
+        <radialGradient id="byk-sun-glow" cx="50%" cy="50%" r="50%">
+          <stop offset=".45" className="byk-sun__g0" />
+          <stop offset="1" className="byk-sun__g1" />
+        </radialGradient>
+      </defs>
+      <circle className="byk-sun__glow" cx="50" cy="50" r="48" fill="url(#byk-sun-glow)" />
+      <g className="byk-sun__rays">
+        {rays.map((i) => {
+          const long = i % 2 === 0;
+          return <path key={i} className={long ? 'byk-sun__ray' : 'byk-sun__ray is-short'} d={long ? 'M50 4 L53 17 Q50 19 47 17 Z' : 'M50 10 L52 19 Q50 20.5 48 19 Z'} transform={`rotate(${i * 22.5} 50 50)`} />;
+        })}
+      </g>
+      <circle className="byk-sun__ring" cx="50" cy="50" r="27" />
+      <circle cx="50" cy="50" r="23" fill="url(#byk-sun-core)" className="byk-sun__core" />
+      <circle className="byk-sun__ring is-in" cx="50" cy="50" r="17" />
+      <path className="byk-sun__shine" d="M38 42 A14 14 0 0 1 48 34" />
+      <g className="byk-sun__dots">
+        <circle cx="58" cy="44" r="1.4" /><circle cx="44" cy="58" r="1.1" /><circle cx="60" cy="58" r="0.9" />
+      </g>
     </svg>
   );
 }

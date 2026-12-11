@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Scenery } from '../ui/Scenery';
 import { Dialog, Icon, toast, type IconName } from '../ui/primitives';
 
 /**
@@ -33,7 +32,7 @@ export function PremiumOffer({ onLater, compact }: { onLater?: () => void; compa
   return (
     <div className={`byk-pro ${compact ? 'is-compact' : ''}`}>
       <div className="byk-pro__hero">
-        <Scenery className="byk-pro__scene" />
+        <img className="byk-pro__scene" src="/art/pro-hero.webp" alt="" width="1600" height="628" decoding="async" />
         <div className="byk-pro__ticket" aria-hidden><Icon name="crown" size={22} /><span>BYAKUGAN</span><em>Pro</em></div>
         <h2 className="byk-pro__title">BYAKUGAN <em>Pro</em></h2>
         <p className="byk-pro__lead">Va plus loin dans ton organisation, tes savoirs et tes finances.</p>

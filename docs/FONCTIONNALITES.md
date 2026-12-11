@@ -1,5 +1,10 @@
 # Fonctionnalités, limites et suite
 
+## v3.6.1
+
+- **Offre Pro** : nouvelle illustration (carnet, horloge, aquarelle) en fond de la vignette, assombrie en thème sombre.
+- **Tableau de bord** : le brin de lavande est remplacé par un soleil détaillé (dégradé, anneaux, rayons) qui tourne lentement avec un halo qui respire ; immobile si « réduire les animations » est activé.
+
 ## Disponible (v3.6.0 — version pilote)
 
 - **Ressources financières** (Ressources › Ressources financières, `/ressources/finances`), sur cet appareil :

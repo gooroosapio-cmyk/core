@@ -22,7 +22,7 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['favicon.png', 'icons/apple-touch-icon.png'],
-      injectManifest: { globPatterns: ['**/*.{js,css,html,woff2,png,svg}'] },
+      injectManifest: { globPatterns: ['**/*.{js,css,html,woff2,png,svg,webp}'] },
       manifest: {
         id: '/',
         name: 'BYAKUGAN',

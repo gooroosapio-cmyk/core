@@ -3,9 +3,9 @@ import { dueState, type DueState } from './review';
 import { normalize } from './views';
 
 export const DOMAINS: { key: Exclude<AtlasDomain, ''>; label: string; hint: string; categories: string[] }[] = [
-  { key: 'human', label: 'ATLAS HUMAN', hint: "Compréhension de l'être humain", categories: ['Psychologie', 'Neurosciences', 'Cognition', 'Philosophie', 'Communication', 'Comportement', 'Santé'] },
-  { key: 'world', label: 'ATLAS WORLD', hint: 'Compréhension du monde', categories: ['Sciences', 'Histoire', 'Géopolitique', 'Technologie', 'Intelligence artificielle', 'Société'] },
-  { key: 'value', label: 'ATLAS VALUE', hint: 'Compréhension de la création de valeur', categories: ['Finance', 'Économie', 'Entrepreneuriat', 'Trading', 'Investissement', 'Stratégie', 'Gestion'] },
+  { key: 'human', label: 'HUMAN', hint: "Compréhension de l'être humain", categories: ['Psychologie', 'Neurosciences', 'Cognition', 'Philosophie', 'Communication', 'Comportement', 'Santé'] },
+  { key: 'world', label: 'WORLD', hint: 'Compréhension du monde', categories: ['Sciences', 'Histoire', 'Géopolitique', 'Technologie', 'Intelligence artificielle', 'Société'] },
+  { key: 'value', label: 'VALUE', hint: 'Compréhension de la création de valeur', categories: ['Finance', 'Économie', 'Entrepreneuriat', 'Trading', 'Investissement', 'Stratégie', 'Gestion'] },
 ];
 export const DOMAIN_LABEL: Record<AtlasDomain, string> = { '': 'À classer', human: 'HUMAN', world: 'WORLD', value: 'VALUE' };
 

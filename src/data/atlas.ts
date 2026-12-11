@@ -90,7 +90,7 @@ export const isReviewTask = (t: Pick<Task, 'id'>) => t.id.startsWith('review-');
 /** Ajoute (ou met à jour) une action unique « Réviser N connaissances » à Ma journée. Les révisions n'encombrent pas les listes. */
 export const addReviewToMyDay = (today: string, count: number) => saving(async () => {
   const id = reviewTaskId(today);
-  const title = `Réviser ${count} connaissance${count > 1 ? 's' : ''} ATLAS`;
+  const title = `Réviser ${count} connaissance${count > 1 ? 's' : ''}`;
   await db.transaction('rw', db.tasks, db.days, async () => {
     const t = await db.tasks.get(id);
     const now = nowIso();

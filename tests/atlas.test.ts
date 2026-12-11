@@ -89,7 +89,7 @@ describe('Test E — calendrier de révision', () => {
     await K.addReviewToMyDay(D, 3);
     await K.addReviewToMyDay(D, 4);
     const t = (await db.tasks.get(K.reviewTaskId(D)))!;
-    expect(t.title).toBe('Réviser 4 connaissances ATLAS');
+    expect(t.title).toBe('Réviser 4 connaissances');
     expect(await db.days.where('date').equals(D).count()).toBe(1);
   });
 });

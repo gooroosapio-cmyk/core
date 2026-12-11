@@ -59,7 +59,7 @@ export function AtlasView() {
       <header className="byk-viewhead">
         <div className="byk-viewhead__row">
           <div>
-            <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">ATLAS</span></h1>
+            <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Connaissances</span></h1>
             <p className="byk-viewhead__date">Bibliothèque des connaissances · {count('all')} fiche{count('all') > 1 ? 's' : ''}</p>
           </div>
           <div className="byk-viewhead__tools">
@@ -68,7 +68,7 @@ export function AtlasView() {
         </div>
       </header>
       <div className="byk-page">
-        <div className="byk-tabs" role="tablist" aria-label="Domaine ATLAS">
+        <div className="byk-tabs" role="tablist" aria-label="Domaine">
           {(['all', ...DOMAINS.map((d) => d.key), ''] as (AtlasDomain | 'all')[]).map((d) => (
             <button key={d || 'none'} type="button" role="tab" aria-selected={f.domain === d} className={`byk-tabbtn ${f.domain === d ? 'is-on' : ''}`} onClick={() => set({ domain: d, category: '' })}>
               {d === 'all' ? 'Tout' : DOMAIN_LABEL[d]} <span className="byk-count">{count(d)}</span>
@@ -77,7 +77,7 @@ export function AtlasView() {
         </div>
         {f.domain !== 'all' && f.domain && <p className="byk-hint">{DOMAINS.find((d) => d.key === f.domain)!.hint}</p>}
         <div className="byk-searchbox"><Icon name="search" size={20} />
-          <input type="search" className="byk-input" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Chercher dans ATLAS" aria-label="Chercher dans ATLAS" /></div>
+          <input type="search" className="byk-input" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Chercher dans les connaissances" aria-label="Chercher dans les connaissances" /></div>
         <div className="byk-filters">
           <select className="byk-input" aria-label="Catégorie" value={f.category} onChange={(e) => set({ category: e.target.value })}>
             <option value="">Toutes catégories</option>{categoriesFor(f.domain === 'all' ? '' : f.domain, items).map((c) => <option key={c}>{c}</option>)}</select>
@@ -101,10 +101,10 @@ export function AtlasView() {
             {items.length ? 'Modifie les filtres.' : 'Crée une fiche ci-dessous, ou transforme une note utile depuis la fiche d’une tâche.'}
           </EmptyState>
         )}
-        <ul className="byk-plain">{shown.map((k) => <KnowledgeRow key={k.id} k={k} today={today} onOpen={() => nav(`/atlas/${k.id}`)} />)}</ul>
+        <ul className="byk-plain">{shown.map((k) => <KnowledgeRow key={k.id} k={k} today={today} onOpen={() => nav(`/connaissances/${k.id}`)} />)}</ul>
       </div>
       <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => setCreating(true)}><Icon name="plus" size={20} />Nouvelle connaissance</button></div>
-      {creating && <KnowledgeDialog heading="Nouvelle connaissance" initial={{ title: '', domain: f.domain === 'all' ? '' : f.domain, category: f.category }} onClose={() => setCreating(false)} onCreated={(k) => nav(`/atlas/${k.id}`)} />}
+      {creating && <KnowledgeDialog heading="Nouvelle connaissance" initial={{ title: '', domain: f.domain === 'all' ? '' : f.domain, category: f.category }} onClose={() => setCreating(false)} onCreated={(k) => nav(`/connaissances/${k.id}`)} />}
     </div>
   );
 }

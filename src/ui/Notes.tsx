@@ -59,8 +59,8 @@ export function NotesSection({ taskId }: { taskId: string }) {
               {n.body && <span className="byk-noterow__preview">{preview(n)}</span>}
             </button>
             {kOf(n.id).map((k) => (
-              <button key={k.id} type="button" className="byk-kbadge" title={`Connaissance issue de cette note : ${k.title}`} aria-label={`Ouvrir la connaissance « ${k.title} »`} onClick={() => nav(`/atlas/${k.id}`)}>
-                <Icon name="atlas" size={16} /><span>ATLAS</span>
+              <button key={k.id} type="button" className="byk-kbadge" title={`Connaissance issue de cette note : ${k.title}`} aria-label={`Ouvrir la connaissance « ${k.title} »`} onClick={() => nav(`/connaissances/${k.id}`)}>
+                <Icon name="atlas" size={16} /><span>Connaissance</span>
               </button>
             ))}
             <Menu label={`Actions pour la note « ${n.title || 'sans titre'} »`} items={[

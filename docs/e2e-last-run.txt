@@ -85,9 +85,11 @@
 ✓ Indicateur cliquable → vue En retard
 ✓ Vue Récurrentes accessible depuis la navigation
 ✓ Espaces en boutons circulaires 2 × 2
+✓ Ancienne adresse /atlas → /connaissances
+✓ Navigation : « Connaissances » remplace ATLAS
 ✓ Filtres compacts — 30 px
 ✓ axe tableau de bord 412
 ✓ axe navigation 412
 ✓ Aucune erreur console
 
-91/91 vérifications réussies
+93/93 vérifications réussies

@@ -178,7 +178,7 @@ try {
   await page.getByRole('button', { name: /Actions pour la note « Règle des 50\/30\/20 »/ }).click();
   await page.getByRole('menuitem', { name: 'Transformer en connaissance…' }).click();
   const kd = page.getByRole('dialog', { name: 'Transformer en connaissance' });
-  await kd.getByRole('combobox', { name: 'Domaine ATLAS' }).selectOption('value');
+  await kd.getByRole('combobox', { name: 'Domaine' }).selectOption('value');
   await kd.getByRole('combobox', { name: 'Catégorie' }).fill('Gestion');
   await kd.getByRole('textbox', { name: 'Définition' }).fill('Répartition simple du revenu net : 50 % besoins, 30 % envies, 20 % épargne.');
   await kd.getByRole('textbox', { name: 'Question de rappel actif' }).fill('Quelle est la répartition de la règle 50/30/20 ?');
@@ -192,7 +192,7 @@ try {
   check('Connaissance associée visible dans la fiche de la tâche', await page.locator('.byk-detail').getByText('Règle des 50/30/20').count() > 0);
 
   // bibliothèque et fiche
-  await page.goto(`${BASE}/atlas`);
+  await page.goto(`${BASE}/connaissances`);
   await page.getByRole('button', { name: /Règle des 50\/30\/20/ }).waitFor();
   check('ATLAS : fiche listée (domaine VALUE, révision due aujourd’hui)', /J\+1 · aujourd'hui/.test(await page.locator('.byk-rbadge').first().textContent()));
   await page.screenshot({ path: `${SHOTS}/1280-atlas.png` });
@@ -219,14 +219,14 @@ try {
   check('Maîtrisé → étape validée et prochaine date proposée', true);
   await page.getByRole('button', { name: 'Terminer' }).click();
   await page.getByText('Session terminée').waitFor();
-  await page.goto(`${BASE}/atlas`);
+  await page.goto(`${BASE}/connaissances`);
   check('Après révision : prochaine étape J+3', /^J\+3/.test(await page.locator('.byk-rbadge').first().textContent()));
   await page.screenshot({ path: `${SHOTS}/412-atlas.png` });
 
   // recherche globale
   await page.goto(`${BASE}/recherche`);
   await page.getByRole('searchbox', { name: 'Rechercher' }).fill('epargne');
-  await page.getByText('Connaissance · ATLAS · Gestion').waitFor({ timeout: 5000 }).then(() => check('Recherche : la connaissance est trouvée', true), () => check('Recherche : la connaissance est trouvée', false));
+  await page.getByText('Connaissance · Connaissances · Gestion').waitFor({ timeout: 5000 }).then(() => check('Recherche : la connaissance est trouvée', true), () => check('Recherche : la connaissance est trouvée', false));
 
   // ================= Phase 4 : objectifs SMART (Test C) =================
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -514,6 +514,9 @@ try {
   check('Espaces en boutons circulaires 2 × 2', (await page.locator('.byk-mods .byk-mod__circle').count()) === 4);
   await page.screenshot({ path: `${SHOTS}/1280-navigation.png`, clip: { x: 0, y: 0, width: 330, height: 800 } });
   await page.goto(`${BASE}/atlas`);
+  await page.waitForURL(/\/connaissances$/);
+  check('Ancienne adresse /atlas → /connaissances', true);
+  check('Navigation : « Connaissances » remplace ATLAS', (await page.locator('.byk-mods').getByText('Connaissances').count()) === 1 && (await page.locator('.byk-sidebar').getByText('ATLAS').count()) === 0);
   await page.locator('.byk-tabbtn').first().waitFor();
   const tabH = await page.locator('.byk-tabbtn').first().evaluate((el) => el.getBoundingClientRect().height);
   check('Filtres compacts', tabH <= 34, `${Math.round(tabH)} px`);

@@ -454,7 +454,7 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 .byk-attach__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px dashed var(--line); }
 .byk-kbadge { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px; margin-right: 4px; border: 1px solid var(--accent); border-radius: 16px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11px; font-weight: 700; letter-spacing: .08em; }
 
-/* ---------- ATLAS ---------- */
+/* ---------- Connaissances (module ATLAS) ---------- */
 .byk-nav--atlas { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 .byk-wide { width: 100%; }
 .byk-mb { margin-bottom: 8px; }
@@ -959,3 +959,6 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 .byk-tile__count { padding-left: 2px; }
 .byk-mod { gap: 6px; padding-right: 6px; font-size: 13px; }
 .byk-mod__circle { width: 38px; height: 38px; }
+.byk-mod { gap: 5px; padding: 2px 4px 2px 2px; font-size: 12.5px; letter-spacing: -.005em; }
+.byk-mod__circle { width: 34px; height: 34px; }
+.byk-mod__circle svg { width: 18px; height: 18px; }

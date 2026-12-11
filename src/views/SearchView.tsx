@@ -41,7 +41,7 @@ export function SearchView() {
         <ul className="byk-plain byk-results">
           {hits.map((h) => (
             <li key={`${h.kind}:${h.id}`}>
-              <button type="button" className="byk-result" onClick={() => (h.kind === 'list' ? nav(viewPath.list(h.id)) : h.kind === 'knowledge' ? nav(`/atlas/${h.id}`) : h.kind === 'goal' ? nav(`/objectifs/${h.id}`) : h.kind === 'resource' ? nav(`/ressources/${h.id}`) : open(h.taskId!))}>
+              <button type="button" className="byk-result" onClick={() => (h.kind === 'list' ? nav(viewPath.list(h.id)) : h.kind === 'knowledge' ? nav(`/connaissances/${h.id}`) : h.kind === 'goal' ? nav(`/objectifs/${h.id}`) : h.kind === 'resource' ? nav(`/ressources/${h.id}`) : open(h.taskId!))}>
                 <Icon name={KIND[h.kind].icon} size={20} />
                 <span className="byk-result__body">
                   <span className="byk-result__title">{h.title}{h.archived && <span className="byk-tag">archivé</span>}</span>

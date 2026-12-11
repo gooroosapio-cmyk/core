@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import * as A from './data/actions';
 import { useDays, useGroups, useLists, useNow, useSaveState, useSettings, useTasks, useToday } from './data/hooks';
 import { SYSTEM_LIST_ID, type TaskList } from './data/types';
@@ -30,6 +30,9 @@ const ResourcesView = lazy(() => import('./views/ResourcesView').then((m) => ({ 
 const ResourceView = lazy(() => import('./views/ResourceView').then((m) => ({ default: m.ResourceView })));
 const DashboardView = lazy(() => import('./views/DashboardView').then((m) => ({ default: m.DashboardView })));
 const NotificationsView = lazy(() => import('./views/NotificationsView').then((m) => ({ default: m.NotificationsView })));
+
+/** Anciennes adresses /atlas/:id (favoris, notifications) → /connaissances/:id. */
+function LegacyKnowledge() { const { id } = useParams(); return <Navigate to={`/connaissances/${id ?? ''}`} replace />; }
 
 export type Layout = 'narrow' | 'medium' | 'wide';
 const layoutOf = (w: number): Layout => (w < 600 ? 'narrow' : w < 1000 ? 'medium' : 'wide');
@@ -89,8 +92,10 @@ export function App() {
             <Route path="/objectifs/:id" element={<GoalView />} />
             <Route path="/ressources" element={<ResourcesView />} />
             <Route path="/ressources/:id" element={<ResourceView />} />
-            <Route path="/atlas" element={<AtlasView />} />
-            <Route path="/atlas/:id" element={<KnowledgeView />} />
+            <Route path="/connaissances" element={<AtlasView />} />
+            <Route path="/connaissances/:id" element={<KnowledgeView />} />
+            <Route path="/atlas" element={<Navigate to="/connaissances" replace />} />
+            <Route path="/atlas/:id" element={<LegacyKnowledge />} />
             <Route path="/reviser" element={<ReviewView />} />
             <Route path="/recherche" element={<SearchView />} />
             <Route path="/historique" element={<HistoryView />} />
@@ -240,7 +245,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const MODULES: { to: string; label: string; icon: IconName; tone: string; count: number; badge?: number; badgeTitle?: string }[] = [
     { to: '/objectifs', label: 'Objectifs', icon: 'target', tone: 'lavande', count: goalsCount },
     { to: '/ressources', label: 'Ressources', icon: 'wallet', tone: 'lin', count: resCount, badge: renewSoon, badgeTitle: 'Renouvellements dans les 7 jours' },
-    { to: '/atlas', label: 'ATLAS', icon: 'atlas', tone: 'sauge', count: knowledgeCount },
+    { to: '/connaissances', label: 'Connaissances', icon: 'atlas', tone: 'sauge', count: knowledgeCount },
     { to: '/reviser', label: 'Réviser', icon: 'brain', tone: 'rose', count: 0, badge: reviewDue, badgeTitle: 'Révisions dues' },
   ];
 

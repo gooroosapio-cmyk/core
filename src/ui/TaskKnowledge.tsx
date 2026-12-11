@@ -30,7 +30,7 @@ export function TaskKnowledge({ task }: { task: Task }) {
       </div>
       <ul className="byk-plain">{linked.map((k) => (
         <li key={k.id} className="byk-history__row">
-          <button type="button" className="byk-result" onClick={() => nav(`/atlas/${k.id}`)}>
+          <button type="button" className="byk-result" onClick={() => nav(`/connaissances/${k.id}`)}>
             <Icon name="atlas" size={18} />
             <span className="byk-result__body"><span className="byk-result__title">{k.title}</span>
               <span className="byk-result__origin">{DOMAIN_LABEL[k.domain]}{k.category ? ` · ${k.category}` : ''} · <ReviewBadge k={k} today={today} /></span></span>
@@ -44,7 +44,7 @@ export function TaskKnowledge({ task }: { task: Task }) {
           {linkable.map((k) => <option key={k.id} value={k.id}>{k.title}</option>)}
         </select>
       )}
-      {!linked.length && !linkable.length && <p className="byk-hint">Ce que tu apprends en faisant cette tâche peut devenir une fiche ATLAS, révisable et conservée après la clôture.</p>}
+      {!linked.length && !linkable.length && <p className="byk-hint">Ce que tu apprends en faisant cette tâche peut devenir une fiche de connaissance, révisable et conservée après la clôture.</p>}
       {creating && <KnowledgeDialog heading="Nouvelle connaissance" initial={{ title: '', originTaskId: task.id }} onClose={() => setCreating(false)} />}
     </section>
   );

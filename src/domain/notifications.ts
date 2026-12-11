@@ -34,7 +34,7 @@ export function computeNotifications(
   }
   if (settings.notify.reviews) {
     const n = knowledge.filter((k) => !k.archived && isDue(k.review, today)).length;
-    if (n) out.push({ id: `v:${today}`, kind: 'review', title: 'Révisions ATLAS', detail: `${n} connaissance${n > 1 ? 's' : ''} à réviser`, at: `${today}T00:01` });
+    if (n) out.push({ id: `v:${today}`, kind: 'review', title: 'Révisions du jour', detail: `${n} connaissance${n > 1 ? 's' : ''} à réviser`, at: `${today}T00:01` });
   }
   if (settings.notify.goals) {
     for (const g of goals) {

@@ -223,7 +223,7 @@ function GoalSheet({ g }: { g: Goal }) {
             <h2 id="g-review" className="byk-hand byk-sheet__title">Bilan{g.closedAt ? ` du ${longDay(g.closedAt).toLowerCase()}` : ''}</h2>
             {([['result', 'Résultat obtenu'], ['gap', 'Écart par rapport à la cible'], ['difficulties', 'Difficultés rencontrées'], ['lessons', 'Leçons apprises'], ['knowledge', 'Connaissances à conserver']] as const)
               .filter(([k]) => g.review![k].trim()).map(([k, label]) => <div key={k} className="byk-kfield"><h3 className="byk-kfield__label">{label}</h3><p className="byk-prewrap">{g.review![k]}</p></div>)}
-            {g.review.knowledge.trim() && <button type="button" className="byk-btn" onClick={() => setKnowledgeFrom(g.review)}><Icon name="atlas" size={18} />Créer une fiche ATLAS</button>}
+            {g.review.knowledge.trim() && <button type="button" className="byk-btn" onClick={() => setKnowledgeFrom(g.review)}><Icon name="atlas" size={18} />Créer une fiche de connaissance</button>}
           </section>
         )}
       </div>
@@ -395,7 +395,7 @@ function CloseDialog({ g, ms, outcome, today, onClose, onKnowledge }: { g: Goal;
       {area('Difficultés rencontrées', 'difficulties')}
       {area('Leçons apprises', 'lessons')}
       {area('Connaissances à conserver', 'knowledge', 3)}
-      <label className="byk-switch"><input type="checkbox" checked={toAtlas} disabled={!r.knowledge.trim()} onChange={(e) => setToAtlas(e.target.checked)} /> Créer ensuite une fiche ATLAS avec ces connaissances</label>
+      <label className="byk-switch"><input type="checkbox" checked={toAtlas} disabled={!r.knowledge.trim()} onChange={(e) => setToAtlas(e.target.checked)} /> Créer ensuite une fiche de connaissance avec ces apprentissages</label>
     </Dialog>
   );
 }

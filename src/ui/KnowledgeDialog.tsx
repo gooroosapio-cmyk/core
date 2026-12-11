@@ -10,7 +10,7 @@ import { OFFSETS, STEP_LABEL } from '../domain/review';
 import { Dialog, toast } from './primitives';
 
 /**
- * Création d'une fiche ATLAS, directement ou depuis une tâche ou une note.
+ * Création d'une fiche de connaissance, directement ou depuis une tâche ou une note.
  * La fiche est modifiable avant validation ; rien n'est créé tant que l'utilisateur ne valide pas.
  */
 export function KnowledgeDialog({ initial, heading, onClose, onCreated }: { initial: KnowledgeDraft; heading: string; onClose: () => void; onCreated?: (k: Knowledge) => void }) {
@@ -25,7 +25,7 @@ export function KnowledgeDialog({ initial, heading, onClose, onCreated }: { init
   const submit = async () => {
     if (!d.title.trim()) { toast('Donne un titre à la connaissance.'); return; }
     const k = await createKnowledge({ ...d, tags: [...new Set(tags.split(/[\s,]+/).map((x) => x.replace(/^#/, '').toLowerCase()).filter(Boolean))] }, today, review);
-    toast(review ? `Fiche créée. Première révision ${longDay(k.review.next!).toLowerCase()}.` : 'Fiche créée dans ATLAS.');
+    toast(review ? `Fiche créée. Première révision ${longDay(k.review.next!).toLowerCase()}.` : 'Fiche ajoutée aux connaissances.');
     onCreated?.(k);
     onClose();
   };
@@ -39,7 +39,7 @@ export function KnowledgeDialog({ initial, heading, onClose, onCreated }: { init
       <label className="byk-field"><span className="byk-field__label">Titre</span>
         <input className="byk-input" value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder="Ex. Intérêts composés" /></label>
       <div className="byk-row">
-        <label className="byk-field byk-grow"><span className="byk-field__label">Domaine ATLAS</span>
+        <label className="byk-field byk-grow"><span className="byk-field__label">Domaine</span>
           <select className="byk-input" value={d.domain ?? ''} onChange={(e) => set({ domain: e.target.value as AtlasDomain })}>
             <option value="">À classer</option>
             {DOMAINS.map((x) => <option key={x.key} value={x.key}>{x.label} — {x.hint}</option>)}

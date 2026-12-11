@@ -109,9 +109,9 @@ export function DashboardView() {
             <Kpi icon="calendar" tone="ciel" label="7 prochains jours" value={String(d.soon.length)} sub={`${d.open.length} tâche${d.open.length > 1 ? 's' : ''} ouverte${d.open.length > 1 ? 's' : ''} au total`} onClick={() => nav(viewPath.planned)} />
             <Kpi icon="check-double" tone="sauge" label="Terminées (7 j)" value={String(d.last7)} sub={trend === 0 ? 'comme la semaine passée' : `${trend > 0 ? '+' : '−'}${Math.abs(trend)} vs 7 j précédents`} trend={trend} onClick={() => nav(viewPath.completed)} />
             <Kpi icon="target" tone="lavande" label="Objectifs en cours" value={String(d.ongoing.length)} sub={d.avgResult === null ? 'résultat non mesuré' : `résultat moyen ${pct(d.avgResult)}`} meter={d.avgResult === null ? undefined : d.avgResult / 100} onClick={() => nav('/objectifs')} />
-            <Kpi icon="brain" tone="rose" label="Révisions dues" value={String(d.reviewDue)} sub={d.kn.length ? `${d.kn.length} connaissance${d.kn.length > 1 ? 's' : ''}` : 'ATLAS vide'} alert={d.reviewDue > 0} onClick={() => nav('/reviser')} />
+            <Kpi icon="brain" tone="rose" label="Révisions dues" value={String(d.reviewDue)} sub={d.kn.length ? `${d.kn.length} connaissance${d.kn.length > 1 ? 's' : ''}` : 'aucune connaissance'} alert={d.reviewDue > 0} onClick={() => nav('/reviser')} />
             <Kpi icon="wallet" tone="lin" label="Abonnements" value={money.main} sub={`par mois · ${d.renewals.length ? `${d.renewals.length} échéance${d.renewals.length > 1 ? 's' : ''} sous 7 j` : money.note}`} small onClick={() => nav('/ressources')} />
-            <Kpi icon="atlas" tone="sauge" label="Maîtrise ATLAS" value={d.mastered === null ? '—' : pct(d.mastered)} sub={d.kn.length ? 'connaissances maîtrisées' : 'ajoute une connaissance'} meter={d.mastered === null ? undefined : d.mastered / 100} onClick={() => nav('/atlas')} />
+            <Kpi icon="atlas" tone="sauge" label="Maîtrise" value={d.mastered === null ? '—' : pct(d.mastered)} sub={d.kn.length ? 'connaissances maîtrisées' : 'ajoute une connaissance'} meter={d.mastered === null ? undefined : d.mastered / 100} onClick={() => nav('/connaissances')} />
           </ul>
         </section>
 
@@ -147,8 +147,8 @@ export function DashboardView() {
             {d.byList.length ? <HBars rows={d.byList.slice(0, 6)} unit="tâche" onOpen={(id) => nav(id === SYSTEM_LIST_ID ? viewPath.tasks : viewPath.list(id))} rest={d.byList.length - 6} /> : <Empty>Toutes les listes sont à jour.</Empty>}
           </Card>
 
-          <Card title="ATLAS" brush="sauge" hint="niveau de maîtrise">
-            {d.kn.length ? <HBars rows={d.mastery} unit="fiche" onOpen={() => nav('/atlas')} /> : <Empty>Ton atlas de connaissances est encore vierge.</Empty>}
+          <Card title="Connaissances" brush="sauge" hint="niveau de maîtrise">
+            {d.kn.length ? <HBars rows={d.mastery} unit="fiche" onOpen={() => nav('/connaissances')} /> : <Empty>Aucune connaissance enregistrée pour l'instant.</Empty>}
           </Card>
 
           <Card title="Abonnements" brush="lin" hint="par catégorie, en FCFA / mois">

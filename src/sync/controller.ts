@@ -20,14 +20,30 @@ export interface SyncState {
   last: SyncReport | null;
   error: string | null;
   recovery: boolean;          // retour d'un lien « mot de passe oublié »
+  isAdmin: boolean;           // vérifié côté serveur (byk_is_admin), jamais déduit côté client
 }
 
 let state: SyncState = {
   configured: syncConfigured, ready: !syncConfigured, user: null, enabled: false, includePersonal: false, includeFinance: false,
-  status: 'idle', lastSync: null, last: null, error: null, recovery: false,
+  status: 'idle', lastSync: null, last: null, error: null, recovery: false, isAdmin: false,
 };
 const listeners = new Set<() => void>();
-const set = (p: Partial<SyncState>) => { state = { ...state, ...p }; listeners.forEach((l) => l()); };
+const set = (p: Partial<SyncState>) => {
+  const prev = state.user?.id;
+  state = { ...state, ...p };
+  if ('user' in p && state.user?.id !== prev) { state = { ...state, isAdmin: false }; if (state.user) void checkAdmin(); }
+  listeners.forEach((l) => l());
+};
+async function checkAdmin() {
+  try { const { data } = await (await client()).rpc('byk_is_admin'); if (data === true && state.user) set({ isAdmin: true }); } catch { /* non admin */ }
+}
+export interface AdminStats { users: number; users_confirmed: number; users_7d: number; active_7d: number; google: number; objects: number; syncing_users: number; ops_24h: number; conflicts_open: number; files: number; files_mb: number; at: string }
+/** Statistiques agrégées (aucune donnée personnelle) ; refusées côté serveur si le compte n'est pas administrateur. */
+export async function adminStats(): Promise<AdminStats> {
+  const { data, error } = await (await client()).rpc('byk_admin_stats');
+  if (error) throw new Error(error.message.includes('forbidden') ? 'Accès réservé à l’administrateur.' : 'Statistiques indisponibles.');
+  return data as AdminStats;
+}
 export const getSyncState = () => state;
 export function useSync(): SyncState {
   return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => state, () => state);
@@ -78,7 +94,7 @@ async function attach() {
 }
 
 // ---------- Compte ----------
-const redirect = () => `${location.origin}/parametres`;
+const redirect = () => `${location.origin}/connexion`;
 async function run(fn: (c: SupabaseClient) => Promise<{ error: Error | null; data?: unknown }>): Promise<unknown> {
   set({ error: null });
   try {

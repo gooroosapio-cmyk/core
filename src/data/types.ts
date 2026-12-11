@@ -111,7 +111,7 @@ export interface Note {
 }
 
 export type SortKey = 'manual' | 'importance' | 'due' | 'created' | 'alpha' | 'myday' | 'status';
-export interface ViewPref { sort: SortKey; showCompleted: boolean }
+export interface ViewPref { sort: SortKey; showCompleted: boolean; extras?: boolean }
 
 export type ThemeKey = 'auto' | 'screen' | 'beige' | 'white' | 'ivory' | 'sage' | 'lavender' | 'graphite' | 'midnight' | 'forest';
 
@@ -132,6 +132,7 @@ export interface Settings {
   visionHidden?: string[];   // images d'objectifs retirées du vision board
   persoCurrency?: string;    // devise des dépenses et revenus (défaut XOF)
   cardArt?: boolean;         // décor paysage discret au bas des cartes (défaut : oui)
+  fullscreen?: boolean;      // ouvrir en plein écran (au premier geste, exigence des navigateurs ; défaut : oui)
   accent?: AccentKey;        // couleur d'accent (défaut : celle du thème)
   tones?: ToneMode;          // couleurs secondaires douces ou vives (défaut : selon le thème)
 }
@@ -423,6 +424,9 @@ export type BlockDraft = JournalBlock extends infer B ? (B extends JournalBlock 
 /** Autocollant posé sur une page (position en % de la page). */
 export interface Sticker { id: string; emoji: string; x: number; y: number; rot: number; size: number }
 
+/** Annotation de lecture : passage cité dans un bloc, commentaire et couleur de surlignage. */
+export interface Annotation { id: string; blockId: string; quote: string; text: string; color: 'jaune' | 'rose' | 'ciel' | 'sauge'; createdAt: string }
+
 export interface JournalEntry {
   id: string;
   journalId: string;
@@ -430,6 +434,8 @@ export interface JournalEntry {
   title: string;
   blocks: JournalBlock[];
   stickers: Sticker[];
+  /** Annotations du mode lecture (3.7) : un passage surligné et un commentaire. */
+  annotations?: Annotation[];
   favorite: boolean;
   createdAt: string;
   updatedAt: string;
@@ -514,6 +520,9 @@ export interface FinItem {
   payments: FinPayment[];  // remboursements reçus (créance) ou versés (dette)
   closed: boolean;
   note: string;
+  /** Bien : icône (voiture, maison, actions…) et miniature photo compressée (data URL JPEG, ~240 px). */
+  icon?: string;
+  photo?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -544,3 +553,22 @@ export interface FinMove {
   createdAt: string;
   updatedAt: string;
 }
+
+// ---------- Coffre (3.7) : documents importants, jamais synchronisés ----------
+export type VaultKind = 'identite' | 'passeport' | 'permis' | 'carte' | 'facture' | 'papier' | 'autre';
+export interface VaultDoc {
+  id: string;
+  kind: VaultKind;
+  title: string;
+  holder: string;               // titulaire (facultatif)
+  issuer: string;               // organisme émetteur
+  issued: string | null;        // AAAA-MM-JJ
+  expires: string | null;       // AAAA-MM-JJ
+  note: string;
+  coverId: string | null;       // fichier affiché en vignette
+  blur: boolean;                // vignette floutée tant qu'on ne l'ouvre pas
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface VaultFile { id: string; docId: string; name: string; type: string; size: number; blob: Blob; createdAt: string }

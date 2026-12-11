@@ -1,7 +1,7 @@
 import Dexie from 'dexie';
 import { db, nowIso } from './db';
 import { saving } from './save';
-import { SYSTEM_LIST_ID, type Task, type TaskList } from './types';
+import { SYSTEM_LIST_ID, type Task, type TaskList, type VaultDoc } from './types';
 
 export const BACKUP_FORMAT = 'byakugan-v2-backup';
 
@@ -30,7 +30,9 @@ export function b64ToBytes(s: string): Uint8Array {
 
 export interface FileRecord { id: string; noteId: string; taskId: string; name: string; type: string; size: number; createdAt: string; data: string }
 
-export async function buildBackup() {
+export interface VaultFileRecord { id: string; docId: string; name: string; type: string; size: number; createdAt: string; data: string }
+/** Sauvegarde complète. Le coffre n'y figure que sur demande explicite (`vault: true`). */
+export async function buildBackup(opts: { vault?: boolean } = {}) {
   const [tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, rawFiles, goals, measures, resources, habits, trackLogs, journals, entries, vision, metrics, finAccounts, finBalances, finPoints, finItems, debtors, finMoves] = await Promise.all([
     db.tasks.toArray(), db.lists.toArray(), db.groups.toArray(), db.days.toArray(), db.arbitrations.toArray(), db.notes.toArray(), db.settings.toArray(),
     db.knowledge.toArray(), db.reviews.toArray(), db.files.toArray(), db.goals.toArray(), db.measures.toArray(), db.resources.toArray(),
@@ -42,7 +44,13 @@ export async function buildBackup() {
     const { blob, ...meta } = f;
     files.push({ ...meta, data: bytesToB64(new Uint8Array(await blob.arrayBuffer())) });
   }
-  return { format: BACKUP_FORMAT, version: __APP_VERSION__, exportedAt: nowIso(), data: { tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, files, goals, measures, resources, habits, trackLogs, journals, entries, vision, metrics, finAccounts, finBalances, finPoints, finItems, debtors, finMoves } };
+  let vault: VaultDoc[] | undefined, vaultFiles: VaultFileRecord[] | undefined;
+  if (opts.vault) {
+    vault = await db.vault.toArray();
+    vaultFiles = [];
+    for (const f of await db.vaultFiles.toArray()) { const { blob, ...meta } = f; vaultFiles.push({ ...meta, data: bytesToB64(new Uint8Array(await blob.arrayBuffer())) }); }
+  }
+  return { format: BACKUP_FORMAT, version: __APP_VERSION__, exportedAt: nowIso(), data: { tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, files, goals, measures, resources, habits, trackLogs, journals, entries, vision, metrics, finAccounts, finBalances, finPoints, finItems, debtors, finMoves, vault, vaultFiles } };
 }
 export type Backup = Awaited<ReturnType<typeof buildBackup>>;
 
@@ -54,8 +62,8 @@ export function download(name: string, content: string, type = 'application/json
 }
 export const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
 
-export async function exportJson() {
-  download(`byakugan-sauvegarde-${stamp()}.json`, JSON.stringify(await buildBackup(), null, 2));
+export async function exportJson(opts: { vault?: boolean } = {}) {
+  download(`byakugan-sauvegarde-${stamp()}${opts.vault ? '-avec-coffre' : ''}.json`, JSON.stringify(await buildBackup(opts), null, 2));
 }
 
 const csvCell = (v: unknown) => { const s = v == null ? '' : String(v); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -147,6 +155,14 @@ export const restoreBackup = (b: Backup) => saving(async () => {
     await db.debtors.bulkPut(b.data.debtors ?? []);
     await db.finMoves.bulkPut(b.data.finMoves ?? []);
   });
+  // Coffre : remplacé uniquement si le fichier en contient un (sinon le coffre actuel est conservé tel quel).
+  if (b.data.vault) {
+    await db.transaction('rw', db.vault, db.vaultFiles, async () => {
+      await db.vault.clear(); await db.vaultFiles.clear();
+      await db.vault.bulkPut(b.data.vault!);
+      await db.vaultFiles.bulkPut((b.data.vaultFiles ?? []).map(({ data, ...m }) => ({ ...m, blob: new Blob([b64ToBytes(data) as BlobPart], { type: m.type }) })));
+    });
+  }
 });
 
 // ---------- Données de la V1 (lecture seule) ----------

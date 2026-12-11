@@ -44,7 +44,7 @@ src/
 
 La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écran conserve la vue et la fiche.
 
-## Schéma de données (IndexedDB `byakugan-v2`, version 7 — 3 tables de synchronisation : `syncShadow`, `syncMeta`, `syncConflicts`)
+## Schéma de données (IndexedDB `byakugan-v2`, version 9 — 3 tables de synchronisation : `syncShadow`, `syncMeta`, `syncConflicts`)
 | Table | Clé | Index | Contenu |
 |---|---|---|---|
 | `tasks` | `id` | listId, status, important, dueDate, seriesId, deletedAt, updatedAt | titre, horaire planner (`startTime` HH:MM, `durationMin`), type de pointage (`trackKind`), liste, description, statut (`todo`/`done`/`cancelled`/`archived`), importance, échéance (jour `AAAA-MM-JJ`), rappel (instant UTC ISO), récurrence, série, étapes, tags, résultat attendu/obtenu, ordre, horodatages, historique des reports, `deletedAt` (corbeille) |
@@ -115,3 +115,12 @@ La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écr
 - Décor des cartes : `::after` masqué par un paysage SVG (`--art-mask`), coloré par `--tone` ou `--accent`, sous le contenu (`isolation: isolate`), désactivable (`data-cardart`).
 - `LineChart` : aire en dégradé (`linearGradient`), grille et valeurs sur l'axe ; `BarChart` : `highlightLast`, `axisFmt`.
 - CSP : `img-src` autorise `https://*.googleusercontent.com` (photo du compte Google).
+
+## Version 3.7
+
+- Base locale **version 9** : `vault` (métadonnées) et `vaultFiles` (fichiers) — **hors synchronisation** (absentes de `SYNC_TABLES`), exportées seulement avec `buildBackup({ vault: true })` ; une restauration sans coffre laisse le coffre en place.
+- Pièces jointes de tâche : table `files` (`noteId` vide, `taskId` renseigné) ; synchronisées comme les autres pièces jointes si la synchronisation est active.
+- `JournalEntry.annotations` (passage, commentaire, couleur) ; `FinItem.icon` et `FinItem.photo` (data URL JPEG ≤ 250 Ko, validée).
+- `domain/tracker` : `dayRun`, `globalStreak`, `weekRuns`, `seriesHealth`. `domain/report` : `buildReport`, `reportJson`, `reportMarkdown`.
+- Administration : migration `v37_admin` — `byk_private.admins` (RLS activé, aucune politique : illisible par l'API), `byk_is_admin()` et `byk_admin_stats()` en `security definer`, exécutables par `authenticated` seulement, statistiques agrégées uniquement. L'adresse administrateur n'est pas dans le code client.
+- Routes : `/bienvenue`, `/connexion` (hors coque), `/coffre`, `/rapport`. Redirection d'authentification : `/connexion`.

@@ -21,6 +21,9 @@ import { ListView } from './views/ListView';
 const COPY_YEAR = new Date().getFullYear();
 import { MyDay } from './views/MyDay';
 import { PremiumPrompt, PremiumView } from './views/PremiumView';
+import { LoginView, WelcomeView, wasWelcomed } from './views/WelcomeView';
+import { hasSessionHint } from './sync/client';
+import { FullscreenManager, useFullscreen } from './ui/fullscreen';
 
 const SearchView = lazy(() => import('./views/SearchView').then((m) => ({ default: m.SearchView })));
 const HistoryView = lazy(() => import('./views/HistoryView').then((m) => ({ default: m.HistoryView })));
@@ -40,6 +43,8 @@ const VisionView = lazy(() => import('./views/VisionView').then((m) => ({ defaul
 const EvolutionsView = lazy(() => import('./views/EvolutionsView').then((m) => ({ default: m.EvolutionsView })));
 const ProfileView = lazy(() => import('./views/ProfileView').then((m) => ({ default: m.ProfileView })));
 const FinanceView = lazy(() => import('./views/FinanceView').then((m) => ({ default: m.FinanceView })));
+const VaultView = lazy(() => import('./views/VaultView').then((m) => ({ default: m.VaultView })));
+const ReportView = lazy(() => import('./views/ReportView').then((m) => ({ default: m.ReportView })));
 const NotificationsView = lazy(() => import('./views/NotificationsView').then((m) => ({ default: m.NotificationsView })));
 
 /** Anciennes adresses /atlas/:id et /connaissances/:id (favoris, notifications) → /savoirs/:id. */
@@ -69,11 +74,27 @@ export function App() {
   useEffect(() => setDrawer(false), [loc.pathname]);
   useEffect(() => { if (layout === 'wide') setDrawer(false); }, [layout]);
   useReminderWatcher();
+  const go = useNavigate();
+  // Premier lancement sans compte : l'écran d'accueil précède la page de connexion.
+  useEffect(() => { if (!wasWelcomed() && !hasSessionHint() && loc.pathname === '/') go('/bienvenue', { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Avec une fiche ouverte : en écran moyen, la fiche remplace la colonne de navigation ;
   // en écran étroit, elle occupe tout l'écran (retour = fermer).
   const detailOpen = !!openId;
   const sidebarVisible = layout === 'wide' || (layout === 'medium' && !detailOpen);
+
+  if (loc.pathname === '/bienvenue' || loc.pathname === '/connexion') {
+    return (
+      <div className="byk-solo">
+        <Routes>
+          <Route path="/bienvenue" element={<WelcomeView />} />
+          <Route path="/connexion" element={<LoginView />} />
+        </Routes>
+        <FullscreenManager />
+        <Toasts />
+      </div>
+    );
+  }
 
   return (
     <div className={`byk-app byk-app--${layout} ${detailOpen ? 'has-detail' : ''}`}>
@@ -125,6 +146,8 @@ export function App() {
             <Route path="/parametres" element={<SettingsView />} />
             <Route path="/notifications" element={<NotificationsView />} />
             <Route path="/premium" element={<PremiumView />} />
+            <Route path="/coffre" element={<VaultView />} />
+            <Route path="/rapport" element={<ReportView />} />
             <Route path="*" element={<MyDay />} />
           </Routes>
         </Suspense>
@@ -143,6 +166,7 @@ export function App() {
         </aside>
       )}
       <PremiumPrompt />
+      <FullscreenManager />
       <Toasts />
     </div>
   );
@@ -175,6 +199,7 @@ function SaveIndicator() {
 function TopBar({ onMenu }: { onMenu?: () => void }) {
   const nav = useNavigate();
   const { unread } = useNotifications();
+  const fs = useFullscreen();
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
     const on = () => setOnline(navigator.onLine);
@@ -187,6 +212,7 @@ function TopBar({ onMenu }: { onMenu?: () => void }) {
       <SaveIndicator />
       {!online && <span className="byk-offline" title="Hors ligne : tout reste enregistré sur l'appareil"><Icon name="offline" size={18} /><span className="byk-sr">Hors ligne</span></span>}
       <span className="byk-topbar__sp" />
+      {fs.supported && <IconButton icon={fs.on ? 'shrink' : 'expand'} label={fs.on ? 'Quitter le plein écran' : 'Plein écran'} onClick={fs.toggle} />}
       <IconButton icon="search" label="Rechercher" onClick={() => nav('/recherche')} />
       <button type="button" className="byk-iconbtn byk-bell" aria-label={`Notifications${unread.length ? ` (${unread.length} non lues)` : ''}`} title="Notifications" onClick={() => nav('/notifications')}>
         <Icon name="bell" size={22} />{unread.length > 0 && <span className="byk-dot">{unread.length > 9 ? '9+' : unread.length}</span>}
@@ -276,7 +302,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const MEMORY: { to: string; label: string; icon: IconName; tone: string; badge?: number; title: string; match?: string[] }[] = [
     { to: '/objectifs', label: 'Objectifs', icon: 'target', tone: 'lavande', title: goalsCount ? `Objectifs · ${goalsCount} en cours` : 'Objectifs' },
     { to: '/ressources', label: 'Ressources', icon: 'wallet', tone: 'lin', badge: renewSoon, title: renewSoon ? `Ressources · ${renewSoon} renouvellement(s) dans les 7 jours` : resCount ? `Ressources · ${resCount}` : 'Ressources' },
-    { to: '/tableau-de-bord', label: 'Dash', icon: 'dashboard', tone: 'graphite', title: 'Tableau de bord et évolutions', match: ['/tableau-de-bord'] },
+    { to: '/coffre', label: 'Coffre', icon: 'vault', tone: 'graphite', title: 'Coffre : pièces d’identité, papiers, factures' },
     { to: '/savoirs', label: 'Savoirs', icon: 'savoirs', tone: 'sauge', badge: reviewDue, title: knowledgeCount ? `${knowledgeCount} fiche(s), ${reviewDue} révision(s) due(s)` : 'Savoirs' },
     { to: '/tracker', label: 'Tracker', icon: 'tracker', tone: 'ciel', badge: trackPending, title: `${trackPending} habitude(s) à pointer aujourd'hui` },
     { to: '/journaux', label: 'Journal', icon: 'journal', tone: 'rose', title: 'Journaux' },

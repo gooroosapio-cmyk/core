@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { exportJson } from '../data/backup';
 import { db } from '../data/db';
 import { relDay } from '../domain/dates';
@@ -38,11 +38,13 @@ export function SyncPanel() {
   const s = S.useSync();
   const conflicts = useLiveQuery(() => db.syncConflicts.orderBy('at').reverse().toArray(), []) ?? [];
   const [join, setJoin] = useState(false);
+  const [admin, setAdmin] = useState(false);
+  const nav = useNavigate();
 
   if (!s.configured) return <><PlanRow /><p className="byk-muted">La synchronisation n'est pas configurée sur cette installation : tout reste sur cet appareil.</p></>;
   if (!s.ready) return <p className="byk-muted">Chargement du compte…</p>;
   if (s.recovery) return <NewPassword />;
-  if (!s.user) return <><AuthForm /><PlanRow /></>;
+  if (!s.user) return <GuestCard />;
 
   const when = s.lastSync ? new Date(s.lastSync) : null;
   const state = s.status === 'syncing' ? 'Synchronisation…' : s.status === 'offline' ? 'Hors ligne : les changements partiront au retour du réseau.'
@@ -55,7 +57,7 @@ export function SyncPanel() {
         <div className="byk-acct__body">
           <span className="byk-acct__avatar" aria-hidden>{s.user.avatar ? <img src={s.user.avatar} alt="" referrerPolicy="no-referrer" /> : initials(name)}</span>
           <h3 className="byk-acct__name">{name}</h3>
-          <p className="byk-acct__sub">{s.enabled ? 'Synchronisation active sur cet appareil' : 'Appareil non relié'}</p>
+          <p className="byk-acct__sub">{s.isAdmin ? 'Administrateur · ' : 'Utilisateur · '}{s.enabled ? 'synchronisation active sur cet appareil' : 'appareil non relié'}</p>
           <p className="byk-acct__meta"><span><Icon name="mail" size={14} />{s.user.email}</span><span><Icon name={s.user.provider === 'google' ? 'globe' : 'lock'} size={14} />{s.user.provider === 'google' ? 'Google' : 'E-mail et mot de passe'}</span></p>
           <div className="byk-acct__foot">
             <dl className="byk-acct__stats">
@@ -63,9 +65,13 @@ export function SyncPanel() {
               <div><dt>Dernière synchro</dt><dd>{when ? when.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—'}</dd></div>
               <div><dt>À vérifier</dt><dd>{conflicts.length}</dd></div>
             </dl>
+            <div className="byk-acct__ctas">
+            <button type="button" className="byk-btn byk-acct__cta byk-acct__cta--pro" onClick={() => nav('/premium')}><Icon name="crown" size={18} />{CURRENT_PLAN.key === 'free' ? 'Devenir Pro' : 'Voir mon abonnement'}</button>
+            {s.isAdmin && <button type="button" className="byk-btn byk-acct__cta" onClick={() => setAdmin(true)}><Icon name="shield" size={18} />Administration</button>}
             {s.enabled
               ? <button type="button" className="byk-btn byk-acct__cta" disabled={s.status === 'syncing'} onClick={() => void S.syncNow().then((r) => r && toast(`Synchronisé : ${r.pulled} reçu(s), ${r.pushed} envoyé(s).`))}><Icon name="sync" size={18} />Synchroniser maintenant</button>
               : <button type="button" className="byk-btn byk-acct__cta" onClick={() => setJoin(true)}><Icon name="sync" size={18} />Activer la synchronisation…</button>}
+            </div>
           </div>
         </div>
       </article>
@@ -80,14 +86,57 @@ export function SyncPanel() {
         </>
       ) : <p className="byk-hint">Cet appareil n'est pas encore relié : rien n'est envoyé tant que tu n'as pas activé la synchronisation.</p>}
       {conflicts.length > 0 && <Conflicts items={conflicts} />}
-      <PlanRow />
       <button type="button" className="byk-btn byk-btn--ghost byk-sync__out" onClick={() => void S.signOut().then(() => toast('Déconnecté. Tes données restent sur cet appareil.')).catch(() => undefined)}>Se déconnecter</button>
       {join && <JoinDialog onClose={() => setJoin(false)} />}
+      {admin && <AdminDialog onClose={() => setAdmin(false)} />}
     </div>
   );
 }
 
-function AuthForm() {
+export /** Compte non connecté : carte « invité » ; la connexion se fait sur sa propre page. */
+function GuestCard() {
+  const nav = useNavigate();
+  return (
+    <article className="byk-acct" aria-label="Mon compte">
+      <div className="byk-acct__banner"><Scenery /></div>
+      <div className="byk-acct__body">
+        <span className="byk-acct__avatar" aria-hidden><Icon name="user" size={30} /></span>
+        <h3 className="byk-acct__name">Invité</h3>
+        <p className="byk-acct__sub">Non connecté · tout reste sur cet appareil</p>
+        <div className="byk-acct__foot">
+          <dl className="byk-acct__stats">
+            <div><dt>Version</dt><dd><Icon name="crown" size={14} />{CURRENT_PLAN.label}</dd></div>
+            <div><dt>Compte</dt><dd>Aucun</dd></div>
+            <div><dt>Synchro</dt><dd>Désactivée</dd></div>
+          </dl>
+          <div className="byk-acct__ctas">
+            <button type="button" className="byk-btn byk-btn--accent byk-acct__cta" onClick={() => nav('/connexion')}><Icon name="user" size={18} />Se connecter ou créer un compte</button>
+            <button type="button" className="byk-btn byk-acct__cta byk-acct__cta--pro" onClick={() => nav('/premium')}><Icon name="crown" size={18} />Devenir Pro</button>
+          </div>
+        </div>
+        <p className="byk-acct__note"><small>{CURRENT_PLAN.detail}</small></p>
+      </div>
+    </article>
+  );
+}
+
+function AdminDialog({ onClose }: { onClose: () => void }) {
+  const [st, setSt] = useState<S.AdminStats | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { void S.adminStats().then(setSt, (e: Error) => setErr(e.message)); }, []);
+  const rows: [string, keyof S.AdminStats][] = [['Comptes', 'users'], ['Comptes confirmés', 'users_confirmed'], ['Nouveaux (7 j)', 'users_7d'], ['Actifs (7 j)', 'active_7d'], ['Via Google', 'google'], ['Comptes synchronisés', 'syncing_users'], ['Objets stockés', 'objects'], ['Opérations (24 h)', 'ops_24h'], ['Différences ouvertes', 'conflicts_open'], ['Pièces jointes', 'files'], ['Volume (Mo)', 'files_mb']];
+  return (
+    <Dialog title="Administration" onClose={onClose} wide>
+      <p className="byk-hint">Vue réservée au compte administrateur (vérifié par le serveur). Chiffres agrégés uniquement : aucune donnée personnelle d'utilisateur n'est affichée ni lisible ici. Les autres comptes sont des utilisateurs standards.</p>
+      {err && <p className="byk-auth__err" role="alert">{err}</p>}
+      {!st && !err && <p className="byk-muted">Chargement…</p>}
+      {st && <dl className="byk-admin">{rows.map(([l, k]) => <div key={k}><dt>{l}</dt><dd>{String(st[k])}</dd></div>)}</dl>}
+      {st && <p className="byk-muted">Relevé du {new Date(st.at).toLocaleString('fr-FR')}. Gestion des comptes, sauvegardes et fournisseurs : tableau de bord Supabase.</p>}
+    </Dialog>
+  );
+}
+
+export function AuthForm({ onDone }: { onDone?: () => void } = {}) {
   const s = S.useSync();
   const [mode, setMode] = useState<'in' | 'up' | 'reset'>('in');
   const [email, setEmail] = useState('');
@@ -114,6 +163,12 @@ function AuthForm() {
         <img src="/brand/logo-mark.svg" alt="" width="40" height="40" className="byk-login__logo" />
         <h3 className="byk-login__title">{mode === 'in' ? 'Bon retour' : mode === 'up' ? 'Crée ton compte' : 'Mot de passe oublié'}</h3>
         <p className="byk-login__sub">{mode === 'reset' ? 'Reçois un lien pour en choisir un nouveau' : 'Retrouve tes données sur tous tes appareils'}</p>
+        {mode !== 'reset' && <>
+          <button type="button" className="byk-pill byk-pill--btn byk-pill--google" disabled={busy} onClick={() => void S.signInGoogle().catch(() => undefined)}>
+            {GOOGLE}<span className="byk-pill__text">Continuer avec Google</span><span className="byk-pill__arrow" aria-hidden><Icon name="arrow-right" size={16} /></span>
+          </button>
+          <div className="byk-login__or"><span>ou avec ton e-mail</span></div>
+        </>}
         {mode !== 'reset' && (
           <div className="byk-login__seg" role="radiogroup" aria-label="Compte">
             {([['in', 'Se connecter'], ['up', 'Créer un compte']] as const).map(([k, l]) => (
@@ -130,18 +185,15 @@ function AuthForm() {
         {(s.error || info) && <p className={s.error && !info ? 'byk-auth__err' : 'byk-login__info'} role="alert">{info || s.error}</p>}
         {mode === 'in' && <button type="button" className="byk-login__link" onClick={() => { setMode('reset'); setInfo(''); }}>Mot de passe oublié ?</button>}
         {mode === 'reset' && <button type="button" className="byk-login__link" onClick={() => setMode('in')}>Retour à la connexion</button>}
-        <div className="byk-login__or"><span>ou</span></div>
-        <button type="button" className="byk-pill byk-pill--btn" disabled={busy} onClick={() => void S.signInGoogle().catch(() => undefined)}>
-          {GOOGLE}<span className="byk-pill__text">Continuer avec Google</span><span className="byk-pill__arrow" aria-hidden><Icon name="arrow-right" size={16} /></span>
-        </button>
         <p className="byk-login__foot">{mode === 'up' ? <>Déjà un compte ? <button type="button" className="byk-login__link" onClick={() => setMode('in')}>Se connecter</button></> : <>Pas encore de compte ? <button type="button" className="byk-login__link" onClick={() => setMode('up')}>Créer un compte</button></>}</p>
         <p className="byk-login__note"><Icon name="lock" size={13} /> Sans compte, tout reste sur cet appareil.</p>
+        {onDone && <button type="button" className="byk-login__link byk-login__skip" onClick={onDone}>Continuer sans compte</button>}
       </form>
     </div>
   );
 }
 
-function NewPassword() {
+export function NewPassword() {
   const s = S.useSync();
   const [pw, setPw] = useState('');
   return (

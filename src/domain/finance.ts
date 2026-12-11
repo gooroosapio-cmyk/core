@@ -18,6 +18,13 @@ export const ACCOUNT_KIND_ICON: Record<FinAccountKind, 'bank' | 'phone' | 'cash'
 export const ITEM_KIND_LABEL: Record<FinItemKind, string> = { asset: 'Possession', debt: 'Dette', claim: 'Créance' };
 export const ITEM_KIND_PLURAL: Record<FinItemKind, string> = { asset: 'Possessions', debt: 'Dettes', claim: 'Créances' };
 export const ASSET_CATEGORIES = ['Immobilier', 'Terrain', 'Véhicule', 'Équipement', 'Bijoux et objets de valeur', 'Stock / marchandises', 'Parts d’entreprise', 'Autre'];
+export const ASSET_ICONS: { key: 'home' | 'land' | 'car' | 'chart' | 'gem' | 'device' | 'business' | 'receipt' | 'coins'; label: string }[] = [
+  { key: 'home', label: 'Maison' }, { key: 'land', label: 'Terrain' }, { key: 'car', label: 'Véhicule' }, { key: 'chart', label: 'Actions, placements' },
+  { key: 'gem', label: 'Bijoux, objets de valeur' }, { key: 'device', label: 'Équipement' }, { key: 'business', label: 'Entreprise' }, { key: 'receipt', label: 'Stock' }, { key: 'coins', label: 'Autre' },
+];
+const CAT_ICON: Record<string, (typeof ASSET_ICONS)[number]['key']> = { Immobilier: 'home', Terrain: 'land', Véhicule: 'car', Équipement: 'device', 'Bijoux et objets de valeur': 'gem', 'Stock / marchandises': 'receipt', 'Parts d’entreprise': 'chart' };
+/** Icône d'un bien : choisie, sinon déduite de la catégorie. */
+export const assetIcon = (i: { icon?: string; category: string }) => (ASSET_ICONS.find((a) => a.key === i.icon)?.key ?? CAT_ICON[i.category] ?? 'coins');
 export const MOVE_CATEGORIES = ['Alimentation', 'Logement', 'Transport', 'Santé', 'Éducation', 'Famille', 'Factures', 'Communication', 'Loisirs', 'Abonnements', 'Habillement', 'Dons', 'Affaires', 'Autre'];
 export const INCOME_CATEGORIES = ['Salaire', 'Affaires', 'Remboursement reçu', 'Cadeau', 'Placement', 'Autre'];
 

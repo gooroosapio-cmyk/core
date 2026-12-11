@@ -89,4 +89,4 @@ Ma journée › Planner. Dans la fiche d'une tâche, « Horaire » : heure de d�
 - **Corbeille** : restaurer, supprimer définitivement (avec choix de garder les notes), vider.
 
 ## Paramètres
-Thème (Automatique, Ivoire, Sauge, Lavande, Graphite, Minuit, Forêt), texture papier, grand texte, fuseau horaire, heure d'arbitrage, notifications (dont les révisions du jour et les échéances d'objectifs), nombre de révisions par session, export/restauration, reprise V1, protection du stockage.
+Thème (Automatique, Ivoire, Sauge, Lavande, Graphite, Minuit, Forêt), texture papier, grand texte, fuseau horaire, heure d'arbitrage, notifications (dont les révisions du jour et les échéances d'objectifs), nombre de révisions par session, plein écran, rapport par période (PDF, JSON pour IA, Markdown), sauvegarde complète (le coffre seulement sur demande), restauration, protection du stockage. Le compte (carte en tête des paramètres) et la page de connexion `/connexion` sont séparés.

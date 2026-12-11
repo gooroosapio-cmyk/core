@@ -1,3 +1,4 @@
+import { SearchToggle } from '../ui/SearchToggle';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSettings, useToday } from '../data/hooks';
@@ -63,7 +64,7 @@ export function ResourcesView() {
         </div>
         {showCost && tab === 'subscription' && <CostPanel resources={resources} onRates={() => setDialog('rates')} />}
         <div className="byk-row byk-filters">
-          {resources.length > 3 && <input type="search" className="byk-input byk-grow" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une ressource" aria-label="Rechercher une ressource" />}
+          {resources.length > 3 && <SearchToggle className="byk-grow" value={q} onChange={setQ} label="Rechercher une ressource" />}
           {categories.length > 0 && (
             <select className="byk-input" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filtrer par catégorie">
               <option value="">Toutes catégories</option>

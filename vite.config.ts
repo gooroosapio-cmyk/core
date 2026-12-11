@@ -32,6 +32,7 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
+        display_override: ['fullscreen', 'standalone'],
         orientation: 'any',
         background_color: '#F4EFE5',
         theme_color: '#F4EFE5',

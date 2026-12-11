@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import * as A from '../data/actions';
-import { auditV1, exportCsv, exportJson, exportV1, importV1, parseBackup, restoreBackup, type Backup, type V1Audit } from '../data/backup';
+import { exportCsv, exportJson, parseBackup, restoreBackup, type Backup } from '../data/backup';
+import { useNavigate } from 'react-router-dom';
+import { useFullscreen } from '../ui/fullscreen';
 import { useSettings } from '../data/hooks';
 import type { AccentKey, ThemeKey, ToneMode } from '../data/types';
 import { Dialog, Icon, toast } from '../ui/primitives';
@@ -26,6 +28,15 @@ export const ACCENTS: { key: AccentKey; label: string }[] = [
 const TONE_MODES: { key: ToneMode; label: string }[] = [{ key: 'auto', label: 'Selon le thème' }, { key: 'soft', label: 'Douces' }, { key: 'vivid', label: 'Vives' }];
 const TONE_DOTS = ['lavande', 'sauge', 'lin', 'ciel', 'rose', 'graphite'];
 
+type NotifKey = 'reminders' | 'due' | 'arbitration' | 'reviews' | 'goals' | 'renewals';
+const NOTIFS: [NotifKey, 'bell' | 'calendar' | 'decision' | 'brain' | 'target' | 'repeat', string, string][] = [
+  ['reminders', 'bell', 'Rappels', 'À l’heure choisie sur la tâche'],
+  ['due', 'calendar', 'Échéances', 'Du jour et retards'],
+  ['arbitration', 'decision', 'Arbitrage', 'Bilan du soir'],
+  ['reviews', 'brain', 'Révisions', 'Fiches du jour'],
+  ['goals', 'target', 'Objectifs', 'Échéance à 7 jours, cible atteinte'],
+  ['renewals', 'repeat', 'Abonnements', 'Avant chaque renouvellement'],
+];
 const ZONES: string[] = (() => { try { return (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf('timeZone'); } catch { return ['Africa/Abidjan', 'Europe/Paris', 'UTC']; } })();
 
 export function SettingsView() {
@@ -33,7 +44,8 @@ export function SettingsView() {
   const set = (p: Partial<typeof s>) => void A.updateSettings(p);
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Backup | null>(null);
-  const [v1, setV1] = useState<V1Audit[] | null>(null);
+  const nav = useNavigate();
+  const fs = useFullscreen();
   const [storage, setStorage] = useState<{ persisted: boolean | null; usage?: number; quota?: number }>({ persisted: null });
   const perm = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
   const [, force] = useState(0);
@@ -67,6 +79,11 @@ export function SettingsView() {
     <div className="byk-view">
       <header className="byk-viewhead"><h1 className="byk-hand byk-viewhead__title">Paramètres</h1></header>
       <div className="byk-page byk-settings">
+        <section className="byk-set" id="compte">
+          <h2 className="byk-set__title">Compte</h2>
+          <SyncPanel />
+        </section>
+
         <section className="byk-set">
           <h2 className="byk-set__title">Apparence</h2>
           <div className="byk-themes" role="radiogroup" aria-label="Thème">
@@ -107,11 +124,8 @@ export function SettingsView() {
           <label className="byk-switch"><input type="checkbox" checked={s.cardArt !== false} onChange={(e) => set({ cardArt: e.target.checked })} /> Décor paysage discret sur les cartes</label>
           <label className="byk-switch"><input type="checkbox" checked={s.texture && s.theme !== 'screen'} disabled={s.theme === 'screen'} onChange={(e) => set({ texture: e.target.checked })} /> Texture papier légère{s.theme === 'screen' && <span className="byk-muted"> (sans objet en Écran clair)</span>}</label>
           <label className="byk-switch"><input type="checkbox" checked={s.largeText} onChange={(e) => set({ largeText: e.target.checked })} /> Texte plus grand</label>
-        </section>
-
-        <section className="byk-set" id="compte">
-          <h2 className="byk-set__title">Compte et synchronisation</h2>
-          <SyncPanel />
+          <label className="byk-switch"><input type="checkbox" checked={s.fullscreen !== false} onChange={(e) => set({ fullscreen: e.target.checked })} /> Ouvrir en plein écran (dès le premier toucher, exigence des navigateurs)</label>
+          {fs.supported && <button type="button" className="byk-btn" onClick={fs.toggle}><Icon name={fs.on ? 'shrink' : 'expand'} size={18} />{fs.on ? 'Quitter le plein écran' : 'Passer en plein écran'}</button>}
         </section>
 
         <section className="byk-set">
@@ -135,12 +149,15 @@ export function SettingsView() {
 
         <section className="byk-set">
           <h2 className="byk-set__title">Notifications</h2>
-          <label className="byk-switch"><input type="checkbox" checked={n.reminders} onChange={(e) => set({ notify: { ...n, reminders: e.target.checked } })} /> Rappels</label>
-          <label className="byk-switch"><input type="checkbox" checked={n.due} onChange={(e) => set({ notify: { ...n, due: e.target.checked } })} /> Échéances du jour et retards</label>
-          <label className="byk-switch"><input type="checkbox" checked={n.arbitration} onChange={(e) => set({ notify: { ...n, arbitration: e.target.checked } })} /> Arbitrage du soir</label>
-          <label className="byk-switch"><input type="checkbox" checked={n.reviews} onChange={(e) => set({ notify: { ...n, reviews: e.target.checked } })} /> Révisions du jour</label>
-          <label className="byk-switch"><input type="checkbox" checked={n.goals} onChange={(e) => set({ notify: { ...n, goals: e.target.checked } })} /> Échéances d'objectifs (7 jours) et cibles atteintes</label>
-          <label className="byk-switch"><input type="checkbox" checked={n.renewals} onChange={(e) => set({ notify: { ...n, renewals: e.target.checked } })} /> Renouvellements d'abonnements (date de rappel, sinon 7 jours avant)</label>
+          <div className="byk-notifgrid">
+            {NOTIFS.map(([k, icon, label, hint]) => (
+              <label key={k} className={`byk-ntile ${n[k] ? 'is-on' : ''}`}>
+                <input type="checkbox" checked={n[k]} onChange={(e) => set({ notify: { ...n, [k]: e.target.checked } })} />
+                <span className="byk-ntile__ico" aria-hidden><Icon name={icon} size={18} /></span>
+                <span className="byk-ntile__txt"><strong>{label}</strong><small>{hint}</small></span>
+              </label>
+            ))}
+          </div>
           <div className="byk-set__row">
             <span>Notifications de l'appareil : {perm === 'granted' ? (s.deviceNotifications ? 'activées' : 'autorisées, désactivées') : perm === 'denied' ? 'bloquées par le navigateur' : perm === 'unsupported' ? 'non prises en charge' : 'non demandées'}</span>
             {perm === 'default' && <button type="button" className="byk-btn" onClick={() => void askPermission()}>Autoriser</button>}
@@ -150,28 +167,20 @@ export function SettingsView() {
         </section>
 
         <section className="byk-set">
-          <h2 className="byk-set__title">Sauvegarde</h2>
-          <p className="byk-hint">Tes données sont enregistrées uniquement sur cet appareil (aucun compte, aucune synchronisation pour l'instant). Exporte régulièrement.</p>
+          <h2 className="byk-set__title">Exports et sauvegarde</h2>
+          <button type="button" className="byk-export" onClick={() => nav('/rapport')}>
+            <span className="byk-export__ico" aria-hidden><Icon name="report" size={22} /></span>
+            <span><strong>Rapport par période</strong><small>PDF clair et structuré, JSON pour IA ou Markdown, filtré par dates.</small></span>
+            <Icon name="arrow-right" size={18} />
+          </button>
+          <p className="byk-hint">Sauvegarde complète de cet appareil (à conserver en lieu sûr). La synchronisation n'est pas une sauvegarde : exporte régulièrement.</p>
           <div className="byk-set__actions">
-            <button type="button" className="byk-btn byk-btn--accent" onClick={() => void exportJson()}><Icon name="download" size={20} />Exporter (JSON complet)</button>
-            <button type="button" className="byk-btn" onClick={() => void exportCsv()}><Icon name="download" size={20} />Exporter (CSV tableur)</button>
+            <button type="button" className="byk-btn byk-btn--accent" onClick={() => void exportJson()}><Icon name="download" size={20} />Sauvegarde complète (JSON)</button>
+            <button type="button" className="byk-btn" onClick={() => { if (confirm('Inclure le coffre (pièces d’identité, papiers) dans ce fichier ? Il contiendra des documents sensibles en clair : garde-le en lieu sûr.')) void exportJson({ vault: true }); }}><Icon name="vault" size={20} />Sauvegarde avec le coffre…</button>
+            <button type="button" className="byk-btn" onClick={() => void exportCsv()}><Icon name="download" size={20} />Tâches (CSV tableur)</button>
             <button type="button" className="byk-btn" onClick={() => fileRef.current?.click()}><Icon name="upload" size={20} />Restaurer une sauvegarde…</button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void onFile(f); }} />
           </div>
-        </section>
-
-        <section className="byk-set">
-          <h2 className="byk-set__title">Reprise de la première version</h2>
-          <p className="byk-hint">Les données de la V1 éventuellement présentes sur cet appareil sont lues sans jamais être modifiées ni supprimées.</p>
-          {!v1 && <button type="button" className="byk-btn" onClick={() => void auditV1().then(setV1)}><Icon name="search" size={20} />Rechercher des données V1</button>}
-          {v1 && !v1.length && <p className="byk-muted">Aucune donnée V1 trouvée sur cet appareil.</p>}
-          {v1?.map((a) => (
-            <div key={a.dbName} className="byk-set__row byk-set__row--wrap">
-              <span><strong>{a.dbName}</strong> : {a.total} objet(s) — {Object.entries(a.byType).map(([k, c]) => `${k} ${c}`).join(', ') || 'vide'}</span>
-              <button type="button" className="byk-btn" onClick={() => exportV1(a)}>Exporter tel quel</button>
-              <button type="button" className="byk-btn" onClick={() => void importV1(a).then((r) => toast(`${r.added} tâche(s) ajoutée(s) à « Reprise V1 »${r.skipped ? `, ${r.skipped} déjà présente(s)` : ''}.`))}>Importer actions et pensées</button>
-            </div>
-          ))}
         </section>
 
         <section className="byk-set">
@@ -196,6 +205,7 @@ export function SettingsView() {
         </>}>
           <p><strong>Attention :</strong> la restauration remplace toutes les données actuelles de cet appareil par celles du fichier.</p>
           <p className="byk-muted">Fichier du {new Date(pending.exportedAt).toLocaleString('fr-FR')} (version {pending.version}) : {pending.data.tasks.length} tâche(s), {pending.data.lists.length} liste(s), {pending.data.notes.length} note(s).</p>
+          <p className="byk-muted">{pending.data.vault ? 'Le fichier contient un coffre : il remplacera le coffre actuel.' : 'Le coffre actuel est conservé (le fichier n’en contient pas).'}</p>
           <p className="byk-muted">Une copie de l'état actuel sera d'abord téléchargée.</p>
         </Dialog>
       )}

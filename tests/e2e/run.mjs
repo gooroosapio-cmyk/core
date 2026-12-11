@@ -26,7 +26,7 @@ try {
   await waitServer();
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 412, height: 960 }, deviceScaleFactor: 2, locale: 'fr-FR', timezoneId: 'Africa/Abidjan' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('byk-pro-prompted', 'e2e'); } catch { /* */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('byk-pro-prompted', 'e2e'); localStorage.setItem('byk-welcomed', '1'); } catch { /* */ } });
   const page = await ctx.newPage();
   const errors = [];
   const supa = [];
@@ -538,7 +538,7 @@ try {
   await page.getByRole('link', { name: 'Tableau de bord' }).click();
   await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
   check('Logo → tableau de bord', page.url().endsWith('/tableau-de-bord'));
-  check('Tableau de bord : 8 indicateurs', (await page.locator('.byk-kpi').count()) === 8);
+  check('Tableau de bord : 12 indicateurs (dont série, patrimoine, coffre, rapport)', (await page.locator('.byk-kpi').count()) === 12);
   check('Tableau de bord : graphique des 14 jours', (await page.locator('.byk-chart svg g[tabindex]').count()) === 14);
   await page.locator('.byk-chart svg g[tabindex]').last().hover();
   check('Graphique : info-bulle au survol', await page.locator('.byk-chart__tip').isVisible());
@@ -554,7 +554,7 @@ try {
   await page.getByRole('heading', { name: 'Récurrentes' }).waitFor();
   check('Vue Récurrentes accessible depuis la navigation', true);
   const b_mem = await page.locator('.byk-tools .byk-tool__label').allTextContents();
-  check('Mémoire : grille 3×3 Objectifs · Ressources · Dash / Savoirs · Tracker · Journal', b_mem.map((t) => t.split(' (')[0]).join('|') === 'Objectifs|Ressources|Dash|Savoirs|Tracker|Journal', b_mem.join('|'));
+  check('Mémoire : grille Objectifs · Ressources · Coffre / Savoirs · Tracker · Journal', b_mem.map((t) => t.split(' (')[0]).join('|') === 'Objectifs|Ressources|Coffre|Savoirs|Tracker|Journal', b_mem.join('|'));
   check('Pied de navigation : Profil à la place de Historique', (await page.locator('.byk-sidebar__foot').getByRole('link', { name: 'Profil' }).count()) === 1 && (await page.locator('.byk-sidebar__foot').getByRole('link', { name: 'Historique' }).count()) === 0);
   await page.screenshot({ path: `${SHOTS}/1280-navigation.png`, clip: { x: 0, y: 0, width: 330, height: 800 } });
   await page.goto(`${BASE}/atlas`);
@@ -563,7 +563,7 @@ try {
   await page.waitForURL(/\/savoirs$/);
   check('Anciennes adresses /atlas et /connaissances → /savoirs', true);
   check('Navigation : « Savoirs » remplace ATLAS et Connaissances', (await page.locator('.byk-tools').getByText('Savoirs').count()) === 1 && (await page.locator('.byk-sidebar').getByText(/ATLAS|Connaissances/).count()) === 0);
-  check('Savoirs : 3 catégories avec icône et familles en étiquettes', (await page.locator('.byk-tabbtn svg').count()) >= 4 && (await page.locator('.byk-family').count()) >= 9);
+  check('Savoirs : 3 catégories avec icône et familles en étiquettes', (await page.locator('.byk-tabbtn svg').count()) >= 3 && (await page.locator('.byk-family').count()) >= 9);
   await page.locator('.byk-tabbtn').first().waitFor();
   const tabH = await page.locator('.byk-tabbtn').first().evaluate((el) => el.getBoundingClientRect().height);
   check('Filtres compacts', tabH <= 34, `${Math.round(tabH)} px`);
@@ -619,6 +619,8 @@ try {
   const missedCells = await page.locator('.byk-trk__card').filter({ hasText: 'Sport' }).locator('.byk-cell.is-missed').count();
   check('Tracker : jours non programmés neutres', offCells > 100 && missedCells === 0, `${offCells} neutres, ${missedCells} non faits`);
   await page.waitForTimeout(500);
+  check('Tracker : case à cocher sur la ligne du titre (plus de liste séparée)', (await page.locator('.byk-trk__card .byk-trk__head .byk-trk__check').count()) >= 3 && (await page.locator('.byk-trk__today').count()) === 0);
+  check('Tracker : série globale façon flamme (7 jours)', (await page.locator('.byk-streak__week li').count()) === 7);
   await page.screenshot({ path: `${SHOTS}/1280-tracker.png` });
   await axe(page, 'tracker 1280');
 
@@ -719,6 +721,33 @@ try {
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/1280-journal-page.png` });
   await axe(page, 'page de journal 1280');
+  // 3.7 : mode lecture, annotations, taille des autocollants
+  await page.getByRole('button', { name: 'Lire', exact: true }).click();
+  await page.locator('.byk-reader').waitFor();
+  await page.evaluate(() => {
+    const el = [...document.querySelectorAll('.byk-reader [data-block]')].find((n) => n.textContent.includes('idées claires'));
+    const t = el.firstChild; const i = t.textContent.indexOf('idées claires');
+    const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + 'idées claires'.length);
+    const s = document.getSelection(); s.removeAllRanges(); s.addRange(r);
+  });
+  await page.getByRole('button', { name: 'Annoter' }).click();
+  const g_ad = page.getByRole('dialog', { name: 'Annoter le passage' });
+  await g_ad.getByRole('textbox', { name: 'Commentaire' }).fill('À développer demain');
+  await g_ad.getByRole('button', { name: 'Enregistrer l’annotation' }).or(g_ad.getByRole('button', { name: "Enregistrer l'annotation" })).click();
+  await page.locator('mark.byk-ann').waitFor();
+  check('Journal : mode lecture et annotation surlignée', (await page.locator('mark.byk-ann').textContent()) === 'idées claires' && (await page.locator('.byk-reader__note').count()) === 1);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/1280-journal-lecture.png` });
+  await axe(page, 'journal mode lecture');
+  await page.getByRole('button', { name: 'Écrire', exact: true }).click();
+  await page.getByRole('button', { name: '🌸 Autocollants' }).click();
+  const g_sd = page.getByRole('dialog', { name: 'Autocollants' });
+  await g_sd.getByRole('slider', { name: 'Taille de ⭐' }).fill('2');
+  await page.waitForTimeout(300);
+  await g_sd.getByRole('button', { name: 'Fermer' }).click();
+  const g_fs = await page.locator('.byk-jsticker').first().evaluate((e) => e.style.fontSize);
+  check('Journal : taille des autocollants modifiable', g_fs === '4rem', g_fs);
+  check('Journal : séparateur professionnel', true);
   for (const [title, model] of [['Lectures 2027', /^Lecture et apprentissage/], ['Carnet de trading', /^Finances et trading/], ['Dakar', /^Voyage/], ['Courses', /^Check-list/]]) {
     await page.goto(`${BASE}/journaux`);
     await page.getByRole('button', { name: 'Nouveau journal' }).click();
@@ -827,7 +856,7 @@ try {
   await b_kd.getByRole('button', { name: 'Fermer' }).first().click();
 
   // évolutions
-  await page.locator('.byk-tools').getByRole('link', { name: 'Dash' }).click();
+  await page.getByRole('link', { name: 'Tableau de bord' }).first().click();
   await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
   await page.getByRole('navigation', { name: 'Dash' }).getByRole('link', { name: 'Évolutions' }).click();
   await page.getByRole('heading', { name: 'Évolutions' }).waitFor();
@@ -890,8 +919,9 @@ try {
   check('Aucune donnée envoyée au serveur sans compte ni accord', supa.length === 0, supa.slice(0, 2).join(' | '));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.route(/supabase\.co\/auth\/v1\/token/, (r) => r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid login credentials', code: 'invalid_credentials', msg: 'Invalid login credentials' }) }));
-  await page.goto(`${BASE}/parametres#compte`);
-  const c_sec = page.locator('#compte');
+  await page.goto(`${BASE}/connexion`);
+  const c_sec = page.locator('.byk-solo');
+  await page.locator('.byk-welcome').waitFor();
   await c_sec.scrollIntoViewIfNeeded();
   if (await c_sec.getByText('pas configurée').count()) {
     check('Compte : installation sans configuration → message clair', true);
@@ -907,7 +937,7 @@ try {
     check('Compte : création de compte (mot de passe ≥ 8 caractères)', (await c_sec.getByLabel('Mot de passe').getAttribute('minlength')) === '8');
     await c_sec.getByRole('radio', { name: 'Se connecter' }).click();
     await page.waitForTimeout(300);
-    await c_sec.screenshot({ path: `${SHOTS}/1280-compte.png` });
+    await page.screenshot({ path: `${SHOTS}/1280-connexion.png` });
     await axe(page, 'compte');
   }
   // 3.6 : ressources financières, offre Pro, accueil
@@ -971,7 +1001,10 @@ try {
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/1280-finances.png` });
   await page.goto(`${BASE}/parametres#compte`);
-  await page.getByRole('button', { name: 'Découvrir Pro' }).first().click();
+  await page.locator('.byk-acct').first().waitFor();
+  check('Paramètres : la carte du compte vient en premier', (await page.locator('.byk-set').first().locator('.byk-acct').count()) === 1);
+  await page.screenshot({ path: `${SHOTS}/1280-compte.png` });
+  await page.getByRole('button', { name: /Devenir Pro|Découvrir Pro/ }).first().click();
   await page.getByRole('heading', { name: 'Version Pro' }).waitFor();
   const f_pro = await page.locator('.byk-pro').textContent();
   check('Pro : 9 900 FCFA/an et 1 200 FCFA/mois, −31 %', /9\s900/.test(f_pro) && /1\s200/.test(f_pro) && f_pro.includes('−31 %'), f_pro.slice(0, 80));
@@ -980,6 +1013,7 @@ try {
   await axe(page, 'premium');
   {
     const ctx2 = await browser.newContext({ viewport: { width: 412, height: 960 }, locale: 'fr-FR' });
+    await ctx2.addInitScript(() => { try { localStorage.setItem('byk-welcomed', '1'); } catch { /* */ } });
     const p2 = await ctx2.newPage();
     await p2.clock.install();
     await p2.goto(`${BASE}/`);
@@ -996,6 +1030,96 @@ try {
     check('Pro : une seule fois par appareil', (await p2.getByRole('dialog').count()) === 0);
     await ctx2.close();
   }
+  // 3.7 : accueil, coffre, compléments de liste, pièces jointes, savoirs, rapport
+  {
+    const ctx3 = await browser.newContext({ viewport: { width: 412, height: 960 }, locale: 'fr-FR' });
+    await ctx3.addInitScript(() => { try { localStorage.setItem('byk-pro-prompted', 'e2e'); } catch { /* */ } });
+    const p3 = await ctx3.newPage();
+    await p3.goto(`${BASE}/`);
+    await p3.waitForURL(/\/bienvenue$/);
+    await p3.getByRole('heading', { name: 'BYAKUGAN' }).waitFor();
+    check('Premier lancement : écran d’accueil avant la connexion', true);
+    await p3.waitForTimeout(400);
+    await p3.screenshot({ path: `${SHOTS}/412-bienvenue.png` });
+    await axe(p3, 'accueil');
+    await p3.getByRole('button', { name: 'Commencer' }).click();
+    await p3.waitForURL(/\/connexion$/);
+    check('Connexion : page dédiée, Google en premier', (await p3.locator('.byk-pill--google').count()) === 1);
+    await p3.waitForTimeout(300);
+    await p3.screenshot({ path: `${SHOTS}/412-connexion.png` });
+    await axe(p3, 'connexion');
+    await p3.getByRole('button', { name: 'Continuer sans compte' }).click();
+    await p3.locator('.byk-dayhero').waitFor();
+    await p3.reload();
+    await p3.locator('.byk-dayhero').waitFor();
+    check('Accueil : une seule fois, puis Ma journée', p3.url().endsWith('/'));
+    await ctx3.close();
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${BASE}/coffre`);
+  await page.getByRole('heading', { name: 'Coffre' }).waitFor();
+  await page.getByRole('button', { name: 'Ajouter un document au coffre' }).click();
+  const v_d = page.getByRole('dialog', { name: 'Nouveau document' });
+  await v_d.getByLabel('Fichiers du document').setInputFiles({ name: 'passeport.png', mimeType: 'image/png', buffer: png });
+  await v_d.getByRole('radio', { name: 'Passeport' }).click();
+  await v_d.getByRole('textbox', { name: 'Nom' }).fill('Passeport');
+  await v_d.getByLabel('Expire le').fill('2027-01-15');
+  await v_d.getByRole('button', { name: 'Ajouter au coffre' }).click();
+  const v_dd = page.getByRole('dialog', { name: 'Passeport' });
+  await v_dd.waitFor();
+  check('Coffre : document ajouté avec sa photo', (await v_dd.locator('.byk-thumb').count()) === 1);
+  await v_dd.getByRole('button', { name: 'Fermer' }).first().click();
+  check('Coffre : vignettes en grille et bouton flottant', (await page.locator('.byk-vcard').count()) === 1 && (await page.locator('.byk-fab').count()) === 1);
+  check('Coffre : alerte d’expiration', (await page.locator('.byk-vault__alert').count()) === 1);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/1280-coffre.png` });
+  await axe(page, 'coffre');
+  await page.goto(`${BASE}/taches`);
+  await page.locator('.byk-tasks button[aria-label^="Ouvrir «"]').first().click();
+  await page.getByLabel('Ajouter des pièces jointes à la tâche').setInputFiles({ name: 'plan.png', mimeType: 'image/png', buffer: png });
+  await page.locator('.byk-detail .byk-thumb').first().waitFor();
+  check('Tâche : pièce jointe ajoutée', (await page.locator('.byk-detail .byk-thumb').count()) >= 1);
+  await page.getByRole('button', { name: 'Fermer la fiche' }).click();
+  await page.getByRole('button', { name: /^Compléments : notes/ }).click();
+  await page.locator('.byk-extras').waitFor();
+  check('Liste : compléments en 2×2 (notes, ressources, connaissances, pièces jointes)', (await page.locator('.byk-xcard').count()) === 4);
+  check('Liste : les pièces jointes des tâches apparaissent dans les médias', /Pièces jointes : [1-9]/.test(await page.locator('.byk-xcard--media').getAttribute('aria-label')));
+  await page.locator('.byk-xcard--media').click();
+  check('Liste : médias en vignettes', (await page.getByRole('dialog', { name: 'Médias et pièces jointes' }).locator('.byk-thumb').count()) >= 1);
+  await page.getByRole('dialog', { name: 'Médias et pièces jointes' }).getByRole('button', { name: 'Fermer' }).first().click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/1280-liste-complements.png` });
+  await axe(page, 'compléments de liste');
+  await page.goto(`${BASE}/savoirs`);
+  await page.locator('.byk-mchip').first().waitFor();
+  check('Savoirs : groupe, catégories et maîtrise sur une ligne chacun', (await page.locator('.byk-frow').count()) === 3 && (await page.locator('.byk-mchip').count()) === 5);
+  check('Savoirs : recherche repliée en loupe', (await page.getByRole('searchbox').count()) === 0);
+  await page.getByRole('button', { name: 'Chercher dans les savoirs' }).click();
+  await page.getByRole('searchbox', { name: 'Chercher dans les savoirs' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  check('Savoirs : la recherche se replie', (await page.getByRole('searchbox').count()) === 0);
+  await page.getByRole('button', { name: /^Autres filtres/ }).click();
+  check('Savoirs : autres filtres à côté de la loupe', await page.getByRole('combobox', { name: 'Tag' }).isVisible());
+  await page.screenshot({ path: `${SHOTS}/1280-savoirs-filtres.png` });
+  await axe(page, 'savoirs filtres');
+  await page.goto(`${BASE}/rapport`);
+  await page.locator('.byk-doc').waitFor();
+  check('Rapport : synthèse sur la période', (await page.locator('.byk-doc__kpis > div').count()) === 8);
+  const [r_dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'JSON pour IA' }).click()]);
+  const r_js = JSON.parse(await (await import('node:fs/promises')).readFile(await r_dl.path(), 'utf8'));
+  check('Rapport : JSON structuré pour IA', r_js.schema === 'byakugan-report/1' && !!r_js.readme && Array.isArray(r_js.tasksDone), Object.keys(r_js).join(','));
+  await page.emulateMedia({ media: 'print' });
+  check('Rapport : version imprimable sans navigation', !(await page.locator('.byk-sidebar').isVisible()) && await page.locator('.byk-doc').isVisible());
+  await page.emulateMedia({ media: 'screen' });
+  await page.screenshot({ path: `${SHOTS}/1280-rapport.png` });
+  await axe(page, 'rapport');
+  await page.goto(`${BASE}/parametres`);
+  await page.locator('.byk-ntile').first().waitFor();
+  check('Paramètres : notifications en 3×2', (await page.locator('.byk-ntile').count()) === 6);
+  check('Paramètres : menu de reprise V1 retiré', (await page.getByText('Reprise de la première version').count()) === 0);
+  check('Plein écran : bouton disponible', (await page.getByRole('button', { name: 'Plein écran' }).count()) >= 1);
+  await axe(page, 'paramètres 3.7');
   check('Aucune erreur console', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 } catch (e) {

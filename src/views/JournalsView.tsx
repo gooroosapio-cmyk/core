@@ -1,3 +1,4 @@
+import { SearchToggle } from '../ui/SearchToggle';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useToday } from '../data/hooks';
@@ -49,8 +50,7 @@ function Shelf() {
           ))}
         </div>
         {entries.length > 0 && (
-          <div className="byk-searchbox"><Icon name="search" size={20} />
-            <input type="search" className="byk-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher dans les pages" aria-label="Chercher dans les pages" /></div>
+          <div className="byk-toolrow"><SearchToggle value={q} onChange={setQ} label="Chercher dans les pages" /></div>
         )}
         {q.trim() ? (
           <>

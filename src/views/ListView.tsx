@@ -11,6 +11,7 @@ import { TaskRow } from '../ui/TaskRow';
 import { useOpenTask, viewPath } from '../ui/nav';
 import { ListDialogs, listMenu, type ListDialog } from '../ui/ListDialogs';
 import { useGoals } from '../data/useGoals';
+import { ListExtras } from '../ui/ListExtras';
 
 type Kind = Exclude<SmartView, 'myday'> | 'list';
 
@@ -88,6 +89,11 @@ export function ListView({ kind }: { kind: Kind }) {
                 <Icon name={pref.showCompleted ? 'eye' : 'eye-off'} size={22} />
               </button>
             )}
+            {(kind === 'list' || kind === 'tasks') && (
+              <button type="button" className={`byk-iconbtn ${pref.extras ? 'is-on' : ''}`} aria-pressed={!!pref.extras} aria-label="Compléments : notes, ressources, connaissances, médias" title="Compléments de la liste" onClick={() => setPref({ extras: !pref.extras })}>
+                <Icon name="layers" size={22} />
+              </button>
+            )}
             {list && !list.system && <Menu label="Options de la liste" items={listMenu(list, setDialog, nav)} />}
           </div>
         </div>
@@ -119,6 +125,7 @@ export function ListView({ kind }: { kind: Kind }) {
           </>
         ) : (
           <>
+            {pref.extras && (kind === 'list' || kind === 'tasks') && <ListExtras tasks={base} onOpenTask={(id) => open(id)} />}
             <ul className="byk-tasks">{openTasks.map((t) => row(t, openTasks))}</ul>
             {kind === 'completed' ? (
               doneTasks.length ? <ul className="byk-tasks">{doneTasks.map((t) => row(t, doneTasks))}</ul> : <EmptyState title="Aucune tâche terminée">L'historique des tâches accomplies s'affichera ici.</EmptyState>

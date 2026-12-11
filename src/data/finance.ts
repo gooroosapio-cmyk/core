@@ -83,6 +83,7 @@ export const deletePoint = (date: string) => saving(() => db.transaction('rw', d
 export type ItemDraft = Pick<FinItem, 'kind' | 'name' | 'amount' | 'currency'> & Partial<FinItem>;
 export const createItem = (d: ItemDraft) => saving(async () => {
   guard(d.name, d.note, d.counterpart, d.category);
+  checkPhoto(d.photo);
   const now = nowIso();
   const i: FinItem = {
     id: uid(), category: '', date: now.slice(0, 10), due: null, counterpart: '', debtorId: null, payments: [], closed: false, note: '',
@@ -92,8 +93,11 @@ export const createItem = (d: ItemDraft) => saving(async () => {
   await db.finItems.add(i);
   return i;
 });
+const PHOTO = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/;
+const checkPhoto = (p: string | null | undefined) => { if (p && (!PHOTO.test(p) || p.length > 250_000)) throw new Error('Miniature invalide ou trop lourde.'); };
 export const updateItem = (id: string, patch: Partial<FinItem>) => saving(async () => {
   guard(patch.name, patch.note, patch.counterpart, patch.category);
+  checkPhoto(patch.photo);
   if (patch.amount !== undefined) { patch.amount = money(patch.amount); if (patch.amount < 0) throw new Error('Le montant doit être positif.'); }
   await db.finItems.update(id, { ...patch, updatedAt: nowIso() });
 });

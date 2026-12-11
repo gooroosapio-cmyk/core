@@ -1,11 +1,11 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSettings, useToday } from '../data/hooks';
 import * as F from '../data/finance';
 import type { Debtor, FinAccount, FinAccountKind, FinItem, FinItemKind, FinMove, FinMoveKind, RiskLevel } from '../data/types';
 import { addDays } from '../domain/dates';
 import {
-  ACCOUNT_KIND_ICON, ACCOUNT_KIND_LABEL, ASSET_CATEGORIES, balanceAt, convert, debtorSummary, expectedRecovery, INCOME_CATEGORIES, ITEM_KIND_LABEL,
+  ASSET_ICONS, assetIcon,   ACCOUNT_KIND_ICON, ACCOUNT_KIND_LABEL, ASSET_CATEGORIES, balanceAt, convert, debtorSummary, expectedRecovery, INCOME_CATEGORIES, ITEM_KIND_LABEL,
   ITEM_KIND_PLURAL, lastMonths, monthlyTotals, MOVE_CATEGORIES, paidOf, pointDates, recoveryRate, remainingOf, RISK, spendBetween, wealthAt,
 } from '../domain/finance';
 import { CURRENCIES, fmtMoney, MAIN_CURRENCY, type Money } from '../domain/resources';
@@ -249,6 +249,7 @@ function Balance({ d, open }: { d: Data; open: Open }) {
           const rem = remainingOf(i);
           return (
             <li key={i.id}><button type="button" className={`byk-fin-item ${i.closed ? 'is-closed' : ''}`} onClick={() => open({ item: i })}>
+              {kind === 'asset' && <span className="byk-fin-thumb" aria-hidden>{i.photo ? <img src={i.photo} alt="" /> : <Icon name={assetIcon(i)} size={20} />}</span>}
               <span className="byk-fin-item__body"><strong>{i.name}</strong>
                 <small>{[i.category, kind === 'debt' && i.counterpart, debtor?.name, i.due && `échéance ${fd(i.due)}`, i.closed && 'soldé'].filter(Boolean).join(' · ')}</small>
                 {kind !== 'asset' && i.amount > 0 && <span className="byk-fin-item__bar" aria-hidden><i style={{ width: `${Math.min(100, (paidOf(i) / i.amount) * 100)}%` }} /></span>}
@@ -446,6 +447,18 @@ function AccountDialog({ a, d, onClose }: { a: FinAccount | null; d: Data; onClo
   );
 }
 
+/** Miniature compressée (≈ 240 px, JPEG) gardée dans la fiche du bien : elle suit le consentement « finances ». */
+async function photoThumb(file: File): Promise<string> {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 240 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+  return c.toDataURL('image/jpeg', 0.78);
+}
+
 function ItemDialog({ item, kind, debtorId, d, onClose }: { item: FinItem | null; kind: FinItemKind; debtorId?: string; d: Data; onClose: () => void }) {
   const today = useToday();
   const live = item ? d.items.find((i) => i.id === item.id) ?? item : null;
@@ -458,13 +471,16 @@ function ItemDialog({ item, kind, debtorId, d, onClose }: { item: FinItem | null
   const [counterpart, setCp] = useState(item?.counterpart ?? '');
   const [debtor, setDebtor] = useState(item?.debtorId ?? debtorId ?? '');
   const [note, setNote] = useState(item?.note ?? '');
+  const [icon, setIcon] = useState(item?.icon ?? '');
+  const [photo, setPhoto] = useState<string | null>(item?.photo ?? null);
+  const photoIn = useRef<HTMLInputElement>(null);
   const [pay, setPay] = useState('');
   const [payDate, setPayDate] = useState(today);
   const [payErr, setPayErr] = useState('');
   const { err, busy, submit } = useSubmit(async () => {
     const n = num(amount);
     if (!Number.isFinite(n)) throw new Error('Montant invalide.');
-    const patch = { name, category, amount: n, currency, date, due: due || null, counterpart, debtorId: kind === 'claim' ? debtor || null : null, note };
+    const patch = { name, category, amount: n, currency, date, due: due || null, counterpart, debtorId: kind === 'claim' ? debtor || null : null, note, ...(kind === 'asset' ? { icon: icon || undefined, photo } : {}) };
     if (item) await F.updateItem(item.id, patch); else { await F.createItem({ kind, ...patch }); toast(`${ITEM_KIND_LABEL[kind]} ajoutée.`); }
   }, onClose);
   const dx = debtor ? d.debtors.find((x) => x.id === debtor) : undefined;
@@ -476,6 +492,22 @@ function ItemDialog({ item, kind, debtorId, d, onClose }: { item: FinItem | null
     </>} />}>
       <form id="fin-form" onSubmit={submit}>
         <label className="byk-field"><span>{kind === 'asset' ? 'Bien' : kind === 'debt' ? 'Objet de la dette' : 'Objet de la créance'}</span><input className="byk-input" required value={name} onChange={(e) => setName(e.target.value)} /></label>
+        {kind === 'asset' && (
+          <div className="byk-field">
+            <span>Visuel</span>
+            <div className="byk-fin-visual">
+              <button type="button" className="byk-fin-thumb is-big" onClick={() => photoIn.current?.click()} aria-label={photo ? 'Changer la photo du bien' : 'Ajouter une photo du bien'}>
+                {photo ? <img src={photo} alt="" /> : <Icon name={assetIcon({ icon, category })} size={28} />}
+                <span className="byk-fin-thumb__cam" aria-hidden><Icon name="images" size={12} /></span>
+              </button>
+              <div className="byk-fin-icons" role="radiogroup" aria-label="Icône du bien">
+                {ASSET_ICONS.map((a) => <button key={a.key} type="button" role="radio" aria-checked={icon === a.key} title={a.label} aria-label={a.label} className={`byk-iconbtn ${assetIcon({ icon, category }) === a.key ? 'is-on' : ''}`} onClick={() => setIcon(a.key)}><Icon name={a.key} size={18} /></button>)}
+              </div>
+              {photo && <button type="button" className="byk-link" onClick={() => setPhoto(null)}>Retirer la photo</button>}
+            </div>
+            <input ref={photoIn} type="file" accept="image/*" hidden aria-label="Photo du bien" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void photoThumb(f).then(setPhoto, () => toast('Image illisible.')); }} />
+          </div>
+        )}
         {kind === 'asset' && <label className="byk-field"><span>Catégorie</span><input className="byk-input" list="fin-asset-cats" value={category} onChange={(e) => setCat(e.target.value)} /><datalist id="fin-asset-cats">{ASSET_CATEGORIES.map((c) => <option key={c} value={c} />)}</datalist></label>}
         {kind === 'debt' && <label className="byk-field"><span>Créancier (à qui je dois)</span><input className="byk-input" value={counterpart} onChange={(e) => setCp(e.target.value)} /></label>}
         {kind === 'claim' && <label className="byk-field"><span>Débiteur</span><select className="byk-input" value={debtor} onChange={(e) => setDebtor(e.target.value)}><option value="">— Aucun —</option>{d.debtors.map((x) => <option key={x.id} value={x.id}>{x.name} ({RISK_LETTER[x.risk]})</option>)}</select></label>}

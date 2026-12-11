@@ -4,7 +4,7 @@ import { useLists, useTasks, useToday } from '../data/hooks';
 import { blankHabit, clearDay, createHabit, deleteHabit, markDay, setTrackKind, updateHabit, useHabits, useTrackLogs } from '../data/tracker';
 import { SYSTEM_LIST_ID, type Habit, type HabitSchedule } from '../data/types';
 import { longDay, relDay } from '../domain/dates';
-import { dayState, dayValue, logMap, scheduleText, streak, successRate, trackItems, weekGrid, WEEKDAY_SHORT, type DayState, type TrackItem } from '../domain/tracker';
+import { dayState, dayValue, globalStreak, logMap, scheduleText, seriesHealth, streak, weekRuns, type DayRun, successRate, trackItems, weekGrid, WEEKDAY_SHORT, type DayState, type TrackItem } from '../domain/tracker';
 import { Dialog, EmptyState, Icon, Menu, toast } from '../ui/primitives';
 import { viewPath } from '../ui/nav';
 import { BarChart } from '../ui/Charts';
@@ -66,32 +66,13 @@ export function TrackerView() {
           <EmptyState title="Aucune habitude suivie">Crée une habitude, ou donne une répétition à une tâche : elle apparaîtra ici automatiquement.</EmptyState>
         ) : (
           <>
-            <section className="byk-trk__today" aria-labelledby="trk-today">
-              <h2 id="trk-today" className="byk-dcard__title"><span className="byk-brush">Aujourd'hui</span></h2>
-              {todayItems.length ? (
-                <ul className="byk-trk__list">
-                  {todayItems.map((i) => {
-                    const s = dayState(i, today, today, logs);
-                    const v = dayValue(i, today, logs);
-                    return (
-                      <li key={i.key} className={`byk-trk__row byk-tone--${i.tone} is-${s}`}>
-                        <span className="byk-trk__ico" aria-hidden>{i.icon || <Icon name={i.source === 'series' ? 'repeat' : 'tracker'} size={18} />}</span>
-                        <span className="byk-trk__name">{i.title}<small>{s === 'partial' ? `${v} %` : STATE_LABEL[s]}</small></span>
-                        {i.kind === 'measure' && s !== 'done' && s !== 'partial' && <button type="button" className="byk-trk__pct" onClick={() => setMeasure({ item: i, date: today })} aria-label={`Mesurer « ${i.title} »`}>%</button>}
-                        <button type="button" className={`byk-trk__check ${s === 'done' || s === 'partial' ? 'is-on' : ''}`} aria-pressed={s === 'done' || s === 'partial'} aria-label={s === 'done' || s === 'partial' ? `Annuler le pointage de « ${i.title} »` : `Marquer « ${i.title} » comme fait`} onClick={() => (i.kind === 'measure' && s !== 'done' && s !== 'partial' ? void markDay(i, today, 100, today) : check(i))}>
-                          <Icon name="check" size={20} />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : <p className="byk-muted">Aucune action programmée aujourd'hui. Les jours libres ne comptent jamais comme « non faits ».</p>}
-            </section>
-
+            <StreakHero items={items} today={today} logs={logs} />
             <ul className="byk-trk__cards">
               {items.map((i) => (
                 <TrackCard key={i.key} item={i} today={today} logs={logs} weeks={weeks}
                   onCell={(d) => check(i, d)}
+                  onToday={() => { const s = dayState(i, today, today, logs); if (i.kind === 'measure' && s !== 'done' && s !== 'partial') void markDay(i, today, 100, today); else check(i); }}
+                  onMeasure={() => setMeasure({ item: i, date: today })}
                   menu={[
                     { label: i.kind === 'check' ? 'Pointer en % (mesure)' : 'Pointer en oui / non', icon: 'sync', onSelect: () => void setTrackKind(i, i.kind === 'check' ? 'measure' : 'check') },
                     i.kind === 'measure' && { label: "Saisir le % d'aujourd'hui…", icon: 'edit', onSelect: () => setMeasure({ item: i, date: today }) },
@@ -119,10 +100,40 @@ export function TrackerView() {
   );
 }
 
-function TrackCard({ item, today, logs, weeks, onCell, menu }: { item: TrackItem; today: string; logs: Map<string, number>; weeks: number; onCell: (d: string) => void; menu: Parameters<typeof Menu>[0]['items'] }) {
+function StreakHero({ items, today, logs }: { items: TrackItem[]; today: string; logs: Map<string, number> }) {
+  const g = globalStreak(items, today, logs);
+  const week = weekRuns(items, today, logs);
+  const late = items.filter((i) => seriesHealth(i, today, logs).status === 'late').length;
+  return (
+    <section className={`byk-streak ${g.keptToday ? 'is-kept' : ''}`} aria-labelledby="trk-streak">
+      <div className="byk-streak__flame" aria-hidden><Icon name="flame" size={34} /><b>{g.current}</b></div>
+      <div className="byk-streak__body">
+        <h2 id="trk-streak" className="byk-streak__title">{g.current ? `${g.current} jour${g.current > 1 ? 's' : ''} de série` : 'Lance ta série'}</h2>
+        <p className="byk-streak__sub">{g.keptToday ? "Journée tenue : la flamme est entretenue." : "Pointe toutes les actions du jour pour entretenir la flamme."} · Record : {g.best} j{g.freezes ? ` · ${g.freezes} jour${g.freezes > 1 ? 's' : ''} libre${g.freezes > 1 ? 's' : ''} sans perte` : ''}</p>
+        <ol className="byk-streak__week" aria-label="Sept derniers jours">
+          {week.map((w) => (
+            <li key={w.date} className={`is-${w.run}`} title={`${relDay(w.date, today)} : ${RUN_LABEL[w.run]}`}>
+              <span>{WEEKDAY_SHORT[new Date(w.date + 'T00:00:00Z').getUTCDay()]}</span>
+              <i role="img" aria-label={`${relDay(w.date, today)} : ${RUN_LABEL[w.run]}`}>{w.run === 'kept' ? <Icon name="check" size={14} /> : w.run === 'missed' ? '×' : ''}</i>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <p className={`byk-streak__late ${late ? 'is-late' : ''}`}>{late ? `${late} série${late > 1 ? 's' : ''} en retard` : 'Toutes les séries sont à jour'}</p>
+    </section>
+  );
+}
+
+const RUN_LABEL: Record<DayRun, string> = { kept: 'journée tenue', missed: 'journée manquée', free: 'rien de programmé', pending: 'en cours', future: 'à venir' };
+
+function TrackCard({ item, today, logs, weeks, onCell, onToday, onMeasure, menu }: { item: TrackItem; today: string; logs: Map<string, number>; weeks: number; onCell: (d: string) => void; onToday: () => void; onMeasure: () => void; menu: Parameters<typeof Menu>[0]['items'] }) {
   const grid = weekGrid(today, weeks);
   const st = streak(item, today, logs);
   const rate = successRate(item, today, logs);
+  const health = seriesHealth(item, today, logs);
+  const due = item.scheduled(today);
+  const ts = dayState(item, today, today, logs);
+  const on = ts === 'done' || ts === 'partial';
   const months = grid.map((w, i) => (i === 0 || w[0].slice(5, 7) !== grid[i - 1][0].slice(5, 7) ? MONTH.format(new Date(w[0] + 'T00:00:00Z')).replace('.', '') : ''));
   return (
     <li className={`byk-trk__card byk-tone--${item.tone}`}>
@@ -131,7 +142,14 @@ function TrackCard({ item, today, logs, weeks, onCell, menu }: { item: TrackItem
         <span className="byk-trk__title">
           <strong>{item.title}</strong>
           <small><Icon name="flame" size={13} /> Série : {st} · {rate === null ? 'pas encore de recul' : `${Math.round(rate)} % sur 30 jours`} · {item.scheduleText}{item.kind === 'measure' ? ' · en %' : ''}</small>
+          <span className={`byk-trk__health is-${health.status}`}>{health.status === 'new' ? 'Nouvelle série' : `${health.done}/${health.planned} sur 4 semaines`}{health.status === 'late' ? ` · ${health.late} en retard` : health.status === 'ok' ? ' · à jour' : ''}</span>
         </span>
+        {due ? <>
+          {item.kind === 'measure' && !on && <button type="button" className="byk-trk__pct" onClick={onMeasure} aria-label={`Mesurer « ${item.title} »`}>%</button>}
+          <button type="button" className={`byk-trk__check ${on ? 'is-on' : ''}`} aria-pressed={on} aria-label={on ? `Annuler le pointage de « ${item.title} »` : `Marquer « ${item.title} » comme fait`} onClick={onToday}>
+            {ts === 'partial' ? <small>{dayValue(item, today, logs)} %</small> : <Icon name="check" size={20} />}
+          </button>
+        </> : <span className="byk-trk__free" title="Rien de programmé aujourd'hui">libre</span>}
         <Menu label={`Options de « ${item.title} »`} items={menu} />
       </div>
       <div className="byk-trk__gridwrap">

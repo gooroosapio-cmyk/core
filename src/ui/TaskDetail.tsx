@@ -8,6 +8,7 @@ import { describeRecurrence, RECURRENCE_LABEL } from '../domain/recurrence';
 import { AutoField, Dialog, Icon, IconButton, Menu, StarFilled, toast } from './primitives';
 import { completeWithFeedback } from './TaskRow';
 import { NotesSection } from './Notes';
+import { TaskAttachments } from './TaskAttachments';
 import { TaskKnowledge } from './TaskKnowledge';
 import { TaskResources } from './TaskResources';
 import { useNavigate } from 'react-router-dom';
@@ -143,6 +144,7 @@ export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; tod
 
         <TaskResources task={t} />
         <TaskKnowledge task={t} />
+        <TaskAttachments task={t} />
 
         <section className="byk-sheet">
           <details className="byk-details" open={!!(t.expected || t.result)}>

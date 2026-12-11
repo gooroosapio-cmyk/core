@@ -1,3 +1,4 @@
+import { SearchToggle } from '../ui/SearchToggle';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLists, useTasks, useToday } from '../data/hooks';
@@ -63,8 +64,7 @@ export function GoalsView() {
           ))}
         </div>
         {goals.length > 3 && (
-          <div className="byk-searchbox"><Icon name="search" size={20} />
-            <input type="search" className="byk-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un objectif" aria-label="Chercher un objectif" /></div>
+          <div className="byk-toolrow"><SearchToggle value={q} onChange={setQ} label="Chercher un objectif" /></div>
         )}
         {!shown.length && (
           <EmptyState title={goals.length ? 'Aucun objectif ici' : 'Aucun objectif pour l’instant'}>

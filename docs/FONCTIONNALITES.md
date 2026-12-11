@@ -1,5 +1,24 @@
 # Fonctionnalités, limites et suite
 
+## v3.7.0
+
+- **Accueil et connexion** : au premier lancement sans compte, écran d'accueil (`/bienvenue`), puis page de connexion dédiée (`/connexion`) avec « Continuer avec Google » en premier, e-mail et mot de passe, ou « Continuer sans compte ». Par défaut, aucun compte n'est connecté.
+- **Paramètres** : 1. Compte (carte avec bannière, statut, e-mail, fournisseur, version, « Devenir Pro », synchronisation) ; 2. Apparence (plus le plein écran) ; 3. Notifications en grille 3 × 2 ; puis date, révisions, exports et sauvegarde, stockage. Le menu de reprise V1 est retiré (les données V1 ne sont pas touchées).
+- **Administration** : le compte administrateur est enregistré côté serveur (table privée, jamais dans le code) et vérifié par le serveur (`byk_is_admin`). Il voit une fenêtre « Administration » avec des chiffres agrégés uniquement (comptes, actifs, objets, opérations, pièces jointes). Les autres comptes sont des utilisateurs.
+- **Coffre** (`/coffre`, à la place de « Dash » dans la grille Mémoire ; le tableau de bord reste sur le logo) : pièces d'identité, passeports, permis, cartes, factures, papiers ; photos ou PDF ; vignettes 2 × 2 (floutables), bouton flottant +, dates d'expiration et alerte à 60 jours. **Jamais synchronisé**, exclu des sauvegardes sauf « Sauvegarde avec le coffre… » confirmée ; refus des mots de passe et codes.
+- **Pièces jointes des tâches** (fiche › Pièces jointes, 20 Mo par fichier) ; elles apparaissent dans les médias de la liste.
+- **Compléments d'une liste** (bouton calques) : Notes, Ressources, Connaissances, Pièces jointes en 2 × 2 avec aperçu léger ; bouton « Liens et applications » vers les sites et applications des ressources liées.
+- **Listes de tâches** en cartes aérées avec pastilles.
+- **Tracker** : la case à cocher est sur la ligne du titre de chaque tableau (plus de liste séparée) ; **série façon flamme** (jours tenus d'affilée, record, bande des 7 jours, jours libres sans perte) ; état de chaque série (x/y sur 4 semaines, à jour ou en retard).
+- **Journaux** : mode **Lire** (mise en page soignée) avec **annotations** (sélectionner un passage → Annoter : surlignage en 4 couleurs et commentaire) ; séparateurs plus visibles ; **taille des autocollants** (curseur, ou touches + et −).
+- **Savoirs** : une ligne pour les groupes (Tous, Humain, Monde, Finances), une pour les catégories, une pour les niveaux de maîtrise (couleur et jauge) ; loupe repliable et bouton « Autres filtres ».
+- **Recherche repliée** en loupe discrète (Savoirs, Journaux, Objectifs, Ressources) : elle se replie seule quand elle est vide.
+- **Biens du patrimoine** : icône (maison, terrain, véhicule, actions, bijoux, équipement…) ou miniature photo (≈ 240 px, gardée dans la fiche, donc sous l'accord « finances »).
+- **Rapport** (`/rapport`, Paramètres › Exports, tableau de bord) : période (7 j, 30 j, mois, trimestre, année, dates), synthèse, tâches, objectifs, habitudes, journal, savoirs, finances en option ; **PDF** via « Enregistrer en PDF » du navigateur, **JSON pour IA** (`byakugan-report/1`, documenté) et **Markdown**. Le coffre n'y figure jamais.
+- **Plein écran** : demandé au premier toucher (exigence des navigateurs), réglable ; bouton dans la barre du haut et petit bouton discret « Réduire » en plein écran ; application installée en plein écran.
+- **Tableau de bord** : 12 indicateurs (ajouts : série, patrimoine estimé, coffre, rapport).
+
+
 ## v3.6.1
 
 - **Offre Pro** : nouvelle illustration (carnet, horloge, aquarelle) en fond de la vignette, assombrie en thème sombre.

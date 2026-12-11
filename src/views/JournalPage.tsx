@@ -8,6 +8,7 @@ import { longDay } from '../domain/dates';
 import { BLOCK_LABEL, MODEL, MOOD_LABEL, MOODS, STICKERS } from '../domain/journals';
 import { shrinkImage } from '../ui/GoalImages';
 import { useObjectUrl } from '../ui/Markdown';
+import { Divider, JournalReader } from '../ui/JournalReader';
 import { AutoField, Dialog, EmptyState, Icon, IconButton, Menu, StarFilled, toast } from '../ui/primitives';
 
 const ADDABLE: BlockType[] = ['text', 'heading', 'field', 'checklist', 'number', 'mood', 'rating', 'quote', 'image', 'divider'];
@@ -18,6 +19,7 @@ export function JournalPage({ journalId, entryId }: { journalId: string; entryId
   const journal = useLiveQuery(() => db.journals.get(journalId), [journalId]);
   const nav = useNavigate();
   const [stickers, setStickers] = useState(false);
+  const [reading, setReading] = useState(false);
   if (e === undefined || journal === undefined) {
     return <div className="byk-view"><div className="byk-page"><EmptyState title="Page introuvable"><button type="button" className="byk-link" onClick={() => nav(`/journaux/${journalId}`)}>Retour au journal</button></EmptyState></div></div>;
   }
@@ -37,10 +39,19 @@ export function JournalPage({ journalId, entryId }: { journalId: string; entryId
           <button type="button" className={`byk-iconbtn byk-fav ${e.favorite ? 'is-on' : ''}`} aria-pressed={e.favorite} aria-label={e.favorite ? 'Retirer la page des favoris' : 'Ajouter la page aux favoris'} onClick={() => void J.updateEntry(e.id, { favorite: !e.favorite })}>
             {e.favorite ? <StarFilled size={22} /> : <Icon name="star" size={22} />}
           </button>
+          <button type="button" className={`byk-btn byk-btn--sm byk-jmode ${reading ? 'byk-btn--accent' : ''}`} aria-pressed={reading} onClick={() => setReading((r) => !r)}>
+            <Icon name={reading ? 'edit' : 'book'} size={18} />{reading ? 'Écrire' : 'Lire'}
+          </button>
           <Menu label="Options de la page" items={[{ label: 'Supprimer la page', icon: 'trash', danger: true, onSelect: () => void remove() }]} />
         </div>
       </header>
       <div className="byk-page">
+        {reading ? (
+          <div className={`byk-jsheet byk-jsheet--${journal.model} is-reading`}>
+            <StickerLayer e={e} readOnly />
+            <JournalReader entry={e} title={e.title} />
+          </div>
+        ) : <>
         <article className={`byk-jsheet byk-jsheet--${journal.model}`}>
           <StickerLayer e={e} />
           <div className="byk-jsheet__top">
@@ -57,6 +68,7 @@ export function JournalPage({ journalId, entryId }: { journalId: string; entryId
           <span className="byk-grow" />
           <button type="button" className="byk-btn" onClick={() => setStickers(true)}>🌸 Autocollants</button>
         </div>
+        </>}
       </div>
       {stickers && (
         <Dialog title="Autocollants" onClose={() => setStickers(false)}>
@@ -69,6 +81,13 @@ export function JournalPage({ journalId, entryId }: { journalId: string; entryId
             <div className="byk-stickers">
               {e.stickers.map((s) => <button key={s.id} type="button" className="byk-stickerbtn is-placed" aria-label={`Retirer ${s.emoji}`} onClick={() => void J.removeSticker(e.id, s.id)}>{s.emoji}<span aria-hidden>×</span></button>)}
             </div>
+            <h3 className="byk-field__label">Taille</h3>
+            <ul className="byk-plain byk-stsizes">{e.stickers.map((s) => (
+              <li key={s.id}><span style={{ fontSize: `${1.2 * s.size}rem` }} aria-hidden>{s.emoji}</span>
+                <input type="range" min={0.5} max={3} step={0.25} value={s.size} aria-label={`Taille de ${s.emoji}`} aria-valuetext={`${Math.round(s.size * 100)} %`} onChange={(ev) => void J.updateSticker(e.id, s.id, { size: Number(ev.target.value) })} />
+                <span className="byk-muted">{Math.round(s.size * 100)} %</span></li>
+            ))}</ul>
+            <p className="byk-hint">Astuce : sur la page, les touches + et − agrandissent ou réduisent l'autocollant sélectionné.</p>
           </>}
         </Dialog>
       )}
@@ -151,7 +170,7 @@ function BlockView({ entry, b, first, last }: { entry: JournalEntry; b: JournalB
       body = <ImageBlock entryId={id} b={b} />;
       break;
     case 'divider':
-      body = <div className="byk-jdivider" role="separator"><svg viewBox="0 0 120 12" width="120" height="12" aria-hidden><path d="M2 6h46M72 6h46M54 6c2-4 10-4 12 0c-2 4-10 4-12 0z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></svg></div>;
+      body = <Divider />;
       break;
   }
   return <section className={`byk-jblock byk-jblock--${b.type}`} aria-label={name}>{body}{tools}</section>;
@@ -216,7 +235,7 @@ function ImageBlock({ entryId, b }: { entryId: string; b: Extract<JournalBlock, 
 }
 
 /** Autocollants : glisser (souris, doigt) ou flèches ; Suppr pour retirer, R pour tourner. Position en % de la page. */
-function StickerLayer({ e }: { e: JournalEntry }) {
+function StickerLayer({ e, readOnly }: { e: JournalEntry; readOnly?: boolean }) {
   const layer = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const pos = (s: Sticker) => (drag?.id === s.id ? drag : s);
@@ -225,6 +244,7 @@ function StickerLayer({ e }: { e: JournalEntry }) {
     const r = layer.current!.getBoundingClientRect();
     return { x: clamp(((cx - r.left) / r.width) * 100 - 3), y: clamp(((cy - r.top) / r.height) * 100 - 2) };
   };
+  if (readOnly) return <div className="byk-jstickers" aria-hidden>{e.stickers.map((s) => <span key={s.id} className="byk-jsticker is-static" style={{ left: `${s.x}%`, top: `${s.y}%`, ['--rot' as string]: `${s.rot}deg`, fontSize: `${2 * s.size}rem` }}>{s.emoji}</span>)}</div>;
   return (
     <div ref={layer} className="byk-jstickers">
       {e.stickers.map((s) => {
@@ -232,7 +252,7 @@ function StickerLayer({ e }: { e: JournalEntry }) {
         return (
           <button key={s.id} type="button" className={`byk-jsticker ${drag?.id === s.id ? 'is-drag' : ''}`}
             style={{ left: `${p.x}%`, top: `${p.y}%`, ['--rot' as string]: `${s.rot}deg`, fontSize: `${2 * s.size}rem` }}
-            aria-label={`Autocollant ${s.emoji} : glisser ou flèches pour déplacer, R pour tourner, Suppr pour retirer`}
+            aria-label={`Autocollant ${s.emoji} : glisser ou flèches pour déplacer, + et − pour la taille, R pour tourner, Suppr pour retirer`}
             onPointerDown={(ev) => { ev.currentTarget.setPointerCapture(ev.pointerId); setDrag({ id: s.id, ...toPct(ev.clientX, ev.clientY) }); }}
             onPointerMove={(ev) => { if (drag?.id === s.id) setDrag({ id: s.id, ...toPct(ev.clientX, ev.clientY) }); }}
             onPointerUp={() => { if (drag?.id === s.id) { void J.updateSticker(e.id, s.id, { x: drag.x, y: drag.y }); setDrag(null); } }}
@@ -242,6 +262,8 @@ function StickerLayer({ e }: { e: JournalEntry }) {
               const mv: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
               if (mv[ev.key]) { ev.preventDefault(); void J.updateSticker(e.id, s.id, { x: clamp(s.x + mv[ev.key][0]), y: clamp(s.y + mv[ev.key][1]) }); }
               if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); void J.removeSticker(e.id, s.id); }
+              if (ev.key === '+' || ev.key === '=') void J.updateSticker(e.id, s.id, { size: Math.min(3, s.size + 0.25) });
+              if (ev.key === '-' || ev.key === '_') void J.updateSticker(e.id, s.id, { size: Math.max(0.5, s.size - 0.25) });
               if (ev.key === 'r' || ev.key === 'R') void J.updateSticker(e.id, s.id, { rot: ((s.rot + 30 + 180) % 360) - 180 });
             }}
             onDoubleClick={() => void J.removeSticker(e.id, s.id)}>

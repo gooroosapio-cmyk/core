@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, nowIso, uid } from './db';
 import { saving } from './save';
-import type { Attachment, BlockType, Journal, JournalBlock, JournalEntry, JournalModel, Sticker } from './types';
+import type { Annotation, Attachment, BlockType, Journal, JournalBlock, JournalEntry, JournalModel, Sticker } from './types';
 import { MODEL, newBlock, withIds } from '../domain/journals';
 
 export const useJournals = () => useLiveQuery(() => db.journals.toArray(), []) ?? [];
@@ -114,3 +114,13 @@ export const addSticker = (id: string, emoji: string) => mutate(id, (e) => {
 export const updateSticker = (id: string, sid: string, patch: Partial<Sticker>) =>
   mutate(id, (e) => ({ stickers: e.stickers.map((s) => (s.id === sid ? { ...s, ...patch, id: s.id } : s)) }));
 export const removeSticker = (id: string, sid: string) => mutate(id, (e) => ({ stickers: e.stickers.filter((s) => s.id !== sid) }));
+
+// ---------- Annotations du mode lecture (3.7) ----------
+export const addAnnotation = (id: string, a: Omit<Annotation, 'id' | 'createdAt'>) => {
+  const quote = a.quote.trim().slice(0, 400), text = a.text.trim().slice(0, 2000);
+  if (!quote) throw new Error('Sélectionne un passage à annoter.');
+  return mutate(id, (e) => ({ annotations: [...(e.annotations ?? []), { ...a, quote, text, id: uid(), createdAt: nowIso() }] }));
+};
+export const updateAnnotation = (id: string, aid: string, patch: Partial<Pick<Annotation, 'text' | 'color'>>) =>
+  mutate(id, (e) => ({ annotations: (e.annotations ?? []).map((a) => (a.id === aid ? { ...a, ...patch } : a)) }));
+export const removeAnnotation = (id: string, aid: string) => mutate(id, (e) => ({ annotations: (e.annotations ?? []).filter((a) => a.id !== aid) }));

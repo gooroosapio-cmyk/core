@@ -14,6 +14,11 @@ import { Icon, type IconName } from '../ui/primitives';
 import { DashNav } from '../ui/DashNav';
 import { Measure } from '../ui/Measure';
 import { viewPath } from '../ui/nav';
+import { useHabits, useTrackLogs } from '../data/tracker';
+import { globalStreak, logMap, trackItems } from '../domain/tracker';
+import { useDebtors, useFinAccounts, useFinBalances, useFinItems } from '../data/finance';
+import { wealthAt } from '../domain/finance';
+import { expiring, useVault } from '../data/vault';
 
 const pct = (n: number) => `${Math.round(n)} %`;
 const SHORT_DAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'narrow', timeZone: 'UTC' });
@@ -34,6 +39,17 @@ export function DashboardView() {
   const measures = useMeasures();
   const knowledge = useKnowledge();
   const resources = useResources();
+  const habits = useHabits(), trackLogs = useTrackLogs();
+  const finAccounts = useFinAccounts(), finBalances = useFinBalances(), finItems = useFinItems(), debtors = useDebtors();
+  const vault = useVault();
+  const extra = useMemo(() => {
+    const live = new Set(lists.filter((l) => !l.archived).map((l) => l.id));
+    const items = trackItems(habits, tasks, live, today);
+    const gs = globalStreak(items, today, logMap(trackLogs));
+    const w = wealthAt(today, finAccounts, finBalances, finItems, debtors, today);
+    const net = [...w.net].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+    return { gs, habits: items.length, net, soon: expiring(vault, today) };
+  }, [habits, tasks, lists, today, trackLogs, finAccounts, finBalances, finItems, debtors, vault]);
 
   const d = useMemo(() => {
     const liveIds = new Set(lists.filter((l) => !l.archived).map((l) => l.id));
@@ -114,6 +130,10 @@ export function DashboardView() {
             <Kpi icon="target" tone="lavande" label="Objectifs en cours" value={String(d.ongoing.length)} sub={d.avgResult === null ? 'résultat non mesuré' : `résultat moyen ${pct(d.avgResult)}`} meter={d.avgResult === null ? undefined : d.avgResult / 100} onClick={() => nav('/objectifs')} />
             <Kpi icon="brain" tone="rose" label="Révisions dues" value={String(d.reviewDue)} sub={d.kn.length ? `${d.kn.length} connaissance${d.kn.length > 1 ? 's' : ''}` : 'aucune connaissance'} alert={d.reviewDue > 0} onClick={() => nav('/reviser')} />
             <Kpi icon="wallet" tone="lin" label="Abonnements" value={money.main} sub={`par mois · ${d.renewals.length ? `${d.renewals.length} échéance${d.renewals.length > 1 ? 's' : ''} sous 7 j` : money.note}`} small onClick={() => nav('/ressources')} />
+            <Kpi icon="flame" tone="lin" label="Série" value={`${extra.gs.current} j`} sub={extra.habits ? `record ${extra.gs.best} j · ${extra.gs.keptToday ? 'journée tenue' : 'à entretenir aujourd’hui'}` : 'aucune habitude suivie'} alert={!!extra.habits && !extra.gs.keptToday && extra.gs.current > 0} onClick={() => nav('/tracker')} />
+            <Kpi icon="bank" tone="ciel" label="Patrimoine estimé" value={extra.net[0] ? fmtMoney(extra.net[0].amount, extra.net[0].currency) : '—'} sub={extra.net.length > 1 ? `+ ${extra.net.length - 1} autre${extra.net.length > 2 ? 's' : ''} devise${extra.net.length > 2 ? 's' : ''} (non additionnées)` : extra.net.length ? 'comptes, biens, créances − dettes' : 'ajoute tes comptes'} small onClick={() => nav('/ressources/finances')} />
+            <Kpi icon="vault" tone="graphite" label="Coffre" value={String(vault.length)} sub={extra.soon.length ? `${extra.soon.length} document${extra.soon.length > 1 ? 's' : ''} à renouveler` : vault.length ? 'documents à jour' : 'pièces et papiers importants'} alert={extra.soon.length > 0} onClick={() => nav('/coffre')} />
+            <Kpi icon="report" tone="lavande" label="Rapport" value="PDF" sub="bilan par période, JSON pour IA" small onClick={() => nav('/rapport')} />
             <Kpi icon="savoirs" tone="sauge" label="Maîtrise" value={d.mastered === null ? '—' : pct(d.mastered)} sub={d.kn.length ? 'connaissances maîtrisées' : 'ajoute une connaissance'} meter={d.mastered === null ? undefined : d.mastered / 100} onClick={() => nav('/savoirs')} />
           </ul>
         </section>

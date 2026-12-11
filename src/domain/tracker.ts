@@ -137,3 +137,53 @@ export function openOccurrence(item: TrackItem, d: string, today?: string): Task
   return item.occurrences.find((t) => isLive(t) && t.status === 'todo' && t.dueDate === d)
     ?? (d === today ? item.occurrences.find((t) => isLive(t) && t.status === 'todo' && !t.dueDate) : undefined);
 }
+
+/** Une journée est « tenue » si toutes les actions programmées ce jour-là sont pointées (partiel compris). */
+export type DayRun = 'kept' | 'missed' | 'free' | 'pending' | 'future';
+
+export function dayRun(items: TrackItem[], d: string, today: string, logs: Map<string, number>): DayRun {
+  if (d > today) return 'future';
+  const due = items.filter((i) => d >= i.start && i.scheduled(d));
+  if (!due.length) return 'free';
+  const ok = due.every((i) => { const s = dayState(i, d, today, logs); return s === 'done' || s === 'partial'; });
+  if (ok) return 'kept';
+  return d === today ? 'pending' : 'missed';
+}
+
+/**
+ * Série globale façon « flamme » : jours consécutifs tenus. Un jour libre ne casse rien (il « gèle » la série),
+ * aujourd'hui non terminé non plus. Record = plus longue série sur 2 ans.
+ */
+export function globalStreak(items: TrackItem[], today: string, logs: Map<string, number>): { current: number; best: number; keptToday: boolean; freezes: number } {
+  let current = 0, best = 0, run = 0, freezes = 0, broken = false;
+  const keptToday = dayRun(items, today, today, logs) === 'kept';
+  for (let i = 0, d = today; i < 730; i++, d = addDays(d, -1)) {
+    const r = dayRun(items, d, today, logs);
+    if (r === 'pending' || r === 'future') continue;
+    if (r === 'free') { if (!broken && current) freezes++; continue; }
+    if (r === 'kept') { run++; if (!broken) current++; }
+    else { broken = true; best = Math.max(best, run); run = 0; }
+  }
+  best = Math.max(best, run, current);
+  return { current, best, keptToday, freezes };
+}
+
+/** Les 7 derniers jours (le dernier = aujourd'hui) pour la bande hebdomadaire. */
+export function weekRuns(items: TrackItem[], today: string, logs: Map<string, number>): { date: string; run: DayRun }[] {
+  return Array.from({ length: 7 }, (_, k) => { const d = addDays(today, k - 6); return { date: d, run: dayRun(items, d, today, logs) }; });
+}
+
+/** Fréquence réelle sur 4 semaines et retard : la série est-elle à jour ? */
+export function seriesHealth(item: TrackItem, today: string, logs: Map<string, number>): { done: number; planned: number; late: number; status: 'ok' | 'late' | 'new' } {
+  let done = 0, planned = 0, late = 0, lateRun = true;
+  for (let i = 0, d = today; i < 28; i++, d = addDays(d, -1)) {
+    if (d < item.start) break;
+    if (!item.scheduled(d)) continue;
+    const s = dayState(item, d, today, logs);
+    if (s === 'pending') continue;
+    planned++;
+    if (s === 'done' || s === 'partial') { done++; lateRun = false; }
+    else if (lateRun) late++;
+  }
+  return { done, planned, late, status: planned === 0 ? 'new' : late > 0 ? 'late' : 'ok' };
+}

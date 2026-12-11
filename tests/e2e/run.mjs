@@ -1078,7 +1078,8 @@ try {
   await v_d.getByRole('button', { name: 'Ajouter au coffre' }).click();
   const v_dd = page.getByRole('dialog', { name: 'Passeport' });
   await v_dd.waitFor();
-  check('Coffre : document ajouté avec sa photo', (await v_dd.locator('.byk-thumb').count()) === 1);
+  const v_ok = await v_dd.locator('.byk-thumb').first().waitFor({ timeout: 4000 }).then(() => true, () => false);
+  check('Coffre : document ajouté avec sa photo', v_ok && (await v_dd.locator('.byk-thumb').count()) === 1);
   await v_dd.getByRole('button', { name: 'Fermer' }).first().click();
   check('Coffre : vignettes en grille et bouton flottant', (await page.locator('.byk-vcard').count()) === 1 && (await page.locator('.byk-fab').count()) === 1);
   check('Coffre : alerte d’expiration', (await page.locator('.byk-vault__alert').count()) === 1);
@@ -1094,7 +1095,8 @@ try {
   await page.getByRole('button', { name: /^Compléments : notes/ }).click();
   await page.locator('.byk-extras').waitFor();
   check('Liste : compléments en 2×2 (notes, ressources, connaissances, pièces jointes)', (await page.locator('.byk-xcard').count()) === 4);
-  check('Liste : les pièces jointes des tâches apparaissent dans les médias', /Pièces jointes : [1-9]/.test(await page.locator('.byk-xcard--media').getAttribute('aria-label')));
+  const x_media = await page.waitForFunction(() => /Pièces jointes : [1-9]/.test(document.querySelector('.byk-xcard--media')?.getAttribute('aria-label') ?? ''), null, { timeout: 4000 }).then(() => true, () => false);
+  check('Liste : les pièces jointes des tâches apparaissent dans les médias', x_media);
   await page.locator('.byk-xcard--media').click();
   check('Liste : médias en vignettes', (await page.getByRole('dialog', { name: 'Médias et pièces jointes' }).locator('.byk-thumb').count()) >= 1);
   await page.getByRole('dialog', { name: 'Médias et pièces jointes' }).getByRole('button', { name: 'Fermer' }).first().click();
@@ -1131,6 +1133,16 @@ try {
   check('Paramètres : menu de reprise V1 retiré', (await page.getByText('Reprise de la première version').count()) === 0);
   check('Plein écran : bouton disponible', (await page.getByRole('button', { name: 'Plein écran' }).count()) >= 1);
   await axe(page, 'paramètres 3.7');
+  await page.getByRole('button', { name: 'Réinitialiser…' }).click();
+  const wdlg = page.getByRole('dialog', { name: 'Réinitialiser cet appareil ?' });
+  await wdlg.waitFor();
+  const wbtn = wdlg.getByRole('button', { name: 'Télécharger la sauvegarde puis effacer' });
+  const wOff = await wbtn.isDisabled();
+  await wdlg.getByLabel('Pour confirmer, écris EFFACER').fill('effacer');
+  check('Réinitialiser l’appareil : double confirmation (bouton actif seulement après « EFFACER »)', wOff && !(await wbtn.isDisabled()));
+  await page.waitForTimeout(500);
+  await axe(page, 'dialogue de remise à zéro');
+  await wdlg.getByRole('button', { name: 'Annuler' }).click();
   check('Aucune erreur console', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 } catch (e) {

@@ -1,6 +1,6 @@
-# Rapport de tests — v3.7.4 (version pilote)
+# Rapport de tests — v3.7.5 (version pilote)
 
-## Tests unitaires (`npm test`) — 119/119 réussis
+## Tests unitaires (`npm test`) — 120/120 réussis
 
 ### 3.7 (6)
 - Série globale : jours tenus d'affilée, jours libres sans perte, aujourd'hui en cours ne casse rien ; série en retard signalée.
@@ -8,7 +8,7 @@
 - Rapport : période, synthèse, JSON `byakugan-report/1`, Markdown, annotations reprises.
 - Icône des biens déduite de la catégorie.
 
-## Bout en bout (`npm run test:e2e`) — 215/215
+## Bout en bout (`npm run test:e2e`) — 217/217
 - 3.7 : accueil puis connexion (Google en premier, « Continuer sans compte », une seule fois) ; tracker (case sur la ligne du titre, flamme 7 jours) ; journal (mode lecture, annotation surlignée, taille d'autocollant) ; coffre (ajout photo, grille, bouton flottant, alerte d'expiration) ; pièce jointe de tâche visible dans les médias de la liste (compléments 2 × 2) ; Savoirs (3 lignes, loupe repliable, autres filtres) ; rapport (synthèse, JSON pour IA, version imprimable) ; paramètres (compte en premier, notifications 3 × 2, reprise V1 retirée, plein écran) ; audits axe sur chaque écran nouveau.
 
 

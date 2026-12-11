@@ -230,3 +230,17 @@ export const importV1 = (a: V1Audit) => saving(async () => {
   await db.tasks.bulkAdd(fresh);
   return { added: fresh.length, skipped: tasks.length - fresh.length };
 });
+
+/**
+ * Remise à zéro de cet appareil (3.7.5). L'appelant a fait confirmer et télécharger une sauvegarde.
+ * Refusée tant que la synchronisation est active : sinon le compte renverrait les données effacées.
+ * Les réglages (thème, fuseau…) sont conservés ; le coffre n'est effacé que si `vault` est vrai.
+ */
+export const resetDevice = (opts: { vault?: boolean; syncEnabled: boolean }) => saving(async () => {
+  if (opts.syncEnabled) throw new Error('Désactive d’abord la synchronisation (Paramètres › Compte).');
+  const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.knowledge, db.reviews, db.files, db.goals, db.measures, db.resources, db.habits, db.trackLogs, db.journals, db.entries, db.vision, db.metrics, db.finAccounts, db.finBalances, db.finPoints, db.finItems, db.debtors, db.finMoves, db.syncShadow, db.syncMeta, db.syncConflicts, ...(opts.vault ? [db.vault, db.vaultFiles] : [])];
+  await db.transaction('rw', tables, async () => {
+    await Promise.all(tables.map((t) => t.clear()));
+    await db.lists.put({ id: SYSTEM_LIST_ID, title: 'Tâches', description: '', icon: '', color: '', groupId: null, order: 0, archived: false, system: true, createdAt: nowIso(), updatedAt: nowIso() });
+  });
+});

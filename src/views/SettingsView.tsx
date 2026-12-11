@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as A from '../data/actions';
-import { exportCsv, exportJson, parseBackup, restoreBackup, type Backup } from '../data/backup';
+import { exportCsv, exportJson, parseBackup, resetDevice, restoreBackup, type Backup } from '../data/backup';
+import * as S from '../sync/controller';
 import { useNavigate } from 'react-router-dom';
 import { useFullscreen } from '../ui/fullscreen';
 import { useSettings } from '../data/hooks';
@@ -49,6 +50,8 @@ export function SettingsView() {
   const [storage, setStorage] = useState<{ persisted: boolean | null; usage?: number; quota?: number }>({ persisted: null });
   const perm = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
   const [, force] = useState(0);
+  const sync = S.useSync();
+  const [wipe, setWipe] = useState<{ vault: boolean; word: string } | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -66,6 +69,15 @@ export function SettingsView() {
     await restoreBackup(pending!);
     setPending(null);
     toast('Sauvegarde restaurée. Une copie de l’état précédent a été téléchargée.');
+  };
+  const doWipe = async () => {
+    try {
+      await exportJson({ vault: wipe!.vault }); // filet de sécurité : tout ce qui va être effacé est d'abord téléchargé
+      await resetDevice({ vault: wipe!.vault, syncEnabled: sync.enabled });
+      setWipe(null);
+      toast('Appareil remis à zéro. Une sauvegarde a été téléchargée.');
+      nav('/');
+    } catch (e) { toast((e as Error).message); }
   };
   const askPermission = async () => {
     if (perm === 'unsupported') return;
@@ -190,6 +202,10 @@ export function SettingsView() {
             {storage.persisted === false && <button type="button" className="byk-btn" onClick={() => void navigator.storage.persist().then((p) => { setStorage((x) => ({ ...x, persisted: p })); toast(p ? 'Stockage protégé.' : 'Le navigateur a refusé ; installe l’application ou exporte régulièrement.'); })}>Protéger</button>}
           </div>
           {storage.usage != null && <p className="byk-muted">Utilisé : {(storage.usage / 1024 / 1024).toFixed(1)} Mo</p>}
+          <div className="byk-set__row byk-reset">
+            <span><strong>Réinitialiser cet appareil</strong><br /><small className="byk-muted">{sync.enabled ? 'Désactive d’abord la synchronisation dans Compte : sinon ton compte renverrait les données.' : 'Efface tâches, notes, journaux, objectifs, finances… de cet appareil pour repartir de zéro. Une sauvegarde est téléchargée avant.'}</small></span>
+            <button type="button" className="byk-btn byk-btn--danger" disabled={sync.enabled} onClick={() => setWipe({ vault: false, word: '' })}><Icon name="trash" size={18} />Réinitialiser…</button>
+          </div>
         </section>
 
         <section className="byk-set">
@@ -198,6 +214,17 @@ export function SettingsView() {
         </section>
       </div>
 
+      {wipe && (
+        <Dialog title="Réinitialiser cet appareil ?" onClose={() => setWipe(null)} footer={<>
+          <button type="button" className="byk-btn" onClick={() => setWipe(null)}>Annuler</button>
+          <button type="button" className="byk-btn byk-btn--danger" disabled={wipe.word.trim().toUpperCase() !== 'EFFACER'} onClick={() => void doWipe()}>Télécharger la sauvegarde puis effacer</button>
+        </>}>
+          <p><strong>Toutes les données de cet appareil seront effacées</strong> : tâches, listes, notes, pièces jointes, Savoirs, objectifs, ressources, tracker, journaux, vision board, profil et finances. Les réglages (thème, fuseau, notifications) sont conservés.</p>
+          <p className="byk-muted">Une sauvegarde complète est d’abord téléchargée : tu pourras tout restaurer avec « Restaurer une sauvegarde… ». Rien n’est effacé sur le serveur.</p>
+          <label className="byk-switch"><input type="checkbox" checked={wipe.vault} onChange={(e) => setWipe({ ...wipe, vault: e.target.checked })} /> Effacer aussi le Coffre (il sera alors inclus dans la sauvegarde téléchargée)</label>
+          <label className="byk-field"><span>Pour confirmer, écris EFFACER</span><input className="byk-input" value={wipe.word} onChange={(e) => setWipe({ ...wipe, word: e.target.value })} autoComplete="off" /></label>
+        </Dialog>
+      )}
       {pending && (
         <Dialog title="Remplacer les données ?" onClose={() => setPending(null)} footer={<>
           <button type="button" className="byk-btn" onClick={() => setPending(null)}>Annuler</button>

@@ -100,3 +100,24 @@ describe('Rapport et annotations', () => {
     expect(assetIcon({ category: 'X' })).toBe('coins');
   });
 });
+
+describe('Remise à zéro de l’appareil (3.7.5)', () => {
+  it('refuse si la synchronisation est active, sinon efface tout sauf réglages et coffre', async () => {
+    const { resetDevice } = await import('../src/data/backup');
+    await T.createHabit({ ...T.blankHabit(D), title: 'Lecture' });
+    await db.settings.put({ ...(await db.settings.get('main'))!, theme: 'midnight' } as never);
+    const f = new File([new Uint8Array([1, 2, 3])], 'id.png', { type: 'image/png' });
+    await V.createVaultDoc({ kind: 'identite', title: 'CNI' }, [f]);
+    await db.syncMeta.put({ key: 'enabled', value: false });
+    await expect(resetDevice({ syncEnabled: true })).rejects.toThrow(/synchronisation/);
+    expect(await db.habits.count()).toBe(1);
+    await resetDevice({ syncEnabled: false });
+    expect(await db.habits.count()).toBe(0);
+    expect(await db.syncMeta.count()).toBe(0);
+    expect((await db.lists.toArray()).map((l) => l.id)).toEqual(['tasks']);
+    expect(await db.vault.count()).toBe(1);
+    await resetDevice({ syncEnabled: false, vault: true });
+    expect(await db.vault.count()).toBe(0);
+    expect(await db.vaultFiles.count()).toBe(0);
+  });
+});

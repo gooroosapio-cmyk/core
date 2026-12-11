@@ -1,5 +1,10 @@
 # Fonctionnalités, limites et suite
 
+## v3.7.5
+
+- Paramètres › Stockage › **Réinitialiser cet appareil** : télécharge d’abord une sauvegarde complète, demande d’écrire EFFACER, puis efface les données locales (réglages conservés ; Coffre effacé seulement si coché). Bloqué tant que la synchronisation est active, pour que le compte ne renvoie pas les données. Rien n’est effacé sur le serveur.
+- Compte de test : `docs/SIMULATION-PROMPT.md` décrit le jeu de données de 6 mois à générer ; `node scripts/validate-simulation.mjs <fichier>` le vérifie (format, références, dates, tailles, absence de secrets) avant tout import.
+
 ## v3.7.4
 
 - Correctif : la vue Planner de Ma journée s’affichait en colonnes écrasées (le style de la ligne « Version » du compte réutilisait le nom `byk-plan`) ; renommé `byk-planrow`. Même cause pour les boutons de la barre d’outils des notes (`byk-tool`, partagé avec la grille Mémoire du menu) ; renommés `byk-etool`. Nouvelle vérification e2e du Planner en 412 px.

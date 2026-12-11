@@ -1,6 +1,6 @@
 # Fonctionnalités, limites et suite
 
-## Disponible (v2.2.0)
+## Disponible (v2.2.1)
 - Ma journée datée : ajout rapide, ordre manuel, suggestions à règles fixes, arbitrage du soir (bandeau + dialogue, 4 décisions), sections Reportées et Terminées.
 - Listes intelligentes : Important, Planifié (En retard / Aujourd'hui / Demain / Cette semaine / Plus tard + rappels), Toutes, Terminées, Tâches.
 - Listes personnalisées et groupes : icône, couleur d'onglet, description, archivage, duplication, suppression vers la corbeille, ordre.
@@ -19,6 +19,7 @@
 - **Deux progressions distinctes, jamais fusionnées** : progression réelle (valeur actuelle de l'indicateur, dépassement et recul conservés, barre bornée 0–100 %) et progression des actions (tâches terminées / tâches éligibles des listes associées, « non calculable » sans tâche ; annulées, corbeille et occurrences récurrentes futures exclues, terminées archivées conservées).
 - **Plan d'action** : depuis la fiche objectif, créer, associer, retirer et réordonner des listes (une liste n'a qu'un objectif principal), ajouter des tâches, voir les prochaines échéances et les tâches importantes, ajouter à Ma journée. Une liste peut aussi être rattachée depuis sa propre fenêtre ; la tâche indique l'objectif auquel elle contribue, et un déplacement qui change d'objectif est signalé.
 - **Mesures** : chaque mise à jour crée un enregistrement (date, valeur, commentaire), corrigeable ou supprimable ; graphique léger avec la cible en référence, et tableau des mesures.
+- **Images de visualisation** : jusqu'à 8 images par objectif, chargées depuis l'appareil (réduites à 1920 px en JPEG avant stockage local). L'une sert de fond fondu à l'en-tête de la fiche et à la carte du catalogue, avec un cadrage vertical réglable ; on peut changer, retirer le fond ou supprimer une image. Les images suivent les sauvegardes JSON et disparaissent avec l'objectif supprimé.
 - **Clôture** : à l'atteinte de la cible, validation proposée (jamais automatique) ; bilan (résultat, écart, difficultés, leçons, connaissances à conserver) avec création facultative d'une fiche ATLAS. Clôturer, archiver ou supprimer un objectif ne supprime jamais ses listes ni ses tâches.
 - Intégrations objectifs : recherche globale, suggestions de Ma journée (objectifs à 14 jours de leur échéance), notifications (échéance à 7 jours, cible atteinte), historique (objectifs atteints, abandonnés, mesures), export JSON et CSV.
 - 7 thèmes, texture papier, grand texte, mouvement réduit respecté.

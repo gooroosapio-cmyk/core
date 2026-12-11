@@ -1,6 +1,6 @@
 import { db, nowIso, uid } from './db';
 import { saving } from './save';
-import { SYSTEM_LIST_ID, type Goal, type GoalMeasure, type GoalReview, type GoalState, type TaskList } from './types';
+import { SYSTEM_LIST_ID, type Attachment, type Goal, type GoalMeasure, type GoalReview, type GoalState, type TaskList } from './types';
 import { createList } from './actions';
 
 export type GoalDraft = Partial<Omit<Goal, 'id' | 'createdAt' | 'updatedAt'>> & { title: string };
@@ -55,7 +55,9 @@ export const closeGoal = (id: string, outcome: 'achieved' | 'abandoned', review:
 
 /** Supprimer un objectif : ses listes redeviennent indépendantes (tâches intactes), ses mesures sont effacées. */
 export const deleteGoal = (id: string) => saving(async () => {
-  await db.transaction('rw', [db.goals, db.measures, db.lists], async () => {
+  await db.transaction('rw', [db.goals, db.measures, db.lists, db.files], async () => {
+    const g = await db.goals.get(id);
+    if (g?.images?.length) await db.files.bulkDelete(g.images);
     await db.lists.where('goalId').equals(id).modify({ goalId: null });
     await db.measures.where('goalId').equals(id).delete();
     await db.goals.delete(id);
@@ -136,3 +138,47 @@ export const updateMeasure = (id: string, patch: Partial<Pick<GoalMeasure, 'valu
 });
 
 export const deleteMeasure = (id: string) => saving(async () => { await db.measures.delete(id); });
+
+// ---------- Images de visualisation ----------
+
+export const MAX_GOAL_IMAGES = 8;
+export const MAX_GOAL_IMAGE = 20 * 1024 * 1024;
+
+/** Ajoute des images (déjà réduites par l'interface) ; la première devient le fond d'en-tête s'il n'y en a pas. */
+export const addGoalImages = (goalId: string, files: ({ name: string; type: string; size: number } & Blob)[]) => saving(async () => {
+  return db.transaction('rw', db.goals, db.files, async () => {
+    const g = await db.goals.get(goalId);
+    if (!g) throw new Error('Objectif introuvable.');
+    const images = [...(g.images ?? [])];
+    const room = MAX_GOAL_IMAGES - images.length;
+    if (room <= 0) throw new Error(`${MAX_GOAL_IMAGES} images au maximum par objectif.`);
+    const added: Attachment[] = [];
+    for (const f of files.slice(0, room)) {
+      if (!f.type.startsWith('image/')) throw new Error(`« ${f.name} » n'est pas une image.`);
+      if (f.size > MAX_GOAL_IMAGE) throw new Error(`« ${f.name} » dépasse 20 Mo.`);
+      const a: Attachment = { id: uid(), noteId: '', taskId: '', goalId, name: f.name || 'image', type: f.type, size: f.size, blob: f, createdAt: nowIso() };
+      await db.files.add(a);
+      added.push(a);
+      images.push(a.id);
+    }
+    await db.goals.update(goalId, { images, coverId: g.coverId ?? added[0]?.id ?? null, coverY: g.coverY ?? 50, updatedAt: nowIso() });
+    return { added: added.length, skipped: files.length - added.length };
+  });
+});
+
+export const removeGoalImage = (goalId: string, fileId: string) => saving(async () => {
+  await db.transaction('rw', db.goals, db.files, async () => {
+    const g = await db.goals.get(goalId);
+    if (!g) return;
+    const images = (g.images ?? []).filter((x) => x !== fileId);
+    await db.files.delete(fileId);
+    await db.goals.update(goalId, { images, coverId: g.coverId === fileId ? null : g.coverId ?? null, updatedAt: nowIso() });
+  });
+});
+
+/** Choisit l'image de fond (null : aucun fond, les images restent dans la galerie). */
+export const setGoalCover = (goalId: string, fileId: string | null, coverY?: number) => saving(async () => {
+  const patch: Partial<Goal> = { coverId: fileId, updatedAt: nowIso() };
+  if (coverY !== undefined) patch.coverY = Math.max(0, Math.min(100, Math.round(coverY)));
+  await db.goals.update(goalId, patch);
+});

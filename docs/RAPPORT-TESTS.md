@@ -1,6 +1,6 @@
-# Rapport de tests — v2.2.0
+# Rapport de tests — v2.2.1
 
-## Tests unitaires (`npm test`) — 59/59 réussis
+## Tests unitaires (`npm test`) — 61/61 réussis
 
 ### Moteur de tâches (22)
 Moteur testé sur IndexedDB simulée (fake-indexeddb) :
@@ -22,16 +22,18 @@ Moteur testé sur IndexedDB simulée (fake-indexeddb) :
 - Sauvegarde aller-retour avec fichier binaire, encodage base64.
 - Markdown : analyse, liens non sûrs refusés, cases à cocher, mise en forme par la barre d'outils, texte brut.
 
-### Phase 4 — objectifs SMART (22)
+### Phase 4 — objectifs SMART (24)
 - **Test C (liste et objectif)** : objectif SMART, deux listes associées (une créée, une existante), trois tâches ; terminer une tâche fait passer les actions à 1/3 sans toucher au résultat ; une mesure fait passer le résultat à 25 % sans toucher aux actions ; correction d'une mesure.
 - Objectif à la baisse (90 → 80 kg), recul et dépassement conservés, barre bornée, écart à la cible ; initiale = cible ; valeurs manquantes.
 - Exclusions : annulées, corbeille, occurrence récurrente future (incluse une fois sa date arrivée), terminées archivées conservées ; « non calculable » sans tâche.
 - Une liste, un objectif ; associer/retirer sans copie de tâches ; réordonner ; duplication de liste non rattachée ; message de changement d'objectif lors d'un déplacement.
 - Complétude SMART, brouillon, échéance dépassée non bloquante, pas de clôture automatique, clôture avec bilan, archivage/désarchivage, réouverture, suppression sans perte de tâches, modification des critères sans écraser l'état ni les listes.
 - Recherche, suggestions de Ma journée, notifications, sauvegarde aller-retour et anciennes sauvegardes.
+- Images de visualisation : première image en fond, cadrage borné, retrait du fond, suppression, refus d'un fichier non image, limite de 8 ; images conservées par la sauvegarde et supprimées avec l'objectif.
 
-## Parcours navigateur (`npm run test:e2e`) — 53/53 réussis (deux passes consécutives)
+## Parcours navigateur (`npm run test:e2e`) — 58/58 réussis (trois passes consécutives)
 Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journal : `docs/e2e-last-run.txt`.
+- Image de visualisation chargée par le sélecteur de fichiers : fond fondu de l'en-tête, image réduite en JPEG avant stockage, marquée « En fond », cadrage appliqué, axe sans violation (captures `1280-objectif-image`, `1280-objectif-galerie`, `412-objectifs`).
 - Ouverture sans compte, ajout rapide en rafale (focus conservé), tags.
 - Fiche : deux étapes saisies vite sans perte, échéance « demain », tâche ouverte dans l'URL.
 - Terminer avec message Annuler, persistance après rechargement.

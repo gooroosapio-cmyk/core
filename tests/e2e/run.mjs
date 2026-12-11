@@ -296,6 +296,37 @@ try {
   await page.screenshot({ path: `${SHOTS}/1280-objectif-mesures.png` });
   await axe(page, 'fiche objectif 1280');
 
+  // image de visualisation : chargée par l'utilisateur, fond fondu de l'en-tête et de la carte
+  const photo = await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 2400; c.height = 1600;
+    const x = c.getContext('2d');
+    const sky = x.createLinearGradient(0, 0, 0, 1600); sky.addColorStop(0, '#f6c28b'); sky.addColorStop(0.55, '#e98a6b'); sky.addColorStop(1, '#5b4a6b');
+    x.fillStyle = sky; x.fillRect(0, 0, 2400, 1600);
+    x.fillStyle = '#fff3c4'; x.beginPath(); x.arc(1600, 820, 170, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#3c3550'; x.beginPath(); x.moveTo(0, 1100); x.bezierCurveTo(600, 900, 1100, 1250, 1700, 1000); x.bezierCurveTo(2000, 900, 2300, 1000, 2400, 980); x.lineTo(2400, 1600); x.lineTo(0, 1600); x.fill();
+    for (let i = 0; i < 4000; i++) { x.fillStyle = `rgba(${(i * 37) % 255},${(i * 91) % 255},${(i * 53) % 255},0.15)`; x.fillRect((i * 613) % 2400, (i * 389) % 1600, 3, 3); }
+    return [...new Uint8Array(await (await new Promise((r) => c.toBlob(r, 'image/png'))).arrayBuffer())];
+  });
+  await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll('*').forEach((el) => { if (el.scrollTop > 0) el.scrollTop = 0; }); });
+  await page.getByRole('button', { name: "Options de l'objectif" }).click();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('menuitem', { name: "Charger une image d'en-tête…" }).click()]);
+  await chooser.setFiles({ name: 'horizon.png', mimeType: 'image/png', buffer: Buffer.from(photo) });
+  await page.locator('.byk-goalhead.has-cover .byk-cover img').waitFor({ timeout: 5000 }).then(() => check("Image chargée : fond fondu de l'en-tête", true), () => check("Image chargée : fond fondu de l'en-tête", false));
+  const stored = await page.evaluate(() => new Promise((res) => { const rq = indexedDB.open('byakugan-v2'); rq.onsuccess = () => { const q = rq.result.transaction('files').objectStore('files').getAll(); q.onsuccess = () => { const f = q.result.find((x) => x.goalId); res(f ? { type: f.type, size: f.size } : null); }; }; }));
+  check('Image réduite avant stockage (JPEG, taille inférieure à l’original)', stored?.type === 'image/jpeg' && stored.size < photo.length, JSON.stringify(stored) + ` / ${photo.length}`);
+  check('Galerie : image marquée comme fond d’en-tête', (await page.getByRole('button', { name: 'En fond', pressed: true }).count()) === 1);
+  await page.getByRole('slider', { name: /Cadrage du fond/ }).fill('30');
+  await page.waitForFunction(() => document.querySelector('.byk-goalhead .byk-cover img')?.style.objectPosition === '50% 30%');
+  check('Cadrage du fond appliqué', true);
+  await page.evaluate(() => document.querySelectorAll('.byk-toast button[aria-label="Fermer le message"]').forEach((b) => b.click()));
+  await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll('*').forEach((el) => { if (el.scrollTop > 0) el.scrollTop = 0; }); });
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${SHOTS}/1280-objectif-image.png` });
+  await page.locator('.byk-vision').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `${SHOTS}/1280-objectif-galerie.png` });
+  await axe(page, 'fiche objectif avec image 1280');
+
   // la tâche indique l'objectif auquel elle contribue
   await page.getByRole('button', { name: 'Ouvrir « Comparer les assurances »' }).click();
   await page.locator('.byk-detail').getByText("Contribue à l'objectif").waitFor({ timeout: 3000 }).then(() => check('Fiche tâche : objectif associé par sa liste', true), () => check('Fiche tâche : objectif associé par sa liste', false));

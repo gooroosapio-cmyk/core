@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import * as A from '../data/actions';
 import * as G from '../data/goals';
@@ -12,6 +12,7 @@ import {
 } from '../domain/goals';
 import { isOpen, myDayEntries, sortTasks } from '../domain/views';
 import { ActionBar, ResultBar } from '../ui/GoalProgress';
+import { GoalCover, GoalImagePicker, VisionSection, type ImagePickerHandle } from '../ui/GoalImages';
 import { GoalWizard } from '../ui/GoalWizard';
 import { KnowledgeDialog } from '../ui/KnowledgeDialog';
 import { MeasureChart } from '../ui/MeasureChart';
@@ -45,6 +46,9 @@ function GoalSheet({ g }: { g: Goal }) {
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [knowledgeFrom, setKnowledgeFrom] = useState<GoalReview | null>(null);
   const [actionTab, setActionTab] = useState<'due' | 'important' | 'all'>('due');
+  const picker = useRef<ImagePickerHandle>(null);
+  const vision = useRef<HTMLDetailsElement>(null);
+  const showVision = () => { const d = vision.current; if (!d) return; d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
   const own = goalLists(g, lists);
   const ownIds = new Set(own.map((l) => l.id));
@@ -70,6 +74,9 @@ function GoalSheet({ g }: { g: Goal }) {
   const setState = (s: Goal['state'], msg: string) => { void G.setGoalState(g.id, s, today).then(() => toast(msg)); };
   const menu: (MenuItem | false)[] = [
     { label: 'Modifier les critères SMART…', icon: 'edit', onSelect: () => setEditing(true) },
+    (g.images ?? []).length
+      ? { label: "Image d'en-tête et visualisation…", icon: 'vision', onSelect: showVision }
+      : { label: "Charger une image d'en-tête…", icon: 'upload', onSelect: () => picker.current?.pick() },
     g.state === 'draft' && { label: "Activer l'objectif", icon: 'play', onSelect: () => setState('active', check.complete ? 'Objectif activé.' : 'Objectif activé. Des critères SMART restent à compléter.') },
     g.state === 'active' && { label: 'Mettre en pause', icon: 'pause', onSelect: () => setState('paused', 'Objectif en pause. Ses listes restent accessibles.') },
     g.state === 'paused' && { label: 'Reprendre', icon: 'play', onSelect: () => setState('active', 'Objectif repris.') },
@@ -97,7 +104,9 @@ function GoalSheet({ g }: { g: Goal }) {
 
   return (
     <div className="byk-view">
-      <header className="byk-viewhead byk-goalhead">
+      <header className={`byk-viewhead byk-goalhead ${g.coverId ? 'has-cover' : ''}`}>
+        <GoalCover g={g} />
+        <GoalImagePicker ref={picker} g={g} />
         <div className="byk-viewhead__row">
           <IconButton icon="arrow-left" label="Retour aux objectifs" onClick={() => nav('/objectifs')} />
           <div className="byk-goalhead__main">
@@ -191,6 +200,8 @@ function GoalSheet({ g }: { g: Goal }) {
             </div>
           )}
         </section>
+
+        <VisionSection ref={vision} g={g} onAdd={() => picker.current?.pick()} />
 
         <details className="byk-sheet byk-details">
           <summary className="byk-hand byk-sheet__title">Critères SMART</summary>

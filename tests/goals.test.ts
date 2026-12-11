@@ -306,3 +306,38 @@ describe('Modification des critères', () => {
     expect(after).toMatchObject({ title: 'Épargne (révisée)', target: 900000, state: 'paused', listOrder: [l.id] });
   });
 });
+
+describe('Images de visualisation', () => {
+  const img = (name = 'vue.jpg', type = 'image/jpeg') => Object.assign(new Blob([new Uint8Array([1, 2, 3])], { type }), { name });
+  it('la première image devient le fond ; cadrage, retrait du fond, suppression ; limite de 8', async () => {
+    const g = await G.createGoal(smart());
+    const r = await G.addGoalImages(g.id, [img('a.jpg'), img('b.png', 'image/png')]);
+    expect(r).toEqual({ added: 2, skipped: 0 });
+    let s = (await db.goals.get(g.id))!;
+    expect(s.images).toHaveLength(2);
+    expect(s.coverId).toBe(s.images![0]);
+    expect((await db.files.get(s.images![1]))).toMatchObject({ goalId: g.id, noteId: '', taskId: '', type: 'image/png' });
+    await G.setGoalCover(g.id, s.images![1], 130);
+    s = (await db.goals.get(g.id))!;
+    expect(s).toMatchObject({ coverId: s.images![1], coverY: 100 });
+    await G.removeGoalImage(g.id, s.images![1]);
+    s = (await db.goals.get(g.id))!;
+    expect(s.images).toHaveLength(1);
+    expect(s.coverId).toBeNull();
+    expect(await db.files.count()).toBe(1);
+    await expect(G.addGoalImages(g.id, [img('doc.pdf', 'application/pdf')])).rejects.toThrow(/n'est pas une image/);
+    const r2 = await G.addGoalImages(g.id, Array.from({ length: 9 }, (_, i) => img(`${i}.jpg`)));
+    expect(r2).toEqual({ added: 7, skipped: 2 });
+    await expect(G.addGoalImages(g.id, [img()])).rejects.toThrow(/8 images au maximum/);
+  });
+  it('supprimer l’objectif supprime ses images ; la sauvegarde les conserve', async () => {
+    const g = await G.createGoal(smart());
+    await G.addGoalImages(g.id, [img()]);
+    const b = parseBackup(JSON.stringify(await buildBackup()));
+    await restoreBackup(b);
+    const s = (await db.goals.get(g.id))!;
+    expect((await db.files.get(s.coverId!))).toMatchObject({ goalId: g.id, type: 'image/jpeg' });
+    await G.deleteGoal(g.id);
+    expect(await db.files.count()).toBe(0);
+  });
+});

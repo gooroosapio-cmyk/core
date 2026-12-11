@@ -146,6 +146,7 @@ export interface Attachment {
   id: string;
   noteId: string;
   taskId: string;
+  goalId?: string;   // image de visualisation d'un objectif (noteId et taskId vides)
   name: string;
   type: string;      // type MIME
   size: number;      // octets
@@ -255,6 +256,10 @@ export interface Goal {
   achievedAt: string | null;   // date de réalisation
   closedAt: string | null;     // clôture (atteint ou abandonné)
   review: GoalReview | null;
+  // Images de visualisation (pièces stockées dans `files`, goalId renseigné) ; l'une sert de fond d'en-tête.
+  images?: string[];
+  coverId?: string | null;
+  coverY?: number;             // cadrage vertical du fond, 0 (haut) à 100 (bas)
   order: number;
   createdAt: string;
   updatedAt: string;

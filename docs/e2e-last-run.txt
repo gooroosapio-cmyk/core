@@ -43,6 +43,11 @@
 ✓ Saisir une mesure : résultat 25 %, actions inchangées — 25 % · 150 000 FCFA sur 600 000 FCFA | 33 % · 1 tâche terminée sur 3
 ✓ Historique : graphique et tableau des mesures
 ✓ axe fiche objectif 1280
+✓ Image chargée : fond fondu de l'en-tête
+✓ Image réduite avant stockage (JPEG, taille inférieure à l’original) — {"type":"image/jpeg","size":67605} / 350362
+✓ Galerie : image marquée comme fond d’en-tête
+✓ Cadrage du fond appliqué
+✓ axe fiche objectif avec image 1280
 ✓ Fiche tâche : objectif associé par sa liste
 ✓ Catalogue : deux progressions distinctes affichées
 ✓ axe objectifs 412
@@ -52,4 +57,4 @@
 ✓ Recherche : l’objectif est trouvé
 ✓ Aucune erreur console
 
-53/53 vérifications réussies
+58/58 vérifications réussies

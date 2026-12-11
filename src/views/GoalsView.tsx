@@ -6,6 +6,7 @@ import type { Goal, GoalState } from '../data/types';
 import { relDay } from '../domain/dates';
 import { actionProgress, isOverdue, PRIORITY_LABEL, resultProgress, smartCheck, STATE_LABEL } from '../domain/goals';
 import { normalize } from '../domain/views';
+import { GoalCover } from '../ui/GoalImages';
 import { ActionBar, ResultBar } from '../ui/GoalProgress';
 import { GoalWizard } from '../ui/GoalWizard';
 import { EmptyState, Icon } from '../ui/primitives';
@@ -83,7 +84,8 @@ function GoalCard({ g, today, onOpen, result, actions, lists }: { g: Goal; today
   const smart = smartCheck(g).complete;
   const late = isOverdue(g, today);
   return (
-    <li className={`byk-gcard ${g.priority === 'high' ? 'is-high' : ''}`}>
+    <li className={`byk-gcard ${g.priority === 'high' ? 'is-high' : ''} ${g.coverId ? 'has-cover' : ''}`}>
+      <GoalCover g={g} variant="card" />
       <button type="button" className="byk-gcard__main" onClick={onOpen}>
         <span className="byk-gcard__head">
           <span className="byk-gcard__title">{g.title}</span>

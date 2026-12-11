@@ -129,6 +129,8 @@ export interface Settings {
   deviceNotifications: boolean;
   viewPrefs: Record<string, ViewPref>;
   seenNotifications: string[];
+  visionHidden?: string[];   // images d'objectifs retirées du vision board
+  persoCurrency?: string;    // devise des dépenses et revenus (défaut XOF)
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -157,6 +159,7 @@ export interface Attachment {
   taskId: string;
   goalId?: string;   // image de visualisation d'un objectif (noteId et taskId vides)
   resourceId?: string; // logo d'une ressource
+  entryId?: string;    // image d'une page de journal
   name: string;
   type: string;      // type MIME
   size: number;      // octets
@@ -376,5 +379,78 @@ export interface TrackLog {
   key: string;
   date: string;
   value: number;
+  at: string;
+}
+
+// ---------- Journaux (3.1) ----------
+export type JournalModel = 'daily' | 'project' | 'reading' | 'trading' | 'travel' | 'checklist' | 'free';
+
+export interface Journal {
+  id: string;
+  title: string;
+  model: JournalModel;
+  favorite: boolean;
+  archived: boolean;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CheckItem { id: string; text: string; done: boolean }
+
+/** Bloc d'une page de journal : chaque type porte ses propres champs. */
+export type JournalBlock =
+  | { id: string; type: 'heading'; text: string }
+  | { id: string; type: 'text'; label: string; text: string }
+  | { id: string; type: 'field'; label: string; text: string }
+  | { id: string; type: 'number'; label: string; value: number | null; unit: string }
+  | { id: string; type: 'checklist'; label: string; items: CheckItem[] }
+  | { id: string; type: 'mood'; label: string; value: number | null }      // 1 à 5
+  | { id: string; type: 'rating'; label: string; value: number | null }    // 0 à 5 étoiles
+  | { id: string; type: 'quote'; text: string; source: string }
+  | { id: string; type: 'image'; fileId: string | null; caption: string }
+  | { id: string; type: 'divider' };
+export type BlockType = JournalBlock['type'];
+/** Bloc sans identifiant (modèles, création). */
+export type BlockDraft = JournalBlock extends infer B ? (B extends JournalBlock ? Omit<B, 'id'> : never) : never;
+
+/** Autocollant posé sur une page (position en % de la page). */
+export interface Sticker { id: string; emoji: string; x: number; y: number; rot: number; size: number }
+
+export interface JournalEntry {
+  id: string;
+  journalId: string;
+  date: string;          // AAAA-MM-JJ
+  title: string;
+  blocks: JournalBlock[];
+  stickers: Sticker[];
+  favorite: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ---------- Vision board (3.1) ----------
+/** Post-it du vision board ; les images viennent des objectifs. */
+export interface VisionNote {
+  id: string;
+  text: string;
+  color: string;         // clé : jaune, rose, ciel, sauge, lavande
+  goalId: string | null;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ---------- KPI personnels (3.1) ----------
+export type MetricKey = 'weight' | 'height' | 'sleep' | 'expenses' | 'income' | 'activity';
+
+/** Valeur horodatée d'un indicateur personnel (jamais transmise). */
+export interface Metric {
+  id: string;
+  key: MetricKey;
+  date: string;          // AAAA-MM-JJ
+  value: number;
+  unit: string;          // kg, cm, h, min, ou code devise pour l'argent
+  note: string;
   at: string;
 }

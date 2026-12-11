@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type Arbitration, type Attachment, type Goal, type GoalMeasure, type DayEntry, type Knowledge, type ReviewLog, type Resource, type Habit, type TrackLog, type ListGroup, type Note, type Settings, type Task, type TaskList } from './types';
+import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type Arbitration, type Attachment, type Goal, type GoalMeasure, type DayEntry, type Knowledge, type ReviewLog, type Resource, type Habit, type TrackLog, type Journal, type JournalEntry, type VisionNote, type Metric, type ListGroup, type Note, type Settings, type Task, type TaskList } from './types';
 
 /**
  * Base locale V2 (IndexedDB). Nom distinct de la V1 (`byakugan_*`) : les données V1
@@ -21,6 +21,10 @@ export class BykDB extends Dexie {
   resources!: Table<Resource, string>;
   habits!: Table<Habit, string>;
   trackLogs!: Table<TrackLog, string>;
+  journals!: Table<Journal, string>;
+  entries!: Table<JournalEntry, string>;
+  vision!: Table<VisionNote, string>;
+  metrics!: Table<Metric, string>;
 
   constructor(name = 'byakugan-v2') {
     super(name);
@@ -53,6 +57,14 @@ export class BykDB extends Dexie {
     this.version(5).stores({
       habits: 'id, order, archived',
       trackLogs: 'id, key, date',
+    });
+    // 3.1 : journaux, vision board, KPI personnels ; index des images de journal.
+    this.version(6).stores({
+      files: 'id, noteId, taskId, entryId',
+      journals: 'id, order, favorite',
+      entries: 'id, journalId, date, updatedAt',
+      vision: 'id, order',
+      metrics: 'id, key, date',
     });
     this.on('populate', (tx) => {
       const now = new Date().toISOString();

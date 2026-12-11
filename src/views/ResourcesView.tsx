@@ -7,12 +7,14 @@ import { relDay } from '../domain/dates';
 import { fmtPrice, KIND_LABEL, KIND_PLURAL, latestEvaluation, searchResources, STATUS_LABEL, SUB_STATUS_LABEL, upcomingRenewals, upcomingText } from '../domain/resources';
 import { EmptyState, Icon } from '../ui/primitives';
 import { ResourceDialog } from '../ui/ResourceDialog';
+import { PersoPanel } from '../ui/PersoPanel';
+import { useMetrics } from '../data/perso';
 import { CategoriesDialog, CostPanel, RatesDialog, ResourceLogo, Stars } from '../ui/ResourceParts';
 
-type Tab = 'all' | ResourceKind | 'archived';
+type Tab = 'all' | ResourceKind | 'perso' | 'archived';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'all', label: 'Toutes' }, { key: 'tool', label: KIND_PLURAL.tool }, { key: 'account', label: KIND_PLURAL.account },
-  { key: 'subscription', label: KIND_PLURAL.subscription }, { key: 'archived', label: 'Archivées' },
+  { key: 'subscription', label: KIND_PLURAL.subscription }, { key: 'perso', label: 'Perso' }, { key: 'archived', label: 'Archivées' },
 ];
 
 export function ResourcesView() {
@@ -26,7 +28,8 @@ export function ResourcesView() {
   const [dialog, setDialog] = useState<null | 'new' | 'rates' | 'cats'>(null);
   const choose = (t: Tab) => { setTab(t); sessionStorage.setItem('byk-res-tab', t); };
   const live = resources.filter((r) => !r.archived);
-  const count = (t: Tab) => (t === 'archived' ? resources.filter((r) => r.archived).length : t === 'all' ? live.length : live.filter((r) => r.kind === t).length);
+  const metrics = useMetrics();
+  const count = (t: Tab) => (t === 'perso' ? metrics.length : t === 'archived' ? resources.filter((r) => r.archived).length : t === 'all' ? live.length : live.filter((r) => r.kind === t).length);
   const categories = [...new Set([...settings.resourceCategories, ...resources.map((r) => r.category).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'fr'));
   const soon = new Map(upcomingRenewals(resources, today, 30).map((u) => [u.resource.id, u]));
 
@@ -43,7 +46,7 @@ export function ResourcesView() {
         <div className="byk-viewhead__row">
           <div>
             <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Mes ressources</span></h1>
-            <p className="byk-viewhead__date">Outils, comptes et abonnements · {live.length} ressource{live.length > 1 ? 's' : ''}</p>
+            <p className="byk-viewhead__date">Outils, comptes, abonnements et données perso · {live.length} ressource{live.length > 1 ? 's' : ''}</p>
           </div>
           <div className="byk-viewhead__tools"><button type="button" className="byk-btn byk-btn--ghost" onClick={() => setDialog('cats')}><Icon name="layers" size={18} />Catégories</button></div>
         </div>
@@ -57,6 +60,7 @@ export function ResourcesView() {
           ))}
         </div>
         {showCost && tab === 'subscription' && <CostPanel resources={resources} onRates={() => setDialog('rates')} />}
+        {tab === 'perso' ? <PersoPanel /> : <>
         <div className="byk-row byk-filters">
           {resources.length > 3 && <input type="search" className="byk-input byk-grow" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une ressource" aria-label="Rechercher une ressource" />}
           {categories.length > 0 && (
@@ -75,8 +79,9 @@ export function ResourcesView() {
           {shown.map((r) => <ResourceCard key={r.id} r={r} today={today} soonText={soon.get(r.id) ? upcomingText(soon.get(r.id)!) : null} onOpen={() => nav(`/ressources/${r.id}`)} />)}
         </ul>
         {showCost && tab === 'all' && <CostPanel resources={resources} onRates={() => setDialog('rates')} />}
+        </>}
       </div>
-      <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => setDialog('new')}><Icon name="plus" size={20} />Nouvelle ressource</button></div>
+      {tab !== 'perso' && <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => setDialog('new')}><Icon name="plus" size={20} />Nouvelle ressource</button></div>}
       {dialog === 'new' && <ResourceDialog initialKind={tab === 'account' || tab === 'subscription' || tab === 'tool' ? tab : 'tool'} onClose={() => setDialog(null)} onSaved={(r) => nav(`/ressources/${r.id}`)} />}
       {dialog === 'rates' && <RatesDialog currencies={subCurrencies} onClose={() => setDialog(null)} />}
       {dialog === 'cats' && <CategoriesDialog resources={resources} onClose={() => setDialog(null)} />}

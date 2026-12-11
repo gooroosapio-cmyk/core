@@ -3,7 +3,7 @@ import * as A from '../data/actions';
 import { useLists, useTasks, useToday } from '../data/hooks';
 import type { Task } from '../data/types';
 import { relDay } from '../domain/dates';
-import { EmptyState } from '../ui/primitives';
+import { EmptyState, Icon } from '../ui/primitives';
 import { useOpenTask } from '../ui/nav';
 import { useNavigate } from 'react-router-dom';
 import { useGoals, useMeasures } from '../data/useGoals';
@@ -50,7 +50,12 @@ export function HistoryView() {
 
   return (
     <div className="byk-view">
-      <header className="byk-viewhead"><h1 className="byk-hand byk-viewhead__title">Historique</h1></header>
+      <header className="byk-viewhead">
+        <div className="byk-viewhead__row">
+          <h1 className="byk-hand byk-viewhead__title">Historique</h1>
+          <div className="byk-viewhead__tools"><button type="button" className="byk-btn byk-btn--accent byk-evobtn" onClick={() => nav('/historique/evolutions')}><Icon name="evolution" size={18} />Évolutions</button></div>
+        </div>
+      </header>
       <div className="byk-page">
         <div className="byk-tabs" role="tablist" aria-label="Type d'historique">
           {TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`byk-tabbtn ${tab === t.key ? 'is-on' : ''}`} onClick={() => setTab(t.key)}>{t.label}</button>)}

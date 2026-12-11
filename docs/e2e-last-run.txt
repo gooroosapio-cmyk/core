@@ -104,6 +104,34 @@
 ✓ axe thème Papier beige
 ✓ axe planner 412
 ✓ axe tracker 412
+✓ Journaux : 7 modèles proposés avec couverture
+✓ axe nouveau journal (modèles)
+✓ Journal : autocollants collés et déplacés au doigt / à la souris
+✓ Journal : humeur, étoiles, cases et texte enregistrés (après rechargement)
+✓ axe page de journal 1280
+✓ Journaux : étagère de 5 journaux, favori en tête
+✓ Journaux : onglet Favoris (journaux et pages)
+✓ axe journaux 1280
+✓ Recherche globale : pages de journal (sans accents)
+✓ Vision board : images des objectifs + post-its — 1 image(s)
+✓ axe vision board 1280
+✓ Diaporama plein écran : navigation
+✓ axe diaporama
+✓ axe export fonds d’écran
+✓ Fond d’écran exporté en PNG 1080 × 2520 — byakugan-vision-01-cover.png 773133 o
+✓ Objectifs : carrousel du vision board animé
+✓ KPI perso : IMC calculé (78 kg, 175 cm → 25,5)
+✓ KPI perso : taux d’épargne (30 %) et sommeil moyen (7 h)
+✓ axe KPI perso 1280
+✓ KPI : courbe et valeurs horodatées
+✓ axe détail KPI
+✓ Historique › Évolutions : graphiques (tâches, tracker, KPI, objectifs, savoirs, ressources) — 8 graphiques
+✓ axe évolutions 1280
+✓ axe 412-journaux
+✓ axe 412-vision-board
+✓ axe 412-evolutions
+✓ axe 412-journal-page
+✓ axe 412-perso
 ✓ Aucune erreur console
 
-107/107 vérifications réussies
+135/135 vérifications réussies

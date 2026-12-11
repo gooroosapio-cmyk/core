@@ -10,6 +10,7 @@ import { GoalCover } from '../ui/GoalImages';
 import { ActionBar, ResultBar } from '../ui/GoalProgress';
 import { GoalWizard } from '../ui/GoalWizard';
 import { EmptyState, Icon } from '../ui/primitives';
+import { VisionStrip } from '../ui/VisionStrip';
 
 type Tab = 'ongoing' | 'draft' | 'achieved' | 'abandoned' | 'archived';
 const TABS: { key: Tab; label: string; states: GoalState[] }[] = [
@@ -53,6 +54,7 @@ export function GoalsView() {
         </div>
       </header>
       <div className="byk-page">
+        <VisionStrip onOpen={() => nav('/objectifs/vision')} />
         <div className="byk-tabs" role="tablist" aria-label="État des objectifs">
           {TABS.map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`byk-tabbtn ${tab === t.key ? 'is-on' : ''}`} onClick={() => choose(t.key)}>

@@ -44,7 +44,7 @@ src/
 
 La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écran conserve la vue et la fiche.
 
-## Schéma de données (IndexedDB `byakugan-v2`, version 5)
+## Schéma de données (IndexedDB `byakugan-v2`, version 6)
 | Table | Clé | Index | Contenu |
 |---|---|---|---|
 | `tasks` | `id` | listId, status, important, dueDate, seriesId, deletedAt, updatedAt | titre, horaire planner (`startTime` HH:MM, `durationMin`), type de pointage (`trackKind`), liste, description, statut (`todo`/`done`/`cancelled`/`archived`), importance, échéance (jour `AAAA-MM-JJ`), rappel (instant UTC ISO), récurrence, série, étapes, tags, résultat attendu/obtenu, ordre, horodatages, historique des reports, `deletedAt` (corbeille) |
@@ -53,7 +53,7 @@ La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écr
 | `days` | `${date}|${taskId}` | date, taskId | sélection Ma journée : ordre, retirée, décision d'arbitrage |
 | `arbitrations` | `date` | — | journée arbitrée et heure de clôture |
 | `notes` | `id` | taskId, updatedAt | plusieurs notes par tâche : titre, corps, type, épinglée, archivée |
-| `files` | `id` | noteId, taskId | pièces jointes : nom, type, taille, contenu (Blob) |
+| `files` | `id` | noteId, taskId, entryId | pièces jointes : nom, type, taille, contenu (Blob) |
 | `knowledge` | `id` | domain, category, *tags, *taskIds, originTaskId, originNoteId, review.next, updatedAt | fiche ATLAS : champs de contenu, question/réponse, maîtrise, J0, tâche et note d'origine, tâches associées, plan de révision (`enabled`, `j0`, `step`, `next`, `retry`, `doneAt`, `cycle`), archivée |
 | `reviews` | `id` | knowledgeId, date | historique : date, cycle, étape, date prévue, évaluation, réponse donnée, prochaine date |
 | `goals` | `id` | state, deadline, updatedAt | objectif : titre, description, domaine, priorité, état (et état avant archivage), critères S/M/A/R/T, indicateur, unité, valeurs initiale et cible, début, échéance, ordre des listes, dates de réalisation et de clôture, bilan |
@@ -61,6 +61,10 @@ La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écr
 | `resources` | `id` | kind, category, *taskIds, *goalIds, updatedAt | ressource : nom, type (`tool`/`account`/`subscription`), logo (`files`) ou emoji, catégorie, description, utilité, liens, identifiant non secret, e-mail, statut, commentaire, tâches et objectifs associés, archivée ; `sub` pour un abonnement : offre, prix, devise, fréquence, souscription, prochain renouvellement, automatique, statut, rappel, lien de gestion, évaluations, prélèvements confirmés, tâche de renouvellement |
 | `habits` | `id` | order, archived | habitude : titre, icône, couleur, type (`check`/`measure`), programmation (`daily`, `days` + jours, `every` + N), début, archivée |
 | `trackLogs` | `${clé}|${date}` | key, date | pointage : clé (id d'habitude ou `s:${série}`), date, valeur 0–100, instant |
+| `journals` | `id` | order, favorite | journal : titre, modèle (`daily`, `project`, `reading`, `trading`, `travel`, `checklist`, `free`), favori, archivé |
+| `entries` | `id` | journalId, date, updatedAt | page : date, titre, blocs typés (`heading`, `text`, `field`, `number`, `checklist`, `mood`, `rating`, `quote`, `image`, `divider`), autocollants (émoji, position en %, rotation), favori |
+| `vision` | `id` | order | post-it du vision board : texte, couleur, objectif lié |
+| `metrics` | `id` | key, date | donnée perso horodatée : `weight`, `height`, `sleep`, `expenses`, `income`, `activity`, valeur, unité (devise pour l'argent), note |
 | `settings` | `id` (`main`) | — | thème, texture, grand texte, fuseau (défaut `Africa/Abidjan`), heure d'arbitrage (défaut 21:00), notifications, préférences de tri, notifications lues |
 
 ## Règles du moteur
@@ -75,6 +79,8 @@ La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écr
 - **Révisions** : les étapes tombent à J0 + 1, 3, 7, 14 et 30 jours (non cumulés). Maîtrisé valide l'étape ; si sa date idéale est dépassée, la suivante est placée à aujourd'hui + l'écart prévu entre les deux étapes (rattrapage réaliste). Partiel ou Oublié : nouvel essai le lendemain sans perdre l'étape ; après Oublié, un nouveau cycle (nouveau J0) peut être relancé sur confirmation. Chaque évaluation est historisée. Après J+30 le cycle est terminé et peut être relancé.
 - **Tâche « Réviser »** : identifiant déterministe `review-AAAA-MM-JJ`, donc une seule par jour.
 - **Tracker** : un jour est « programmé » selon la règle de l'habitude, ou, pour une série récurrente, selon ses échéances et sa règle de récurrence. Non programmé → neutre (jamais « manqué »). Passé, programmé et non pointé → manqué ; aujourd'hui → à faire.
+- **Journaux** : chaque modification de bloc relit la page dans une transaction (deux saisies rapides ne s'écrasent pas). Supprimer une page ou un journal supprime ses images.
+- **KPI perso** : IMC = poids ÷ taille² avec la taille connue à la date de la pesée ; taux d'épargne mois par mois, seulement si revenus et dépenses du mois sont dans la même devise.
 - **Connaissances durables** : supprimer définitivement une tâche ou une note supprime ses pièces jointes, jamais les connaissances qui en sont issues.
 - **Objectifs** : la valeur actuelle est la dernière mesure (par date), sinon la valeur initiale. Progression réelle = (actuelle − initiale) / (cible − initiale) × 100, valable à la hausse comme à la baisse ; valeur réelle conservée, barre bornée ; initiale = cible → « configuration à corriger ». Progression des actions = terminées / éligibles dans les listes associées (hors annulées, corbeille, occurrences récurrentes futures ; terminées archivées incluses) ; sans tâche → « non calculable ». Les deux ne sont jamais combinées. Tout est recalculé à l'affichage à partir des données (requêtes réactives), donc après chaque modification.
 - **Une liste, un objectif** : associer une liste à un objectif la retire du précédent (l'utilisateur en est informé). Associer, retirer, clôturer, archiver ou supprimer un objectif ne copie, ne déplace ni ne supprime aucune tâche. Une échéance dépassée est une information dérivée ; aucune clôture n'est automatique.

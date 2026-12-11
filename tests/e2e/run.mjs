@@ -568,6 +568,7 @@ try {
   await md.getByRole('button', { name: '50 %', exact: true }).click();
   await md.getByRole('button', { name: 'Enregistrer 50 %' }).click();
   await page.getByText('50 %', { exact: true }).first().waitFor();
+  await page.locator('.byk-cell.is-partial').first().waitFor({ timeout: 3000 }).catch(() => {});
   check('Tracker : mesure partielle (50 %)', (await page.locator('.byk-cell.is-partial').count()) === 1);
   // Sport lundi/mercredi/vendredi : les autres jours sont neutres, pas « non faits »
   const offCells = await page.locator('.byk-trk__card').filter({ hasText: 'Sport' }).locator('.byk-cell.is-off').count();
@@ -622,6 +623,192 @@ try {
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/412-tracker.png` });
   await axe(page, 'tracker 412');
+
+  // --- 3.1 lot B : journaux, vision board, KPI perso, évolutions ---
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  await page.goto(`${BASE}/`);
+  await page.getByRole('link', { name: /^Journal/ }).click();
+  await page.getByRole('heading', { name: 'Journaux' }).waitFor();
+  await page.getByRole('button', { name: 'Nouveau journal' }).click();
+  let b_jd = page.getByRole('dialog', { name: 'Nouveau journal' });
+  check('Journaux : 7 modèles proposés avec couverture', (await b_jd.getByRole('radio').count()) === 7 && (await b_jd.locator('.byk-jcover').count()) === 7);
+  await b_jd.getByRole('textbox', { name: 'Titre' }).fill('Mon quotidien');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/1280-journal-modeles.png` });
+  await axe(page, 'nouveau journal (modèles)');
+  await b_jd.getByRole('button', { name: 'Créer le journal' }).click();
+  await page.getByRole('heading', { name: 'Mon quotidien' }).waitFor();
+  await page.getByRole('button', { name: /^Nouvelle page/ }).click();
+  await page.getByRole('radiogroup', { name: 'Humeur' }).waitFor();
+  await page.getByRole('radio', { name: 'Bien' }).click();
+  await page.getByRole('radiogroup', { name: 'Énergie' }).getByRole('radio', { name: '4 sur 5' }).click();
+  await page.getByRole('textbox', { name: 'Case 1' }).fill('Séance de sport');
+  await page.getByRole('textbox', { name: 'Case 2' }).fill('Lire 20 pages');
+  await page.getByRole('textbox', { name: 'Aujourd’hui', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Cocher « Séance de sport »' }).click();
+  await page.locator('.byk-jcheck li.is-done').waitFor();
+  await page.getByRole('textbox', { name: 'Aujourd’hui', exact: true }).fill('Bonne journée au calme, idées claires pour le projet.');
+  await page.getByRole('textbox', { name: 'Gratitude', exact: true }).click();
+  await page.getByRole('button', { name: '🌸 Autocollants' }).click();
+  const b_sd = page.getByRole('dialog', { name: 'Autocollants' });
+  await b_sd.getByRole('button', { name: 'Coller ⭐' }).click();
+  await b_sd.getByRole('button', { name: 'Coller 🌿' }).click();
+  await b_sd.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'Ajouter la page aux favoris' }).click();
+  await page.locator('.byk-jsticker').nth(1).waitFor();
+  const b_st = page.locator('.byk-jsticker').first();
+  await b_st.scrollIntoViewIfNeeded(); await page.waitForTimeout(500);
+  const b_box = await b_st.boundingBox();
+  await page.mouse.move(b_box.x + b_box.width / 2, b_box.y + b_box.height / 2); await page.mouse.down();
+  await page.mouse.move(b_box.x - 260, b_box.y + 140, { steps: 6 }); await page.mouse.up();
+  await page.waitForTimeout(300);
+  const b_moved = await b_st.boundingBox();
+  check('Journal : autocollants collés et déplacés au doigt / à la souris', Math.abs(b_moved.x - b_box.x) > 100 && (await page.locator('.byk-jsticker').count()) === 2);
+  await page.reload();
+  await page.getByRole('radio', { name: 'Bien' }).waitFor();
+  const b_kept = (await page.getByRole('radio', { name: 'Bien' }).getAttribute('aria-checked')) === 'true'
+    && (await page.getByRole('checkbox', { name: 'Cocher « Séance de sport »' }).isChecked())
+    && (await page.getByRole('textbox', { name: 'Aujourd’hui', exact: true }).inputValue()).startsWith('Bonne journée');
+  check('Journal : humeur, étoiles, cases et texte enregistrés (après rechargement)', b_kept);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/1280-journal-page.png` });
+  await axe(page, 'page de journal 1280');
+  for (const [title, model] of [['Lectures 2027', /^Lecture et apprentissage/], ['Carnet de trading', /^Finances et trading/], ['Dakar', /^Voyage/], ['Courses', /^Check-list/]]) {
+    await page.goto(`${BASE}/journaux`);
+    await page.getByRole('button', { name: 'Nouveau journal' }).click();
+    b_jd = page.getByRole('dialog', { name: 'Nouveau journal' });
+    await b_jd.getByRole('radio', { name: model }).click();
+    await b_jd.getByRole('textbox', { name: 'Titre' }).fill(title);
+    await b_jd.getByRole('button', { name: 'Créer le journal' }).click();
+    await page.getByRole('heading', { name: title }).waitFor();
+  }
+  await page.getByRole('button', { name: 'Ajouter aux favoris' }).click();
+  await page.goto(`${BASE}/journaux`);
+  await page.locator('.byk-shelf__item').nth(4).waitFor();
+  check('Journaux : étagère de 5 journaux, favori en tête', (await page.locator('.byk-shelf__item').count()) === 5 && (await page.locator('.byk-shelf__item').first().textContent()).includes('Courses'));
+  await page.getByRole('tab', { name: 'Favoris' }).click();
+  await page.getByText('Pages favorites').waitFor({ timeout: 3000 }).then(() => check('Journaux : onglet Favoris (journaux et pages)', true), () => check('Journaux : onglet Favoris (journaux et pages)', false));
+  await page.getByRole('tab', { name: 'Tous' }).click();
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${SHOTS}/1280-journaux.png` });
+  await axe(page, 'journaux 1280');
+  await page.goto(`${BASE}/recherche`);
+  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('idees claires');
+  await page.locator('.byk-result').filter({ hasText: 'Page de journal' }).first().waitFor({ timeout: 3000 }).then(() => check('Recherche globale : pages de journal (sans accents)', true), () => check('Recherche globale : pages de journal (sans accents)', false));
+
+  // vision board
+  await page.goto(`${BASE}/objectifs`);
+  await page.getByRole('button', { name: /^Ouvrir le vision board/ }).click();
+  await page.getByRole('heading', { name: 'Vision board' }).waitFor();
+  for (const [text, color] of [['Liberté financière avant 35 ans', 'sauge'], ['Courir le semi de Dakar', 'rose']]) {
+    await page.getByRole('button', { name: 'Post-it', exact: true }).click();
+    const b_nd = page.getByRole('dialog', { name: 'Nouveau post-it' });
+    await b_nd.getByRole('textbox', { name: 'Texte' }).fill(text);
+    await b_nd.getByRole('radio', { name: color }).click();
+    await b_nd.getByRole('button', { name: 'Enregistrer' }).click();
+    await b_nd.waitFor({ state: 'detached' });
+    await page.locator('.byk-postit').filter({ hasText: text }).waitFor();
+  }
+  const b_imgs = await page.locator('.byk-board__item--image').count();
+  check('Vision board : images des objectifs + post-its', b_imgs >= 1 && (await page.locator('.byk-board__item--note').count()) === 2, `${b_imgs} image(s)`);
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${SHOTS}/1280-vision-board.png` });
+  await axe(page, 'vision board 1280');
+  await page.getByRole('button', { name: 'Diaporama' }).click();
+  await page.locator('.byk-show__slide').waitFor();
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${SHOTS}/1280-diaporama.png` });
+  await page.getByRole('button', { name: 'Suivante' }).click();
+  check('Diaporama plein écran : navigation', (await page.locator('.byk-show__count').textContent()).startsWith('2 /'));
+  await axe(page, 'diaporama');
+  await page.keyboard.press('Escape');
+  await page.locator('.byk-show').waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: "Fonds d'écran" }).click();
+  const b_ed = page.getByRole('dialog', { name: "Fonds d'écran" });
+  await b_ed.locator('.byk-wallprev').waitFor({ timeout: 8000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/1280-fonds-ecran.png` });
+  await axe(page, 'export fonds d’écran');
+  const [b_dl] = await Promise.all([page.waitForEvent('download'), b_ed.getByRole('button', { name: /^Exporter/ }).click()]);
+  const b_dlPath = await b_dl.path();
+  const { size: b_dlSize } = (await import('node:fs')).statSync(b_dlPath);
+  check('Fond d’écran exporté en PNG 1080 × 2520', /byakugan-vision-01-cover\.png$/.test(b_dl.suggestedFilename()) && b_dlSize > 10000, `${b_dl.suggestedFilename()} ${b_dlSize} o`);
+  await page.waitForTimeout(1500);
+  await b_ed.getByRole('button', { name: 'Fermer' }).first().click();
+  await page.goto(`${BASE}/objectifs`);
+  await page.locator('.byk-vstrip__track').waitFor();
+  check('Objectifs : carrousel du vision board animé', (await page.locator('.byk-vstrip__track > *').count()) >= 3);
+
+  // KPI perso
+  await page.goto(`${BASE}/ressources`);
+  await page.getByRole('tab', { name: /^Perso/ }).click();
+  const b_saisir = async (chip, field, value, date, currency) => {
+    await page.locator('.byk-perso__add').getByRole('button', { name: chip }).click();
+    const d = page.getByRole('dialog', { name: new RegExp(`^Saisir`) });
+    await d.getByRole('textbox', { name: field }).fill(value);
+    if (date) await d.locator('input[type=date]').fill(date);
+    if (currency) await d.getByRole('combobox', { name: 'Devise' }).selectOption(currency);
+    await d.getByRole('button', { name: 'Enregistrer' }).click();
+    await d.waitFor({ state: 'detached' });
+  };
+  await b_saisir('Taille', 'Taille en cm', '175');
+  await b_saisir('Poids', 'Poids en kg', '81', daysAgo(60));
+  await b_saisir('Poids', 'Poids en kg', '79,5', daysAgo(30));
+  await b_saisir('Poids', 'Poids en kg', '78');
+  await b_saisir('Sommeil', 'Sommeil (par nuit) en h', '7,5', daysAgo(1));
+  await b_saisir('Sommeil', 'Sommeil (par nuit) en h', '6,5', daysAgo(2));
+  await b_saisir('Dépenses', 'Dépenses (par mois)', '350000');
+  await b_saisir('Revenus', 'Revenus (par mois)', '500000');
+  await b_saisir('Activité physique', 'Activité physique (par semaine) en min', '150');
+  const b_kpiText = await page.locator('.byk-kpis').textContent();
+  check('KPI perso : IMC calculé (78 kg, 175 cm → 25,5)', b_kpiText.includes('25,5'));
+  check('KPI perso : taux d’épargne (30 %) et sommeil moyen (7 h)', b_kpiText.includes('30 %') && b_kpiText.includes('7 h'));
+  await page.waitForTimeout(800);
+  while (await page.getByRole('button', { name: 'Fermer le message' }).count()) await page.getByRole('button', { name: 'Fermer le message' }).first().click();
+  await page.screenshot({ path: `${SHOTS}/1280-perso.png` });
+  await axe(page, 'KPI perso 1280');
+  await page.getByRole('button', { name: /^Poids :/ }).click();
+  const b_kd = page.getByRole('dialog', { name: 'Poids' });
+  await b_kd.locator('.byk-mchart svg').waitFor();
+  check('KPI : courbe et valeurs horodatées', (await b_kd.locator('.byk-mlist li').count()) === 3);
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${SHOTS}/1280-kpi-poids.png` });
+  await axe(page, 'détail KPI');
+  await b_kd.getByRole('button', { name: 'Fermer' }).first().click();
+
+  // évolutions
+  await page.goto(`${BASE}/historique`);
+  await page.getByRole('button', { name: 'Évolutions' }).click();
+  await page.getByRole('heading', { name: 'Évolutions' }).waitFor();
+  await page.waitForTimeout(1300);
+  const b_charts = await page.locator('.byk-evo svg[role=img]').count();
+  check('Historique › Évolutions : graphiques (tâches, tracker, KPI, objectifs, savoirs, ressources)', b_charts >= 6, `${b_charts} graphiques`);
+  await page.locator('.byk-page').evaluate((el) => el.scrollTo(0, 0));
+  await page.screenshot({ path: `${SHOTS}/1280-evolutions.png` });
+  await axe(page, 'évolutions 1280');
+
+  await page.setViewportSize({ width: 412, height: 960 });
+  for (const [url, shot, wait] of [['/journaux', '412-journaux', '.byk-shelf__item'], ['/objectifs/vision', '412-vision-board', '.byk-board__item'], ['/historique/evolutions', '412-evolutions', '.byk-evo__card']]) {
+    await page.goto(`${BASE}${url}`);
+    await page.locator(wait).first().waitFor();
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `${SHOTS}/${shot}.png` });
+    await axe(page, shot);
+  }
+  await page.goto(`${BASE}/journaux`);
+  await page.getByRole('button', { name: /^Mon quotidien/ }).click();
+  await page.locator('.byk-jpage-row').first().click();
+  await page.getByRole('radio', { name: 'Bien' }).waitFor();
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${SHOTS}/412-journal-page.png` });
+  await axe(page, '412-journal-page');
+  await page.goto(`${BASE}/ressources`);
+  await page.getByRole('tab', { name: /^Perso/ }).click();
+  await page.locator('.byk-kpi').first().waitFor();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${SHOTS}/412-perso.png` });
+  await axe(page, '412-perso');
 
   check('Aucune erreur console', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

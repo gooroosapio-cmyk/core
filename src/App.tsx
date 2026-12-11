@@ -33,6 +33,8 @@ const ResourceView = lazy(() => import('./views/ResourceView').then((m) => ({ de
 const DashboardView = lazy(() => import('./views/DashboardView').then((m) => ({ default: m.DashboardView })));
 const TrackerView = lazy(() => import('./views/TrackerView').then((m) => ({ default: m.TrackerView })));
 const JournalsView = lazy(() => import('./views/JournalsView').then((m) => ({ default: m.JournalsView })));
+const VisionView = lazy(() => import('./views/VisionView').then((m) => ({ default: m.VisionView })));
+const EvolutionsView = lazy(() => import('./views/EvolutionsView').then((m) => ({ default: m.EvolutionsView })));
 const NotificationsView = lazy(() => import('./views/NotificationsView').then((m) => ({ default: m.NotificationsView })));
 
 /** Anciennes adresses /atlas/:id et /connaissances/:id (favoris, notifications) → /savoirs/:id. */
@@ -93,6 +95,7 @@ export function App() {
             <Route path="/terminees" element={<ListView kind="completed" />} />
             <Route path="/liste/:id" element={<ListView kind="list" />} />
             <Route path="/objectifs" element={<GoalsView />} />
+            <Route path="/objectifs/vision" element={<VisionView />} />
             <Route path="/objectifs/:id" element={<GoalView />} />
             <Route path="/ressources" element={<ResourcesView />} />
             <Route path="/ressources/:id" element={<ResourceView />} />
@@ -105,8 +108,11 @@ export function App() {
             <Route path="/reviser" element={<ReviewView />} />
             <Route path="/tracker" element={<TrackerView />} />
             <Route path="/journaux" element={<JournalsView />} />
+            <Route path="/journaux/:jid" element={<JournalsView />} />
+            <Route path="/journaux/:jid/:eid" element={<JournalsView />} />
             <Route path="/recherche" element={<SearchView />} />
             <Route path="/historique" element={<HistoryView />} />
+            <Route path="/historique/evolutions" element={<EvolutionsView />} />
             <Route path="/corbeille" element={<TrashView />} />
             <Route path="/parametres" element={<SettingsView />} />
             <Route path="/notifications" element={<NotificationsView />} />

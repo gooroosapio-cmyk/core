@@ -64,6 +64,15 @@ Touche le logo BYAKUGAN en haut de la navigation. Chaque indicateur est cliquabl
 ## Tracker
 Navigation › Tracker. « Nouvelle habitude » : nom, icône, couleur, Oui / non ou Mesure en %, jours où agir. En tête, la liste « Aujourd'hui » : cocher, ou « % » pour une mesure. Les tâches récurrentes y apparaissent d'elles-mêmes. Touchez une case de la grille pour pointer un jour passé programmé ; le menu « … » change le type de pointage, modifie, archive ou supprime.
 
+## Journaux
+Navigation › Journal › « Nouveau journal » : un titre et un modèle. Dans le journal, « Nouvelle page » crée la page du jour à partir des blocs du modèle. Le menu « … » de chaque bloc permet de le monter, le descendre, insérer un bloc dessous ou le supprimer ; « Ajouter un bloc » en bas de page. « Autocollants » : touche un émoji pour le coller, puis fais-le glisser (au clavier : flèches, R pour tourner, Suppr pour retirer). L'étoile met un journal ou une page en favori.
+
+## Vision board
+Objectifs › bandeau « Vision board ». Les images ajoutées à tes objectifs y apparaissent seules ; « Post-it » ajoute une note colorée. « Diaporama » passe en plein écran. « Fonds d'écran » exporte chaque élément en PNG au format choisi ; dans la Galerie du téléphone, choisis ensuite une ou plusieurs images comme fond d'écran.
+
+## Données perso et évolutions
+Ressources › Perso : les boutons du bas saisissent une valeur datée (poids, taille, sommeil, dépenses, revenus, activité). Touche un KPI pour voir sa courbe et corriger ses valeurs. Historique › Évolutions rassemble les graphiques (3, 6 ou 12 mois).
+
 ## Planner
 Ma journée › Planner. Dans la fiche d'une tâche, « Horaire » : heure de début et durée. Sans horaire, la tâche reste dans « Sans horaire ».
 

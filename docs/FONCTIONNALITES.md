@@ -1,6 +1,12 @@
 # Fonctionnalités, limites et suite
 
-## Disponible (v3.2.0)
+## Disponible (v3.3.0)
+
+- **Thème Écran clair (blanc)** : même mise en page, sur un fond blanc pur, sans grain de papier ni teinte beige. Encre presque noire et gris neutres.
+- **Couleurs secondaires** (Paramètres › Apparence) : Selon le thème (vives en Écran clair, douces sur papier), Douces ou Vives. Elles s'appliquent aux espaces, aux listes, au tracker et aux pastilles.
+- **Couleur d'accent** : Du thème, Violet, Bleu, Turquoise, Vert, Orange ou Rose. Chaque teinte a sa version claire et sa version sombre (contraste ≥ 4,5:1 vérifié). Les graphiques suivent l'accent.
+
+## v3.2.0
 
 - **Navigation 3.2** : après les tuiles Tâches, une section **Mémoire** en grille 3 × 3 : Objectifs · Ressources · Dash, puis Savoirs · Tracker · Journal. En bas, **Profil** remplace Historique.
 - **Profil** (`/profil`) : mes ressources personnelles, sur cet appareil (sommeil, poids, taille, dépenses, revenus, activité et leurs 6 KPI).

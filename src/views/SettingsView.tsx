@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import * as A from '../data/actions';
 import { auditV1, exportCsv, exportJson, exportV1, importV1, parseBackup, restoreBackup, type Backup, type V1Audit } from '../data/backup';
 import { useSettings } from '../data/hooks';
-import type { ThemeKey } from '../data/types';
+import type { AccentKey, ThemeKey, ToneMode } from '../data/types';
 import { Dialog, Icon, toast } from '../ui/primitives';
 
 export const THEMES: { key: ThemeKey; label: string; swatch: [string, string, string] }[] = [
   { key: 'auto', label: 'Automatique (Ivoire / Graphite)', swatch: ['#F4EFE5', '#222328', '#806797'] },
+  { key: 'screen', label: 'Écran clair (blanc)', swatch: ['#FFFFFF', '#18181B', '#7C3AED'] },
   { key: 'beige', label: 'Papier beige', swatch: ['#F7F1E6', '#2F2A26', '#9C7B4E'] },
   { key: 'white', label: 'Papier blanc', swatch: ['#FFFFFF', '#26232B', '#7E66A8'] },
   { key: 'ivory', label: 'Ivoire', swatch: ['#F4EFE5', '#302C34', '#806797'] },
@@ -16,6 +17,13 @@ export const THEMES: { key: ThemeKey; label: string; swatch: [string, string, st
   { key: 'midnight', label: 'Minuit', swatch: ['#1D2939', '#EDF1F5', '#9AB7D9'] },
   { key: 'forest', label: 'Forêt', swatch: ['#202D26', '#E7EDE5', '#9CB89B'] },
 ];
+
+export const ACCENTS: { key: AccentKey; label: string }[] = [
+  { key: 'theme', label: 'Du thème' }, { key: 'violet', label: 'Violet' }, { key: 'bleu', label: 'Bleu' }, { key: 'turquoise', label: 'Turquoise' },
+  { key: 'vert', label: 'Vert' }, { key: 'orange', label: 'Orange' }, { key: 'rose', label: 'Rose' },
+];
+const TONE_MODES: { key: ToneMode; label: string }[] = [{ key: 'auto', label: 'Selon le thème' }, { key: 'soft', label: 'Douces' }, { key: 'vivid', label: 'Vives' }];
+const TONE_DOTS = ['lavande', 'sauge', 'lin', 'ciel', 'rose', 'graphite'];
 
 const ZONES: string[] = (() => { try { return (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf('timeZone'); } catch { return ['Africa/Abidjan', 'Europe/Paris', 'UTC']; } })();
 
@@ -68,7 +76,34 @@ export function SettingsView() {
               </button>
             ))}
           </div>
-          <label className="byk-switch"><input type="checkbox" checked={s.texture} onChange={(e) => set({ texture: e.target.checked })} /> Texture papier légère</label>
+          <h3 className="byk-set__sub" id="set-tones">Couleurs secondaires</h3>
+          <p className="byk-muted byk-set__hint">Teintes des espaces, des listes, du tracker et des pastilles. « Selon le thème » : vives en Écran clair, douces sur papier.</p>
+          <div className="byk-tonemodes" role="radiogroup" aria-labelledby="set-tones">
+            {TONE_MODES.map((t) => {
+              const on = (s.tones ?? 'auto') === t.key;
+              const mode = t.key === 'auto' ? (s.theme === 'screen' ? 'vivid' : 'soft') : t.key;
+              return (
+                <button key={t.key} type="button" role="radio" aria-checked={on} className={`byk-tonemode ${on ? 'is-on' : ''}`} data-preview={mode} onClick={() => set({ tones: t.key })}>
+                  <span className="byk-tonemode__dots" aria-hidden>{TONE_DOTS.map((d) => <i key={d} className={`byk-tone--${d}`} />)}</span>
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <h3 className="byk-set__sub" id="set-accent">Couleur d'accent</h3>
+          <div className="byk-accents" role="radiogroup" aria-labelledby="set-accent">
+            {ACCENTS.map((a) => {
+              const on = (s.accent ?? 'theme') === a.key;
+              const theme = THEMES.find((t) => t.key === s.theme);
+              return (
+                <button key={a.key} type="button" role="radio" aria-checked={on} className={`byk-accent ${on ? 'is-on' : ''}`} onClick={() => set({ accent: a.key })}>
+                  <span className="byk-accent__sw" style={{ background: a.key === 'theme' ? theme?.swatch[2] : `var(--acc-${a.key})` }} aria-hidden>{on && <Icon name="check" size={16} />}</span>
+                  <span>{a.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <label className="byk-switch"><input type="checkbox" checked={s.texture && s.theme !== 'screen'} disabled={s.theme === 'screen'} onChange={(e) => set({ texture: e.target.checked })} /> Texture papier légère{s.theme === 'screen' && <span className="byk-muted"> (sans objet en Écran clair)</span>}</label>
           <label className="byk-switch"><input type="checkbox" checked={s.largeText} onChange={(e) => set({ largeText: e.target.checked })} /> Texte plus grand</label>
         </section>
 

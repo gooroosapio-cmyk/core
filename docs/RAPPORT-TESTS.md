@@ -1,4 +1,4 @@
-# Rapport de tests — v3.2.0 (navigation Mémoire, Profil, Dash)
+# Rapport de tests — v3.3.0 (Écran clair, couleurs secondaires)
 
 ## Tests unitaires (`npm test`) — 89/89 réussis
 
@@ -53,7 +53,9 @@ Moteur testé sur IndexedDB simulée (fake-indexeddb) :
 - Tâche de renouvellement liée sans doublon ; décision « Résilier » sans effet automatique ; note hors 1–5 refusée ; confirmation qui termine la tâche.
 - Catégories (renommage propagé, retrait sans suppression), taux datés ; sauvegarde aller-retour et anciennes sauvegardes sans ressources.
 
-## Parcours navigateur (`npm run test:e2e`) — 143/143 réussis
+## Parcours navigateur (`npm run test:e2e`) — 153/153 réussis
+
+- 3.3 : Écran clair (fond blanc, texture désactivée, couleurs vives par défaut), accent Bleu appliqué, Douces/Vives, accent éclairci en mode sombre ; audits axe : réglages, Ma journée, Tracker et Dash en Écran clair, Graphite en couleurs vives.
 
 - 3.2 : grille Mémoire (6 tuiles dans l'ordre), Profil à la place de Historique, plus d'onglet Perso dans Ressources, Dash › Évolutions (`/tableau-de-bord/evolutions`), bouton Historique du Dash, redirection de `/historique/evolutions`, graphique des tâches terminées par semaine dans le Tracker.
 Chromium (Playwright), fuseau Africa/Abidjan, sur le build de production. Journal : `docs/e2e-last-run.txt`.

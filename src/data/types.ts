@@ -113,7 +113,7 @@ export interface Note {
 export type SortKey = 'manual' | 'importance' | 'due' | 'created' | 'alpha' | 'myday' | 'status';
 export interface ViewPref { sort: SortKey; showCompleted: boolean }
 
-export type ThemeKey = 'auto' | 'beige' | 'white' | 'ivory' | 'sage' | 'lavender' | 'graphite' | 'midnight' | 'forest';
+export type ThemeKey = 'auto' | 'screen' | 'beige' | 'white' | 'ivory' | 'sage' | 'lavender' | 'graphite' | 'midnight' | 'forest';
 
 export interface Settings {
   id: 'main';
@@ -131,7 +131,12 @@ export interface Settings {
   seenNotifications: string[];
   visionHidden?: string[];   // images d'objectifs retirées du vision board
   persoCurrency?: string;    // devise des dépenses et revenus (défaut XOF)
+  accent?: AccentKey;        // couleur d'accent (défaut : celle du thème)
+  tones?: ToneMode;          // couleurs secondaires douces ou vives (défaut : selon le thème)
 }
+
+export type AccentKey = 'theme' | 'violet' | 'bleu' | 'turquoise' | 'vert' | 'orange' | 'rose';
+export type ToneMode = 'auto' | 'soft' | 'vivid';
 
 export const DEFAULT_SETTINGS: Settings = {
   id: 'main',

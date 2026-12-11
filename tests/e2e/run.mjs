@@ -121,6 +121,43 @@ try {
   await page.waitForTimeout(200);
   await page.screenshot({ path: `${SHOTS}/1280-graphite.png` });
   await axe(page, '1280 graphite');
+  // Écran clair + couleurs secondaires
+  await page.goto(`${BASE}/parametres`);
+  await page.getByRole('radio', { name: 'Écran clair (blanc)', exact: true }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'screen');
+  const c_root = await page.evaluate(() => ({ ...document.documentElement.dataset, bg: getComputedStyle(document.body).backgroundColor, img: getComputedStyle(document.body).backgroundImage }));
+  check('Écran clair : fond blanc pur, sans texture, couleurs vives par défaut', c_root.bg === 'rgb(255, 255, 255)' && c_root.texture === 'off' && c_root.img === 'none' && c_root.tones === 'vivid', JSON.stringify(c_root));
+  check('Écran clair : texture papier désactivée dans les réglages', await page.getByRole('checkbox', { name: /Texture papier/ }).isDisabled());
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/1280-reglages-couleurs.png` });
+  await axe(page, 'réglages couleurs');
+  for (const route of ['/', '/tracker', '/tableau-de-bord']) {
+    await page.goto(`${BASE}${route}`);
+    await page.waitForTimeout(900);
+    const n = route === '/' ? 'ma-journee' : route.slice(1);
+    await page.screenshot({ path: `${SHOTS}/1280-ecran-clair-${n}.png` });
+    await axe(page, `écran clair ${n}`);
+  }
+  await page.goto(`${BASE}/parametres`);
+  await page.getByRole('radio', { name: 'Bleu', exact: true }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.accent === 'bleu');
+  const c_acc = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase());
+  check('Couleur d’accent : Bleu appliqué', c_acc === '#2563eb', c_acc);
+  await page.getByRole('radio', { name: 'Douces', exact: true }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.tones === 'soft');
+  check('Couleurs secondaires : Douces sur Écran clair', true);
+  await page.getByRole('radio', { name: 'Vives', exact: true }).click();
+  await page.getByRole('radio', { name: 'Graphite', exact: true }).first().click();
+  await page.waitForFunction(() => document.documentElement.dataset.mode === 'dark');
+  const c_dark = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase());
+  check('Mode sombre : accent Bleu éclairci et couleurs vives', c_dark === '#7aa7ff' && (await page.evaluate(() => document.documentElement.dataset.tones)) === 'vivid', c_dark);
+  await page.goto(`${BASE}/`);
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${SHOTS}/1280-graphite-vives.png` });
+  await axe(page, 'graphite vives');
+  await page.goto(`${BASE}/parametres`);
+  await page.getByRole('radio', { name: 'Du thème', exact: true }).click();
+  await page.getByRole('radio', { name: 'Selon le thème', exact: true }).click();
   await page.goto(`${BASE}/parametres`);
   await page.getByRole('radio', { name: 'Ivoire', exact: true }).click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'ivory');

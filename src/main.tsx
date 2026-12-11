@@ -17,9 +17,11 @@ holder.setAttribute('aria-hidden', 'true');
 holder.innerHTML = sprite;
 document.body.prepend(holder);
 
-const BG: Record<string, string> = { beige: '#F7F1E6', white: '#FFFFFF', ivory: '#F4EFE5', sage: '#E5EBE0', lavender: '#EDE7F4', graphite: '#222328', midnight: '#1D2939', forest: '#202D26' };
+const BG: Record<string, string> = { screen: '#FFFFFF', beige: '#F7F1E6', white: '#FFFFFF', ivory: '#F4EFE5', sage: '#E5EBE0', lavender: '#EDE7F4', graphite: '#222328', midnight: '#1D2939', forest: '#202D26' };
 
-/** Applique thème, texture et taille de texte sur <html>. « Automatique » suit le mode clair/sombre du système. */
+const DARK = new Set(['graphite', 'midnight', 'forest']);
+
+/** Applique thème, couleurs secondaires, texture et taille de texte sur <html>. « Automatique » suit le mode clair/sombre du système. */
 function ThemeSync() {
   const s = useSettings();
   useEffect(() => {
@@ -28,14 +30,17 @@ function ThemeSync() {
       const theme = s.theme === 'auto' ? (mq.matches ? 'graphite' : 'ivory') : s.theme;
       const root = document.documentElement;
       root.dataset.theme = theme;
-      root.dataset.texture = s.texture ? 'on' : 'off';
+      root.dataset.texture = s.texture && theme !== 'screen' ? 'on' : 'off';
+      root.dataset.mode = DARK.has(theme) ? 'dark' : 'light';
+      root.dataset.accent = s.accent ?? 'theme';
+      root.dataset.tones = (s.tones ?? 'auto') === 'auto' ? (theme === 'screen' ? 'vivid' : 'soft') : s.tones!;
       root.dataset.text = s.largeText ? 'large' : 'normal';
       document.querySelector('meta[name=theme-color]')?.setAttribute('content', BG[theme]);
     };
     apply();
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
-  }, [s.theme, s.texture, s.largeText]);
+  }, [s.theme, s.texture, s.largeText, s.accent, s.tones]);
   return null;
 }
 

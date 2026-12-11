@@ -11,9 +11,10 @@ import { bindAccount, resetCursor, SYNC_TABLES, syncMeta, syncOnce, type SyncRep
 export interface SyncState {
   configured: boolean;
   ready: boolean;
-  user: { id: string; email: string; provider: string } | null;
+  user: { id: string; email: string; provider: string; name: string; avatar: string } | null;
   enabled: boolean;
   includePersonal: boolean;
+  includeFinance: boolean;
   status: 'idle' | 'syncing' | 'error' | 'offline';
   lastSync: string | null;
   last: SyncReport | null;
@@ -22,7 +23,7 @@ export interface SyncState {
 }
 
 let state: SyncState = {
-  configured: syncConfigured, ready: !syncConfigured, user: null, enabled: false, includePersonal: false,
+  configured: syncConfigured, ready: !syncConfigured, user: null, enabled: false, includePersonal: false, includeFinance: false,
   status: 'idle', lastSync: null, last: null, error: null, recovery: false,
 };
 const listeners = new Set<() => void>();
@@ -43,16 +44,20 @@ async function client() {
   return sb;
 }
 
-function toUser(u: { id: string; email?: string; app_metadata?: { provider?: string } } | null | undefined): SyncState['user'] {
-  return u ? { id: u.id, email: u.email ?? '', provider: u.app_metadata?.provider ?? 'email' } : null;
+function toUser(u: { id: string; email?: string; app_metadata?: { provider?: string }; user_metadata?: Record<string, unknown> } | null | undefined): SyncState['user'] {
+  if (!u) return null;
+  const m = u.user_metadata ?? {};
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  const avatar = str(m.avatar_url) || str(m.picture);
+  return { id: u.id, email: u.email ?? '', provider: u.app_metadata?.provider ?? 'email', name: str(m.full_name) || str(m.name), avatar: /^https:\/\//.test(avatar) ? avatar : '' };
 }
 
 /** Démarrage : ne charge Supabase que si une session existe déjà sur cet appareil (rien n'est envoyé sans compte ni accord). */
 export async function initSync() {
   if (started || !syncConfigured) return;
   started = true;
-  const [enabled, includePersonal, lastSync] = await Promise.all([syncMeta('enabled', false), syncMeta('includePersonal', false), syncMeta<string | null>('lastSync', null)]);
-  set({ enabled, includePersonal, lastSync });
+  const [enabled, includePersonal, includeFinance, lastSync] = await Promise.all([syncMeta('enabled', false), syncMeta('includePersonal', false), syncMeta('includeFinance', false), syncMeta<string | null>('lastSync', null)]);
+  set({ enabled, includePersonal, includeFinance, lastSync });
   if (!hasSessionHint()) { set({ ready: true }); return; }
   await attach();
 }
@@ -100,17 +105,24 @@ export async function signOut() {
 
 // ---------- Activation ----------
 /** L'utilisateur relie cet appareil : fusion, jamais d'écrasement silencieux (voir engine.ts). */
-export async function enableSync(prefer: 'local' | 'remote', includePersonal: boolean) {
+export async function enableSync(prefer: 'local' | 'remote', includePersonal: boolean, includeFinance = false) {
   if (!state.user) return;
   await bindAccount(state.user.id);
-  await db.syncMeta.bulkPut([{ key: 'enabled', value: true }, { key: 'includePersonal', value: includePersonal }, { key: 'prefer', value: prefer }]);
-  set({ enabled: true, includePersonal });
+  await db.syncMeta.bulkPut([{ key: 'enabled', value: true }, { key: 'includePersonal', value: includePersonal }, { key: 'includeFinance', value: includeFinance }, { key: 'prefer', value: prefer }]);
+  set({ enabled: true, includePersonal, includeFinance });
   startLoop();
 }
 export async function disableSync() {
   stopLoop();
   await db.syncMeta.put({ key: 'enabled', value: false });
   set({ enabled: false, status: 'idle' });
+}
+/** Ressources financières : accord distinct du Profil (désactivé par défaut). */
+export async function setIncludeFinance(on: boolean) {
+  await db.syncMeta.put({ key: 'includeFinance', value: on });
+  if (on) await resetCursor();
+  set({ includeFinance: on });
+  schedule(0);
 }
 export async function setIncludePersonal(on: boolean) {
   await db.syncMeta.put({ key: 'includePersonal', value: on });
@@ -135,7 +147,7 @@ export async function syncNow(): Promise<SyncReport | null> {
   try {
     const c = await client();
     const prefer = await syncMeta<'local' | 'remote'>('prefer', 'local');
-    const report = await syncOnce(supabaseRemote(c, state.user.id), { includePersonal: state.includePersonal, prefer });
+    const report = await syncOnce(supabaseRemote(c, state.user.id), { includePersonal: state.includePersonal, includeFinance: state.includeFinance, prefer });
     await db.syncMeta.put({ key: 'prefer', value: 'local' }); // le choix « compte prioritaire » ne vaut que pour la première fusion
     set({ status: 'idle', last: report, lastSync: new Date().toISOString() });
     return report;

@@ -31,17 +31,18 @@ export function b64ToBytes(s: string): Uint8Array {
 export interface FileRecord { id: string; noteId: string; taskId: string; name: string; type: string; size: number; createdAt: string; data: string }
 
 export async function buildBackup() {
-  const [tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, rawFiles, goals, measures, resources, habits, trackLogs, journals, entries, vision, metrics] = await Promise.all([
+  const [tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, rawFiles, goals, measures, resources, habits, trackLogs, journals, entries, vision, metrics, finAccounts, finBalances, finPoints, finItems, debtors, finMoves] = await Promise.all([
     db.tasks.toArray(), db.lists.toArray(), db.groups.toArray(), db.days.toArray(), db.arbitrations.toArray(), db.notes.toArray(), db.settings.toArray(),
     db.knowledge.toArray(), db.reviews.toArray(), db.files.toArray(), db.goals.toArray(), db.measures.toArray(), db.resources.toArray(),
     db.habits.toArray(), db.trackLogs.toArray(), db.journals.toArray(), db.entries.toArray(), db.vision.toArray(), db.metrics.toArray(),
+    db.finAccounts.toArray(), db.finBalances.toArray(), db.finPoints.toArray(), db.finItems.toArray(), db.debtors.toArray(), db.finMoves.toArray(),
   ]);
   const files: FileRecord[] = [];
   for (const f of rawFiles) {
     const { blob, ...meta } = f;
     files.push({ ...meta, data: bytesToB64(new Uint8Array(await blob.arrayBuffer())) });
   }
-  return { format: BACKUP_FORMAT, version: __APP_VERSION__, exportedAt: nowIso(), data: { tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, files, goals, measures, resources, habits, trackLogs, journals, entries, vision, metrics } };
+  return { format: BACKUP_FORMAT, version: __APP_VERSION__, exportedAt: nowIso(), data: { tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, files, goals, measures, resources, habits, trackLogs, journals, entries, vision, metrics, finAccounts, finBalances, finPoints, finItems, debtors, finMoves } };
 }
 export type Backup = Awaited<ReturnType<typeof buildBackup>>;
 
@@ -108,7 +109,7 @@ export function parseBackup(text: string): Backup {
 
 /** Restauration contrôlée : remplace toutes les données (l'appelant a déjà fait confirmer et exporter l'état actuel). */
 export const restoreBackup = (b: Backup) => saving(async () => {
-  const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.settings, db.knowledge, db.reviews, db.files, db.goals, db.measures, db.resources, db.habits, db.trackLogs, db.journals, db.entries, db.vision, db.metrics];
+  const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.settings, db.knowledge, db.reviews, db.files, db.goals, db.measures, db.resources, db.habits, db.trackLogs, db.journals, db.entries, db.vision, db.metrics, db.finAccounts, db.finBalances, db.finPoints, db.finItems, db.debtors, db.finMoves];
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()));
     await db.lists.bulkPut(b.data.lists);
@@ -138,6 +139,13 @@ export const restoreBackup = (b: Backup) => saving(async () => {
     await db.entries.bulkPut(b.data.entries ?? []);
     await db.vision.bulkPut(b.data.vision ?? []);
     await db.metrics.bulkPut(b.data.metrics ?? []);
+    // Sauvegardes antérieures à la 3.6 : pas de ressources financières.
+    await db.finAccounts.bulkPut(b.data.finAccounts ?? []);
+    await db.finBalances.bulkPut(b.data.finBalances ?? []);
+    await db.finPoints.bulkPut(b.data.finPoints ?? []);
+    await db.finItems.bulkPut(b.data.finItems ?? []);
+    await db.debtors.bulkPut(b.data.debtors ?? []);
+    await db.finMoves.bulkPut(b.data.finMoves ?? []);
   });
 });
 

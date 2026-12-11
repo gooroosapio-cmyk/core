@@ -6,49 +6,81 @@ import { relDay } from '../domain/dates';
 import { dismissConflict, takeRemote } from '../sync/engine';
 import * as S from '../sync/controller';
 import type { SyncConflict } from '../sync/types';
+import { useNavigate } from 'react-router-dom';
+import { initials } from '../domain/resources';
+import { CURRENT_PLAN } from '../views/PremiumView';
+import { Scenery } from './Scenery';
 import { Dialog, Icon, toast } from './primitives';
 
 const TABLE_LABEL: Record<string, string> = {
   tasks: 'Tâche', lists: 'Liste', groups: 'Groupe', days: 'Ma journée', arbitrations: 'Arbitrage', notes: 'Note', knowledge: 'Savoir',
   reviews: 'Révision', goals: 'Objectif', measures: 'Mesure', resources: 'Ressource', habits: 'Habitude', trackLogs: 'Pointage',
-  journals: 'Journal', entries: 'Page de journal', vision: 'Post-it', files: 'Pièce jointe', settings: 'Réglages', metrics: 'Profil',
+  journals: 'Journal', entries: 'Page de journal', vision: 'Post-it', files: 'Pièce jointe', settings: 'Réglages', metrics: 'Profil', finAccounts: 'Compte financier', finBalances: 'Solde', finPoints: 'Point hebdomadaire', finItems: 'Bilan', debtors: 'Débiteur', finMoves: 'Opération',
 };
 const short = (v: unknown) => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s == null ? '—' : s.length > 60 ? `${s.slice(0, 57)}…` : s; };
 
-/** Paramètres › Compte et synchronisation (lot C). */
+const GOOGLE = <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.4 0 24 0 14.6 0 6.6 5.4 2.6 13.3l8 6.2C12.5 13.6 17.8 9.5 24 9.5z" /><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z" /><path fill="#FBBC05" d="M10.6 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-8-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l8-6.2z" /><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-5 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.8l-8 6.2C6.6 42.6 14.6 48 24 48z" /></svg>;
+
+/** Version de l'application (Free pendant la version pilote) et accès à l'offre Pro. */
+function PlanRow() {
+  const nav = useNavigate();
+  return (
+    <div className="byk-plan">
+      <span className="byk-plan__ico"><Icon name="crown" size={20} /></span>
+      <span className="byk-plan__body"><strong>Version {CURRENT_PLAN.label}</strong><small>{CURRENT_PLAN.detail}</small></span>
+      <button type="button" className="byk-btn byk-btn--sm byk-plan__btn" onClick={() => nav('/premium')}>Découvrir Pro</button>
+    </div>
+  );
+}
+
+/** Paramètres › Compte et synchronisation (lot C, présentation 3.6). */
 export function SyncPanel() {
   const s = S.useSync();
   const conflicts = useLiveQuery(() => db.syncConflicts.orderBy('at').reverse().toArray(), []) ?? [];
   const [join, setJoin] = useState(false);
 
-  if (!s.configured) return <p className="byk-muted">La synchronisation n'est pas configurée sur cette installation : tout reste sur cet appareil.</p>;
+  if (!s.configured) return <><PlanRow /><p className="byk-muted">La synchronisation n'est pas configurée sur cette installation : tout reste sur cet appareil.</p></>;
   if (!s.ready) return <p className="byk-muted">Chargement du compte…</p>;
   if (s.recovery) return <NewPassword />;
-  if (!s.user) return <AuthForm />;
+  if (!s.user) return <><AuthForm /><PlanRow /></>;
 
+  const when = s.lastSync ? new Date(s.lastSync) : null;
   const state = s.status === 'syncing' ? 'Synchronisation…' : s.status === 'offline' ? 'Hors ligne : les changements partiront au retour du réseau.'
-    : s.status === 'error' ? `Erreur : ${s.error}` : s.lastSync ? `Synchronisé ${relDay(s.lastSync.slice(0, 10), new Date().toISOString().slice(0, 10)).toLowerCase()} à ${new Date(s.lastSync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Jamais synchronisé';
+    : s.status === 'error' ? `Erreur : ${s.error}` : when ? `Synchronisé ${relDay(s.lastSync!.slice(0, 10), new Date().toISOString().slice(0, 10)).toLowerCase()} à ${when.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Jamais synchronisé';
+  const name = s.user.name || s.user.email.split('@')[0];
   return (
     <div className="byk-sync">
-      <p className="byk-sync__who"><Icon name="user" size={18} /> Connecté : <strong>{s.user.email}</strong>{s.user.provider === 'google' && <span className="byk-muted"> (Google)</span>}</p>
+      <article className="byk-acct" aria-label="Mon compte">
+        <div className="byk-acct__banner"><Scenery /></div>
+        <div className="byk-acct__body">
+          <span className="byk-acct__avatar" aria-hidden>{s.user.avatar ? <img src={s.user.avatar} alt="" referrerPolicy="no-referrer" /> : initials(name)}</span>
+          <h3 className="byk-acct__name">{name}</h3>
+          <p className="byk-acct__sub">{s.enabled ? 'Synchronisation active sur cet appareil' : 'Appareil non relié'}</p>
+          <p className="byk-acct__meta"><span><Icon name="mail" size={14} />{s.user.email}</span><span><Icon name={s.user.provider === 'google' ? 'globe' : 'lock'} size={14} />{s.user.provider === 'google' ? 'Google' : 'E-mail et mot de passe'}</span></p>
+          <div className="byk-acct__foot">
+            <dl className="byk-acct__stats">
+              <div><dt>Version</dt><dd><Icon name="crown" size={14} />{CURRENT_PLAN.label}</dd></div>
+              <div><dt>Dernière synchro</dt><dd>{when ? when.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—'}</dd></div>
+              <div><dt>À vérifier</dt><dd>{conflicts.length}</dd></div>
+            </dl>
+            {s.enabled
+              ? <button type="button" className="byk-btn byk-acct__cta" disabled={s.status === 'syncing'} onClick={() => void S.syncNow().then((r) => r && toast(`Synchronisé : ${r.pulled} reçu(s), ${r.pushed} envoyé(s).`))}><Icon name="sync" size={18} />Synchroniser maintenant</button>
+              : <button type="button" className="byk-btn byk-acct__cta" onClick={() => setJoin(true)}><Icon name="sync" size={18} />Activer la synchronisation…</button>}
+          </div>
+        </div>
+      </article>
       {s.enabled ? (
         <>
           <p className={`byk-sync__state is-${s.status}`} role="status"><Icon name={s.status === 'error' ? 'warning' : s.status === 'offline' ? 'offline' : 'sync'} size={16} />{state}</p>
           {s.last && s.last.pendingFiles > 0 && <p className="byk-muted">{s.last.pendingFiles} pièce(s) jointe(s) en attente de téléchargement.</p>}
-          <div className="byk-row byk-sync__actions">
-            <button type="button" className="byk-btn" disabled={s.status === 'syncing'} onClick={() => void S.syncNow().then((r) => r && toast(`Synchronisé : ${r.pulled} reçu(s), ${r.pushed} envoyé(s).`))}><Icon name="sync" size={18} />Synchroniser maintenant</button>
-            <button type="button" className="byk-btn byk-btn--ghost" onClick={() => void S.disableSync().then(() => toast('Synchronisation arrêtée sur cet appareil. Tes données restent ici.'))}>Arrêter sur cet appareil</button>
-          </div>
           <label className="byk-switch"><input type="checkbox" checked={s.includePersonal} onChange={(e) => void S.setIncludePersonal(e.target.checked)} /> Inclure mes données du Profil (poids, sommeil, budget…)</label>
-          {!s.includePersonal && <p className="byk-hint">Le Profil reste sur cet appareil tant que cette case n'est pas cochée.</p>}
+          <label className="byk-switch"><input type="checkbox" checked={s.includeFinance} onChange={(e) => void S.setIncludeFinance(e.target.checked)} /> Inclure mes ressources financières (comptes, bilan, débiteurs, dépenses)</label>
+          {(!s.includePersonal || !s.includeFinance) && <p className="byk-hint">Ce qui n'est pas coché reste sur cet appareil.</p>}
+          <button type="button" className="byk-btn byk-btn--ghost" onClick={() => void S.disableSync().then(() => toast('Synchronisation arrêtée sur cet appareil. Tes données restent ici.'))}>Arrêter sur cet appareil</button>
         </>
-      ) : (
-        <>
-          <p className="byk-hint">Cet appareil n'est pas encore relié : rien n'est envoyé tant que tu n'as pas activé la synchronisation.</p>
-          <button type="button" className="byk-btn byk-btn--accent" onClick={() => setJoin(true)}><Icon name="sync" size={18} />Activer la synchronisation…</button>
-        </>
-      )}
+      ) : <p className="byk-hint">Cet appareil n'est pas encore relié : rien n'est envoyé tant que tu n'as pas activé la synchronisation.</p>}
       {conflicts.length > 0 && <Conflicts items={conflicts} />}
+      <PlanRow />
       <button type="button" className="byk-btn byk-btn--ghost byk-sync__out" onClick={() => void S.signOut().then(() => toast('Déconnecté. Tes données restent sur cet appareil.')).catch(() => undefined)}>Se déconnecter</button>
       {join && <JoinDialog onClose={() => setJoin(false)} />}
     </div>
@@ -74,28 +106,38 @@ function AuthForm() {
       } else { await S.sendReset(email.trim()); setInfo('Si un compte existe, un lien pour choisir un nouveau mot de passe vient d’être envoyé.'); }
     } catch { /* message affiché via l'état */ } finally { setBusy(false); }
   };
+  const action = mode === 'in' ? 'Se connecter' : mode === 'up' ? 'Créer mon compte' : 'Envoyer le lien';
   return (
-    <form className="byk-auth" onSubmit={(e) => void submit(e)}>
-      <p className="byk-hint">Un compte permet de retrouver tes données sur plusieurs appareils. Sans compte, tout reste sur cet appareil.</p>
-      <div className="byk-seg byk-seg--sm" role="radiogroup" aria-label="Compte">
-        {([['in', 'Se connecter'], ['up', 'Créer un compte']] as const).map(([k, l]) => (
-          <label key={k} className={`byk-seg__opt ${mode === k ? 'is-on' : ''}`}><input type="radio" name="auth" checked={mode === k} onChange={() => setMode(k)} />{l}</label>
-        ))}
-      </div>
-      <label className="byk-field"><span>E-mail</span><input className="byk-input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-      {mode !== 'reset' && <label className="byk-field"><span>Mot de passe</span><input className="byk-input" type="password" required minLength={mode === 'up' ? 8 : undefined} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={pw} onChange={(e) => setPw(e.target.value)} /></label>}
-      {(s.error || info) && <p className={s.error && !info ? 'byk-auth__err' : 'byk-hint'} role="alert">{info || s.error}</p>}
-      <div className="byk-row byk-auth__actions">
-        <button type="submit" className="byk-btn byk-btn--accent" disabled={busy}>{mode === 'in' ? 'Se connecter' : mode === 'up' ? 'Créer mon compte' : 'Envoyer le lien'}</button>
-        {mode === 'in' && <button type="button" className="byk-btn byk-btn--ghost" onClick={() => { setMode('reset'); setInfo(''); }}>Mot de passe oublié ?</button>}
-        {mode === 'reset' && <button type="button" className="byk-btn byk-btn--ghost" onClick={() => setMode('in')}>Retour</button>}
-      </div>
-      <div className="byk-auth__or"><span>ou</span></div>
-      <button type="button" className="byk-btn byk-auth__google" disabled={busy} onClick={() => void S.signInGoogle().catch(() => undefined)}>
-        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.4 0 24 0 14.6 0 6.6 5.4 2.6 13.3l8 6.2C12.5 13.6 17.8 9.5 24 9.5z" /><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z" /><path fill="#FBBC05" d="M10.6 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-8-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l8-6.2z" /><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-5 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.8l-8 6.2C6.6 42.6 14.6 48 24 48z" /></svg>
-        Continuer avec Google
-      </button>
-    </form>
+    <div className="byk-login">
+      <span className="byk-login__glow is-a" aria-hidden /><span className="byk-login__glow is-b" aria-hidden /><span className="byk-login__glow is-c" aria-hidden />
+      <form className="byk-login__card" onSubmit={(e) => void submit(e)}>
+        <img src="/brand/logo-mark.svg" alt="" width="40" height="40" className="byk-login__logo" />
+        <h3 className="byk-login__title">{mode === 'in' ? 'Bon retour' : mode === 'up' ? 'Crée ton compte' : 'Mot de passe oublié'}</h3>
+        <p className="byk-login__sub">{mode === 'reset' ? 'Reçois un lien pour en choisir un nouveau' : 'Retrouve tes données sur tous tes appareils'}</p>
+        {mode !== 'reset' && (
+          <div className="byk-login__seg" role="radiogroup" aria-label="Compte">
+            {([['in', 'Se connecter'], ['up', 'Créer un compte']] as const).map(([k, l]) => (
+              <label key={k} className={mode === k ? 'is-on' : ''}><input type="radio" name="auth" checked={mode === k} onChange={() => { setMode(k); setInfo(''); }} />{l}</label>
+            ))}
+          </div>
+        )}
+        <label className="byk-pill"><span className="byk-pill__label">E-mail</span><input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="toi@exemple.com" />
+          {mode === 'reset' && <button type="submit" className="byk-pill__go" aria-label={action} disabled={busy}><Icon name="arrow-right" size={18} /></button>}</label>
+        {mode !== 'reset' && (
+          <label className="byk-pill"><span className="byk-pill__label">Mot de passe</span><input type="password" required minLength={mode === 'up' ? 8 : undefined} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={pw} onChange={(e) => setPw(e.target.value)} placeholder={mode === 'up' ? '8 caractères minimum' : '••••••••'} />
+            <button type="submit" className="byk-pill__go" aria-label={action} title={action} disabled={busy}><Icon name="arrow-right" size={18} /></button></label>
+        )}
+        {(s.error || info) && <p className={s.error && !info ? 'byk-auth__err' : 'byk-login__info'} role="alert">{info || s.error}</p>}
+        {mode === 'in' && <button type="button" className="byk-login__link" onClick={() => { setMode('reset'); setInfo(''); }}>Mot de passe oublié ?</button>}
+        {mode === 'reset' && <button type="button" className="byk-login__link" onClick={() => setMode('in')}>Retour à la connexion</button>}
+        <div className="byk-login__or"><span>ou</span></div>
+        <button type="button" className="byk-pill byk-pill--btn" disabled={busy} onClick={() => void S.signInGoogle().catch(() => undefined)}>
+          {GOOGLE}<span className="byk-pill__text">Continuer avec Google</span><span className="byk-pill__arrow" aria-hidden><Icon name="arrow-right" size={16} /></span>
+        </button>
+        <p className="byk-login__foot">{mode === 'up' ? <>Déjà un compte ? <button type="button" className="byk-login__link" onClick={() => setMode('in')}>Se connecter</button></> : <>Pas encore de compte ? <button type="button" className="byk-login__link" onClick={() => setMode('up')}>Créer un compte</button></>}</p>
+        <p className="byk-login__note"><Icon name="lock" size={13} /> Sans compte, tout reste sur cet appareil.</p>
+      </form>
+    </div>
   );
 }
 
@@ -115,11 +157,12 @@ function NewPassword() {
 function JoinDialog({ onClose }: { onClose: () => void }) {
   const [prefer, setPrefer] = useState<'local' | 'remote'>('local');
   const [perso, setPerso] = useState(false);
+  const [fin, setFin] = useState(false);
   const [busy, setBusy] = useState(false);
   const counts = useLiveQuery(async () => ({ tasks: await db.tasks.count(), notes: await db.notes.count(), goals: await db.goals.count() }), []);
   const go = async () => {
     setBusy(true);
-    await S.enableSync(prefer, perso);
+    await S.enableSync(prefer, perso, fin);
     toast('Synchronisation activée.');
     onClose();
   };
@@ -135,6 +178,7 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
         <label className="byk-radio"><input type="radio" name="prefer" checked={prefer === 'remote'} onChange={() => setPrefer('remote')} /> Garder la version du compte</label>
       </fieldset>
       <label className="byk-switch"><input type="checkbox" checked={perso} onChange={(e) => setPerso(e.target.checked)} /> Inclure mes données du Profil (santé, budget)</label>
+      <label className="byk-switch"><input type="checkbox" checked={fin} onChange={(e) => setFin(e.target.checked)} /> Inclure mes ressources financières</label>
       <p className="byk-hint">Ensuite, un changement fait des deux côtés sur un même champ est signalé ici et tu choisis la version à garder. Conseil : <button type="button" className="byk-link" onClick={() => void exportJson()}>exporter une sauvegarde</button> avant la première synchronisation.</p>
     </Dialog>
   );

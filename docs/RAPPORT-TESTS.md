@@ -1,6 +1,16 @@
-# Rapport de tests — v3.5.0 (version pilote, lot C)
+# Rapport de tests — v3.6.0 (version pilote)
 
-## Tests unitaires (`npm test`) — 89/89 réussis
+## Tests unitaires (`npm test`) — 113/113 réussis
+
+### 3.6 — ressources financières (8)
+- Un relevé par compte et par jour ; dernier solde connu à une date.
+- Dépenses déduites entre deux points = début + revenus − fin, comparées au détail (le jour de départ n'est pas compté).
+- Devises jamais additionnées ; conversion seulement avec un taux saisi.
+- Profil de risque × retard → % et montant attendus ; synthèse par débiteur.
+- Patrimoine estimé = comptes + possessions + créances attendues − dettes (remboursements déduits).
+- Totaux mensuels pour le graphique.
+- Refus des numéros complets, codes PIN et mots de passe (rien n'est enregistré).
+- Sauvegarde et restauration incluent les finances ; tables financières soumises à un accord de synchronisation distinct du Profil.
 
 ### 3.1 — journaux, vision board, KPI perso, évolutions (8)
 - 7 modèles ; page créée du modèle, deux modifications simultanées d'une check-list sans perte, insertion et déplacement de blocs, favoris ; autocollants, image de page, suppression en cascade, recherche sans accents.
@@ -55,6 +65,7 @@ Moteur testé sur IndexedDB simulée (fake-indexeddb) :
 
 ## Parcours navigateur (`npm run test:e2e`) — 165/165 réussis
 
+- 3.6 : carte d'accueil ; finances depuis Ressources ; numéro de carte refusé ; point hebdomadaire et dépenses déduites (60 000 → 50 000 = 10 000) ; débiteur au profil D → 30 % attendus ; dépense détaillée ; offre Pro (9 900 / 1 200 FCFA, −31 %, aucun paiement) ; ouverture automatique après 2 minutes (horloge simulée), une seule fois par appareil ; audits axe finances, débiteurs, premium. Bout en bout : 180/180.
 - 3.5 : aucune requête vers Supabase sans connexion pendant tout le parcours ; formulaire de compte (erreur traduite sur réponse serveur simulée, Google, mot de passe ≥ 8), audit axe. Tests unitaires de synchronisation (11) sur deux appareils simulés et un serveur reproduisant `byk_push`/`byk_pull` : création et modification croisées, fusion de champs, conflit signalé puis « Prendre l'autre version », suppressions (propagée, copie gardée, remise en place), Profil jamais envoyé sans accord, réglages partagés seulement, pièces jointes, changement de compte, idempotence. **Non testé ici** : la connexion réelle (création de compte, e-mail de confirmation, Google), qui demande un compte et la configuration du fournisseur Google.
 
 - 3.4 : copyright présent, courbes et mini-courbes en Bézier, Profil (axe), deux réglages successifs conservés, thèmes papier en couleurs douces. Tests unitaires : 92 (dont 3 pour l'arrondi monotone des courbes). Audit : aucune icône manquante dans le sprite, aucune classe CSS orpheline ; script principal 60 Ko gzip + bibliothèques 88 Ko gzip (en cache).

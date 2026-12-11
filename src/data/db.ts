@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { SyncConflict, SyncShadow } from '../sync/types';
-import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type Arbitration, type Attachment, type Goal, type GoalMeasure, type DayEntry, type Knowledge, type ReviewLog, type Resource, type Habit, type TrackLog, type Journal, type JournalEntry, type VisionNote, type Metric, type ListGroup, type Note, type Settings, type Task, type TaskList } from './types';
+import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type Arbitration, type Attachment, type Goal, type GoalMeasure, type DayEntry, type Knowledge, type ReviewLog, type Resource, type Habit, type TrackLog, type Journal, type JournalEntry, type VisionNote, type Metric, type FinAccount, type FinBalance, type FinPoint, type FinItem, type Debtor, type FinMove, type ListGroup, type Note, type Settings, type Task, type TaskList } from './types';
 
 /**
  * Base locale V2 (IndexedDB). Nom distinct de la V1 (`byakugan_*`) : les données V1
@@ -26,6 +26,12 @@ export class BykDB extends Dexie {
   entries!: Table<JournalEntry, string>;
   vision!: Table<VisionNote, string>;
   metrics!: Table<Metric, string>;
+  finAccounts!: Table<FinAccount, string>;
+  finBalances!: Table<FinBalance, string>;
+  finPoints!: Table<FinPoint, string>;
+  finItems!: Table<FinItem, string>;
+  debtors!: Table<Debtor, string>;
+  finMoves!: Table<FinMove, string>;
   syncShadow!: Table<SyncShadow, string>;
   syncMeta!: Table<{ key: string; value: unknown }, string>;
   syncConflicts!: Table<SyncConflict, string>;
@@ -75,6 +81,15 @@ export class BykDB extends Dexie {
       syncShadow: 'k, table',
       syncMeta: 'key',
       syncConflicts: 'id, at',
+    });
+    // 3.6 : ressources financières (comptes, soldes, points hebdomadaires, bilan, débiteurs, dépenses). Aucune donnée existante modifiée.
+    this.version(8).stores({
+      finAccounts: 'id, order, archived',
+      finBalances: 'id, accountId, date',
+      finPoints: 'id, date',
+      finItems: 'id, kind, debtorId, updatedAt',
+      debtors: 'id, name',
+      finMoves: 'id, date, kind, accountId',
     });
     this.on('populate', (tx) => {
       const now = new Date().toISOString();

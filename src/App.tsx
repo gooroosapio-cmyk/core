@@ -20,6 +20,7 @@ import { ListView } from './views/ListView';
 
 const COPY_YEAR = new Date().getFullYear();
 import { MyDay } from './views/MyDay';
+import { PremiumPrompt, PremiumView } from './views/PremiumView';
 
 const SearchView = lazy(() => import('./views/SearchView').then((m) => ({ default: m.SearchView })));
 const HistoryView = lazy(() => import('./views/HistoryView').then((m) => ({ default: m.HistoryView })));
@@ -38,6 +39,7 @@ const JournalsView = lazy(() => import('./views/JournalsView').then((m) => ({ de
 const VisionView = lazy(() => import('./views/VisionView').then((m) => ({ default: m.VisionView })));
 const EvolutionsView = lazy(() => import('./views/EvolutionsView').then((m) => ({ default: m.EvolutionsView })));
 const ProfileView = lazy(() => import('./views/ProfileView').then((m) => ({ default: m.ProfileView })));
+const FinanceView = lazy(() => import('./views/FinanceView').then((m) => ({ default: m.FinanceView })));
 const NotificationsView = lazy(() => import('./views/NotificationsView').then((m) => ({ default: m.NotificationsView })));
 
 /** Anciennes adresses /atlas/:id et /connaissances/:id (favoris, notifications) → /savoirs/:id. */
@@ -101,6 +103,7 @@ export function App() {
             <Route path="/objectifs/vision" element={<VisionView />} />
             <Route path="/objectifs/:id" element={<GoalView />} />
             <Route path="/ressources" element={<ResourcesView />} />
+            <Route path="/ressources/finances" element={<FinanceView />} />
             <Route path="/ressources/:id" element={<ResourceView />} />
             <Route path="/savoirs" element={<AtlasView />} />
             <Route path="/savoirs/:id" element={<KnowledgeView />} />
@@ -121,6 +124,7 @@ export function App() {
             <Route path="/corbeille" element={<TrashView />} />
             <Route path="/parametres" element={<SettingsView />} />
             <Route path="/notifications" element={<NotificationsView />} />
+            <Route path="/premium" element={<PremiumView />} />
             <Route path="*" element={<MyDay />} />
           </Routes>
         </Suspense>
@@ -138,6 +142,7 @@ export function App() {
           </div>
         </aside>
       )}
+      <PremiumPrompt />
       <Toasts />
     </div>
   );

@@ -12,6 +12,7 @@ import { useOpenTask, viewPath } from '../ui/nav';
 import { useGoals } from '../data/useGoals';
 import { goalDeadlineByList } from '../domain/goals';
 import { Planner } from '../ui/Planner';
+import { Scenery } from '../ui/Scenery';
 
 export function MyDay() {
   const tasks = useTasks();
@@ -84,6 +85,8 @@ export function MyDay() {
         </div>
       </header>
 
+      <DayHero hour={Number(timeOf(now, settings.timeZone).slice(0, 2))} open={openTasks.length} done={doneTasks.length} reported={reportedTasks.length} next={openTasks[0]?.title} onSuggest={() => setDialog('suggest')} />
+
       {mode === 'planner' ? (
         <div className="byk-page"><Planner tasks={tasks} days={days} today={today} nowMin={(() => { const [h, m] = timeOf(now, settings.timeZone).split(':').map(Number); return h * 60 + m; })()} onOpen={(id) => open(id)} /></div>
       ) : (
@@ -135,6 +138,38 @@ export function MyDay() {
       {dialog === 'suggest' && <SuggestionsDialog groups={sugg} today={today} listName={listName} onClose={() => setDialog(null)} />}
       {dialog && typeof dialog === 'object' && <ArbitrationDialog date={dialog.arbitrate} today={today} tasks={tasks} onClose={() => setDialog(null)} />}
     </div>
+  );
+}
+
+/** Carte d'accueil : salutation, progression du jour (anneau) et repères, sur un paysage aux couleurs du thème. */
+function DayHero({ hour, open, done, reported, next, onSuggest }: { hour: number; open: number; done: number; reported: number; next?: string; onSuggest: () => void }) {
+  const total = open + done;
+  const p = total ? done / total : 0;
+  const R = 30, C = 2 * Math.PI * R;
+  const hello = hour < 5 ? 'Bonne nuit' : hour < 12 ? 'Bonjour' : hour < 18 ? 'Bon après-midi' : 'Bonsoir';
+  return (
+    <section className="byk-dayhero" aria-label="Résumé de la journée">
+      <Scenery className="byk-dayhero__scene" />
+      <div className="byk-dayhero__body">
+        <div className="byk-dayhero__ring" role="img" aria-label={total ? `${done} sur ${total} tâches terminées` : 'Aucune tâche prévue'}>
+          <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden>
+            <circle cx="38" cy="38" r={R} className="byk-dayhero__track" />
+            <circle cx="38" cy="38" r={R} className="byk-dayhero__val" strokeDasharray={C} strokeDashoffset={C * (1 - p)} transform="rotate(-90 38 38)" />
+          </svg>
+          <span><strong>{Math.round(p * 100)}</strong><small>%</small></span>
+        </div>
+        <div className="byk-dayhero__text">
+          <p className="byk-dayhero__hello">{hello} !</p>
+          <p className="byk-dayhero__line">{total === 0 ? <>Rien de prévu pour l’instant. <button type="button" className="byk-link" onClick={onSuggest}>Voir les suggestions</button></>
+            : open === 0 ? 'Tout est fait pour aujourd’hui. Belle journée.' : next ? <>Prochaine : <strong>{next}</strong></> : null}</p>
+          <ul className="byk-plain byk-dayhero__stats">
+            <li><strong>{open}</strong><span>à faire</span></li>
+            <li><strong>{done}</strong><span>terminée{done > 1 ? 's' : ''}</span></li>
+            {reported > 0 && <li><strong>{reported}</strong><span>reportée{reported > 1 ? 's' : ''}</span></li>}
+          </ul>
+        </div>
+      </div>
+    </section>
   );
 }
 

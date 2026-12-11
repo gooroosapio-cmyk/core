@@ -1,6 +1,25 @@
 # Fonctionnalités, limites et suite
 
-## Disponible (v3.5.0 — version pilote, lot C)
+## Disponible (v3.6.0 — version pilote)
+
+- **Ressources financières** (Ressources › Ressources financières, `/ressources/finances`), sur cet appareil :
+  - **Vue d'ensemble** : patrimoine estimé (comptes + possessions + créances attendues − dettes), cartes de comptes, évolution mensuelle des comptes, dépenses depuis le dernier point, dernières opérations.
+  - **Comptes et points** : comptes bancaires, mobile money, espèces, épargne, placements ; **point hebdomadaire** qui relève tous les soldes à une date, avec une note.
+  - **Bilan** : possessions (valeur estimée), dettes et créances avec remboursements et échéances.
+  - **Débiteurs** : profil de risque A à E (95 %, 80 %, 55 %, 30 %, 10 %), réduit en cas de retard (−10 % jusqu'à 30 jours, −25 % jusqu'à 90 jours, −50 % jusqu'à un an, −70 % au-delà) : % et montant de remboursement attendus. Estimation indicative.
+  - **Dépenses** : déduites de l'état des comptes entre deux dates (solde de départ + revenus saisis − solde d'arrivée), comparées aux dépenses saisies en détail (par catégorie) ; part non détaillée.
+  - Devises jamais additionnées ; total converti seulement avec les taux saisis (jamais en temps réel).
+  - Refus des numéros de carte ou de compte complets, codes PIN et mots de passe.
+  - Synchronisation : accord distinct (« Inclure mes ressources financières »), désactivé par défaut.
+- **Offre Pro** (`/premium`, Paramètres › Compte › Découvrir Pro) : 9 900 FCFA par an (−31 %) ou 1 200 FCFA par mois. Présentée une seule fois par appareil, 2 minutes après l'ouverture (jamais par-dessus un dialogue). **Aucun paiement n'est ouvert** : rien n'est demandé ni prélevé, et toutes les fonctions restent accessibles pendant la version pilote. « Me prévenir » est noté sur l'appareil seulement.
+- **Version** affichée dans Compte : Free (version pilote).
+- **Connexion** redessinée : carte vitrée sur halo aux couleurs du thème, champs arrondis avec flèche d'envoi, « Continuer avec Google ».
+- **Carte de compte** : bannière paysage, avatar (photo Google ou initiales), version, dernière synchro, différences à vérifier.
+- **Décor des cartes** : paysage discret au bas des cartes (tableau de bord, Profil, tracker, finances), aux couleurs du thème clair ou sombre, sous le texte. Désactivable (Paramètres › Apparence).
+- **Accueil** (Ma journée) : carte du jour avec salutation, anneau de progression et repères (à faire, terminées, reportées).
+- **Courbes** : aire en dégradé sous la courbe, grille légère et valeurs sur l'axe.
+
+## v3.5.0 (lot C)
 
 - **Compte** (Paramètres › Compte et synchronisation) : créer un compte par e-mail et mot de passe (8 caractères minimum, confirmation par e-mail), se connecter, mot de passe oublié, ou « Continuer avec Google ».
 - **Synchronisation facultative**, activée appareil par appareil. Au premier lien, les données de l'appareil et du compte sont fusionnées (rien n'est supprimé) et l'utilisateur choisit la version prioritaire. Il est invité à exporter une sauvegarde avant.

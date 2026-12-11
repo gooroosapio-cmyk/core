@@ -15,10 +15,13 @@ import type { PushOp, Remote, RemoteRow, SyncConflict, SyncShadow } from './type
  */
 
 export const SYNC_TABLES = ['groups', 'lists', 'tasks', 'days', 'arbitrations', 'notes', 'knowledge', 'reviews', 'goals', 'measures',
-  'resources', 'habits', 'trackLogs', 'journals', 'entries', 'vision', 'files', 'settings', 'metrics'] as const;
+  'resources', 'habits', 'trackLogs', 'journals', 'entries', 'vision', 'files', 'settings', 'metrics',
+  'finAccounts', 'finBalances', 'finPoints', 'finItems', 'debtors', 'finMoves'] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 /** Données de santé et de budget (Profil) : envoyées seulement si l'utilisateur l'a choisi. */
 export const PERSONAL_TABLES: SyncTable[] = ['metrics'];
+/** Ressources financières (comptes, soldes, bilan, débiteurs, dépenses) : accord distinct, désactivé par défaut. */
+export const FINANCE_TABLES: SyncTable[] = ['finAccounts', 'finBalances', 'finPoints', 'finItems', 'debtors', 'finMoves'];
 /** Réglages partagés entre appareils ; l'apparence, les notifications et l'état d'affichage restent propres à chaque appareil. */
 export const SHARED_SETTINGS = ['timeZone', 'arbitrationTime', 'resourceCategories', 'rates', 'reviewLimit', 'visionHidden', 'persoCurrency'] as const;
 
@@ -60,10 +63,10 @@ const filePath = (uid: string, id: string) => `${uid}/${id}`;
 const meta = async <T>(key: string, fallback: T): Promise<T> => ((await db.syncMeta.get(key))?.value as T | undefined) ?? fallback;
 const setMeta = (key: string, value: unknown) => db.syncMeta.put({ key, value });
 
-export interface SyncOptions { includePersonal: boolean; prefer: 'local' | 'remote' }
+export interface SyncOptions { includePersonal: boolean; includeFinance?: boolean; prefer: 'local' | 'remote' }
 export interface SyncReport { pulled: number; pushed: number; conflicts: number; pendingFiles: number }
 
-const activeTables = (o: SyncOptions) => SYNC_TABLES.filter((t) => o.includePersonal || !PERSONAL_TABLES.includes(t));
+const activeTables = (o: SyncOptions) => SYNC_TABLES.filter((t) => (o.includePersonal || !PERSONAL_TABLES.includes(t)) && (o.includeFinance || !FINANCE_TABLES.includes(t)));
 
 /**
  * Prépare l'appareil pour un compte. Si l'appareil a déjà été synchronisé avec un AUTRE compte,

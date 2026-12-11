@@ -49,6 +49,11 @@ export function ResourcesView() {
         </div>
       </header>
       <div className="byk-page">
+        <button type="button" className="byk-fin-entry byk-art" onClick={() => nav('/ressources/finances')}>
+          <span className="byk-fin-entry__ico"><Icon name="wallet" size={24} /></span>
+          <span className="byk-fin-entry__body"><strong>Ressources financières</strong><small>Bilan et patrimoine estimé, comptes (banque, mobile money, espèces), débiteurs, dépenses et points hebdomadaires</small></span>
+          <Icon name="chevron-right" size={20} />
+        </button>
         <div className="byk-tabs" role="tablist" aria-label="Type de ressource">
           {TABS.map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`byk-tabbtn ${tab === t.key ? 'is-on' : ''}`} onClick={() => choose(t.key)}>

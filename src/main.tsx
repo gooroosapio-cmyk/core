@@ -35,12 +35,13 @@ function ThemeSync() {
       root.dataset.accent = s.accent ?? 'theme';
       root.dataset.tones = (s.tones ?? 'auto') === 'auto' ? (theme === 'screen' ? 'vivid' : 'soft') : s.tones!;
       root.dataset.text = s.largeText ? 'large' : 'normal';
+      root.dataset.cardart = s.cardArt === false ? 'off' : 'on';
       document.querySelector('meta[name=theme-color]')?.setAttribute('content', BG[theme]);
     };
     apply();
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
-  }, [s.theme, s.texture, s.largeText, s.accent, s.tones]);
+  }, [s.theme, s.texture, s.largeText, s.accent, s.tones, s.cardArt]);
   return null;
 }
 

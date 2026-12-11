@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { daysBetween } from '../domain/dates';
 
 const fmtDay = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
@@ -47,17 +47,21 @@ export interface LinePoint { date: string; value: number; note?: string }
 export function LineChart({ points, fmt, title, refLine, height = 170 }: { points: LinePoint[]; fmt: (v: number) => string; title: string; refLine?: { value: number; label: string }; height?: number }) {
   const [wrap, w] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
+  const gid = `byk-area-${useId().replace(/:/g, '')}`;
   if (points.length < 2) return <div ref={wrap} className="byk-mchart"><p className="byk-muted">{points.length ? 'Une seule valeur : la courbe apparaît dès la deuxième.' : 'Aucune donnée pour l’instant.'}</p></div>;
-  const H = height, padL = 8, padR = 8, padT = 22, padB = 26;
+  const H = height, padR = 8, padT = 22, padB = 26;
   const vals = [...points.map((p) => p.value), ...(refLine ? [refLine.value] : [])];
   let lo = Math.min(...vals), hi = Math.max(...vals);
   if (lo === hi) { lo -= 1; hi += 1; }
   const span = hi - lo; lo -= span * 0.1; hi += span * 0.1;
+  const ticks = [lo + (hi - lo) * 0.1, (lo + hi) / 2, hi - (hi - lo) * 0.1];
+  const padL = Math.min(72, 10 + Math.max(...ticks.map((t) => fmt(t).length)) * 6.4);
   const d0 = points[0].date, total = Math.max(1, daysBetween(d0, points[points.length - 1].date));
   const same = daysBetween(d0, points[points.length - 1].date) === 0;
   const x = (i: number) => padL + (same ? i / (points.length - 1) : daysBetween(d0, points[i].date) / total) * (w - padL - padR);
   const y = (v: number) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
   const path = smoothPath(points.map((p, i) => [x(i), y(p.value)]));
+  const area = `${path} L${x(points.length - 1).toFixed(1)},${H - padB} L${x(0).toFixed(1)},${H - padB} Z`;
   const nearest = (px: number) => points.reduce((b, _p, i) => (Math.abs(x(i) - px) < Math.abs(x(b) - px) ? i : b), 0);
   const h = hover === null ? null : points[hover];
   const last = points[points.length - 1];
@@ -71,6 +75,8 @@ export function LineChart({ points, fmt, title, refLine, height = 170 }: { point
           if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); setHover((c) => Math.max(0, Math.min(points.length - 1, (c ?? (e.key === 'ArrowRight' ? -1 : points.length)) + (e.key === 'ArrowRight' ? 1 : -1)))); }
           if (e.key === 'Escape') setHover(null);
         }}>
+        <defs><linearGradient id={gid} x1="0" x2="0" y1="0" y2="1"><stop offset="0" className="byk-mchart__stop0" /><stop offset="1" className="byk-mchart__stop1" /></linearGradient></defs>
+        {ticks.map((t, i) => <g key={i}><line className="byk-mchart__grid" x1={padL} x2={w - padR} y1={y(t)} y2={y(t)} /><text className="byk-mchart__tick" x={padL - 8} y={y(t) + 4} textAnchor="end">{fmt(t)}</text></g>)}
         <line className="byk-mchart__axis" x1={padL} x2={w - padR} y1={H - padB} y2={H - padB} />
         <text className="byk-mchart__tick" x={padL} y={H - 8}>{fmtDay(d0)}</text>
         <text className="byk-mchart__tick" x={w - padR} y={H - 8} textAnchor="end">{fmtDay(last.date)}</text>
@@ -79,6 +85,7 @@ export function LineChart({ points, fmt, title, refLine, height = 170 }: { point
           <text className="byk-mchart__reflabel" x={w - padR} y={y(refLine.value) - 6} textAnchor="end">{refLine.label}</text>
         </>}
         {hover !== null && <line className="byk-mchart__cross" x1={x(hover)} x2={x(hover)} y1={padT - 6} y2={H - padB} />}
+        <path className="byk-mchart__area" d={area} fill={`url(#${gid})`} />
         <path className="byk-mchart__line byk-draw" d={path} pathLength={1} />
         {points.map((p, i) => <circle key={i} className={`byk-mchart__pt ${hover === i ? 'is-on' : ''}`} cx={x(i)} cy={y(p.value)} r={hover === i ? 5.5 : 4} />)}
         <text className="byk-mchart__last" x={Math.min(x(points.length - 1), w - padR)} y={y(last.value) - 10} textAnchor="end">{fmt(last.value)}</text>
@@ -97,7 +104,7 @@ export function LineChart({ points, fmt, title, refLine, height = 170 }: { point
 export interface BarDatum { label: string; value: number; hint?: string }
 
 /** Barres verticales d'une seule série (couleur unique), extrémités arrondies, infobulle, tableau caché. */
-export function BarChart({ data, fmt, title, max: forcedMax }: { data: BarDatum[]; fmt: (v: number) => string; title: string; max?: number }) {
+export function BarChart({ data, fmt, title, max: forcedMax, highlightLast, axisFmt }: { data: BarDatum[]; fmt: (v: number) => string; title: string; max?: number; highlightLast?: boolean; axisFmt?: (v: number) => string }) {
   const [hover, setHover] = useState<number | null>(null);
   const W = 560, H = 160, pad = { l: 30, r: 6, t: 16, b: 26 };
   const max = forcedMax ?? Math.max(1, ...data.map((d) => d.value));
@@ -111,7 +118,7 @@ export function BarChart({ data, fmt, title, max: forcedMax }: { data: BarDatum[
         {ticks.map((t, i) => (
           <g key={i}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} className="byk-chart__grid" />
-            <text x={pad.l - 6} y={y(t) + 4} className="byk-chart__axis" textAnchor="end">{fmt(Math.round(t))}</text>
+            <text x={pad.l - 6} y={y(t) + 4} className="byk-chart__axis" textAnchor="end">{(axisFmt ?? fmt)(Math.round(t))}</text>
           </g>
         ))}
         {data.map((d, i) => {
@@ -120,7 +127,7 @@ export function BarChart({ data, fmt, title, max: forcedMax }: { data: BarDatum[
           return (
             <g key={i} role="img" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} tabIndex={0} aria-label={`${d.label} : ${fmt(d.value)}${d.hint ? `, ${d.hint}` : ''}`} style={{ ['--i' as string]: i }}>
               <rect x={pad.l + i * bw} y={pad.t} width={bw} height={H - pad.t - pad.b} fill="transparent" />
-              {d.value > 0 && <path className={`byk-chart__bar ${hover === i ? 'is-hover' : ''}`} d={roundTop(cx - bwid / 2, H - pad.b, bwid, h)} />}
+              {d.value > 0 && <path className={`byk-chart__bar ${hover === i ? 'is-hover' : ''} ${highlightLast && i === data.length - 1 ? 'is-last' : ''}`} d={roundTop(cx - bwid / 2, H - pad.b, bwid, h)} />}
               {(i % every === 0 || i === data.length - 1) && <text x={cx} y={H - 9} textAnchor="middle" className="byk-chart__axis">{d.label}</text>}
             </g>
           );

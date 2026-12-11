@@ -99,3 +99,19 @@ La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écr
   - **Profil** (poids, sommeil, budget…) : jamais envoyé sans la case « Inclure mes données du Profil ».
 - **Déclenchement** : au démarrage, au retour du réseau, au retour sur l'onglet, 2,5 s après une modification, chaque minute, et en temps réel (Realtime sur `objects`).
 - **Changement de compte** sur un appareil : on repart de zéro côté synchronisation (ombres et curseur), sans jamais effacer les données locales.
+
+## Ressources financières (v3.6)
+
+- Base locale **version 8** : `finAccounts` (comptes), `finBalances` (soldes datés, un par compte et par jour), `finPoints` (notes des points hebdomadaires), `finItems` (bilan : `asset` possession, `debt` dette, `claim` créance, avec `payments`), `debtors` (profil de risque 1 à 5), `finMoves` (dépenses et revenus détaillés). Aucune donnée existante modifiée.
+- Calculs purs dans `src/domain/finance.ts` : `balanceAt`, `wealthAt` (par devise), `spendBetween` (solde de départ + revenus − solde d'arrivée, début exclu, fin incluse, seulement les comptes avec un solde aux deux dates), `recoveryRate` (taux du profil × effet du retard), `convert` (taux saisis seulement), `sensitiveCheck`.
+- Écritures dans `src/data/finance.ts` (transactions Dexie, contrôle anti-secrets sur chaque texte).
+- Sauvegarde et restauration incluent les six tables.
+- Synchronisation : types serveur `b3_finAccounts`, `b3_finBalances`, `b3_finPoints`, `b3_finItems`, `b3_debtors`, `b3_finMoves` (migration `v36_finance_types`, qui ne fait qu'étendre `byk_allowed_types()`). `FINANCE_TABLES` n'est envoyé qu'avec l'accord `includeFinance`, distinct de `includePersonal` (Profil) ; activer l'accord relit le compte depuis le début.
+
+## Offre Pro et présentation (v3.6)
+
+- `src/views/PremiumView.tsx` : formules (9 900 FCFA/an, 1 200 FCFA/mois), version actuelle `Free`, et `PremiumPrompt`, présenté une seule fois par appareil (`localStorage` `byk-pro-prompted`) 2 minutes après l'ouverture, sauf si un dialogue est déjà ouvert. Aucun paiement n'est branché.
+- `src/ui/Scenery.tsx` : paysage SVG aux couleurs du thème (bannières : accueil, compte, Pro).
+- Décor des cartes : `::after` masqué par un paysage SVG (`--art-mask`), coloré par `--tone` ou `--accent`, sous le contenu (`isolation: isolate`), désactivable (`data-cardart`).
+- `LineChart` : aire en dégradé (`linearGradient`), grille et valeurs sur l'axe ; `BarChart` : `highlightLast`, `axisFmt`.
+- CSP : `img-src` autorise `https://*.googleusercontent.com` (photo du compte Google).

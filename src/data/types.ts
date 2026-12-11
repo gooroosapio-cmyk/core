@@ -131,6 +131,7 @@ export interface Settings {
   seenNotifications: string[];
   visionHidden?: string[];   // images d'objectifs retirées du vision board
   persoCurrency?: string;    // devise des dépenses et revenus (défaut XOF)
+  cardArt?: boolean;         // décor paysage discret au bas des cartes (défaut : oui)
   accent?: AccentKey;        // couleur d'accent (défaut : celle du thème)
   tones?: ToneMode;          // couleurs secondaires douces ou vives (défaut : selon le thème)
 }
@@ -458,4 +459,88 @@ export interface Metric {
   unit: string;          // kg, cm, h, min, ou code devise pour l'argent
   note: string;
   at: string;
+}
+
+// ——— 3.6 : ressources financières (données personnelles : jamais synchronisées sans accord) ———
+
+export type FinAccountKind = 'bank' | 'mobile' | 'cash' | 'savings' | 'invest' | 'other';
+/** Compte où se trouve de l'argent : banque, mobile money, espèces… (jamais de numéro complet ni de code). */
+export interface FinAccount {
+  id: string;
+  name: string;
+  kind: FinAccountKind;
+  institution: string;     // banque, opérateur…
+  currency: string;
+  note: string;
+  archived: boolean;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Solde relevé d'un compte à une date (les points hebdomadaires en créent un par compte). */
+export interface FinBalance {
+  id: string;
+  accountId: string;
+  date: string;            // AAAA-MM-JJ
+  amount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Note d'un point hebdomadaire (les soldes sont dans `finBalances`, à la même date). */
+export interface FinPoint {
+  id: string;
+  date: string;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FinItemKind = 'asset' | 'debt' | 'claim';
+export interface FinPayment { id: string; date: string; amount: number; note: string }
+/** Ligne du bilan : possession (bien estimé), dette (ce que je dois) ou créance (ce qu'on me doit). */
+export interface FinItem {
+  id: string;
+  kind: FinItemKind;
+  name: string;
+  category: string;
+  currency: string;
+  amount: number;          // valeur estimée (bien) ou montant initial (dette, créance)
+  date: string;            // date d'estimation ou d'origine
+  due: string | null;      // échéance (dette, créance)
+  counterpart: string;     // créancier (dette)
+  debtorId: string | null; // débiteur (créance)
+  payments: FinPayment[];  // remboursements reçus (créance) ou versés (dette)
+  closed: boolean;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Profil de risque : de 1 (fiable) à 5 (très douteux). */
+export type RiskLevel = 1 | 2 | 3 | 4 | 5;
+export interface Debtor {
+  id: string;
+  name: string;
+  contact: string;
+  risk: RiskLevel;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FinMoveKind = 'expense' | 'income';
+/** Dépense ou revenu saisi en détail. */
+export interface FinMove {
+  id: string;
+  kind: FinMoveKind;
+  date: string;
+  amount: number;
+  currency: string;
+  category: string;
+  label: string;
+  accountId: string | null;
+  createdAt: string;
+  updatedAt: string;
 }

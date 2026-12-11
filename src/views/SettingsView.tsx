@@ -104,6 +104,7 @@ export function SettingsView() {
               );
             })}
           </div>
+          <label className="byk-switch"><input type="checkbox" checked={s.cardArt !== false} onChange={(e) => set({ cardArt: e.target.checked })} /> Décor paysage discret sur les cartes</label>
           <label className="byk-switch"><input type="checkbox" checked={s.texture && s.theme !== 'screen'} disabled={s.theme === 'screen'} onChange={(e) => set({ texture: e.target.checked })} /> Texture papier légère{s.theme === 'screen' && <span className="byk-muted"> (sans objet en Écran clair)</span>}</label>
           <label className="byk-switch"><input type="checkbox" checked={s.largeText} onChange={(e) => set({ largeText: e.target.checked })} /> Texte plus grand</label>
         </section>

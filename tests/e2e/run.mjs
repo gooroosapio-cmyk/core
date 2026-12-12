@@ -116,6 +116,10 @@ try {
   // --- Large : trois panneaux, thème Graphite ---
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${BASE}/parametres`);
+  await page.locator('.byk-modes3').waitFor();
+  check('Apparence : choix Clair, Sombre ou Système', (await page.getByRole('radiogroup', { name: 'Mode d\'affichage' }).getByRole('radio').count()) === 3);
+  check('Apparence : en mode clair, seuls les styles clairs sont proposés', (await page.getByRole('radio', { name: 'Graphite', exact: true }).count()) === 0);
+  await page.getByRole('radio', { name: /^Sombre/ }).click();
   await page.getByRole('radio', { name: 'Graphite', exact: true }).click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'graphite');
   await page.waitForTimeout(300);
@@ -126,6 +130,7 @@ try {
   await axe(page, '1280 graphite');
   // Écran clair + couleurs secondaires
   await page.goto(`${BASE}/parametres`);
+  await page.getByRole('radio', { name: /^Clair/ }).click();
   await page.getByRole('radio', { name: 'Écran clair (blanc)', exact: true }).click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'screen');
   const c_root = await page.evaluate(() => ({ ...document.documentElement.dataset, bg: getComputedStyle(document.body).backgroundColor, img: getComputedStyle(document.body).backgroundImage }));
@@ -150,6 +155,7 @@ try {
   await page.waitForFunction(() => document.documentElement.dataset.tones === 'soft');
   check('Couleurs secondaires : Douces sur Écran clair', true);
   await page.getByRole('radio', { name: 'Vives', exact: true }).click();
+  await page.getByRole('radio', { name: /^Sombre/ }).click();
   await page.getByRole('radio', { name: 'Graphite', exact: true }).first().click();
   await page.waitForFunction(() => document.documentElement.dataset.mode === 'dark');
   const c_dark = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase());
@@ -164,6 +170,13 @@ try {
   await page.waitForFunction(() => document.documentElement.dataset.accent === 'theme');
   check('Réglages changés coup sur coup : les deux sont conservés', await page.evaluate(() => document.documentElement.dataset.accent === 'theme'));
   await page.goto(`${BASE}/parametres`);
+  await page.getByRole('radio', { name: /^Système/ }).click();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'graphite');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => document.documentElement.dataset.theme !== 'graphite' && document.documentElement.dataset.mode === 'light');
+  check('Apparence : « Système » suit le mode clair/sombre de l’appareil', true);
+  await page.getByRole('radio', { name: /^Clair/ }).click();
   await page.getByRole('radio', { name: 'Ivoire', exact: true }).click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'ivory');
   await page.waitForTimeout(300);
@@ -405,7 +418,7 @@ try {
   // ================= Phase 5 : ressources et abonnements (Tests F et G) =================
   await page.setViewportSize({ width: 1280, height: 800 });
   const iso = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
-  await page.goto(`${BASE}/ressources`);
+  await page.goto(`${BASE}/ressources/materielles`);
   await page.getByRole('button', { name: 'Nouvelle ressource' }).click();
   let rd = page.getByRole('dialog', { name: 'Nouvelle ressource' });
   await rd.getByLabel('Nom', { exact: true }).fill('Outil de graphiques');
@@ -420,7 +433,7 @@ try {
   await page.screenshot({ path: `${SHOTS}/1280-ressource-creation.png` });
   await axe(page, 'nouvelle ressource 1280');
   await rd.getByRole('button', { name: 'Créer la ressource' }).click();
-  await page.waitForURL(/\/ressources\/[^/]+$/);
+  await page.waitForURL(/\/ressources\/(?!materielles$|finances$)[^/]+$/);
   const toolUrl = page.url();
   const nt = page.getByRole('textbox', { name: 'Nouvelle tâche liée à Outil de graphiques' });
   await nt.fill('Préparer un graphique'); await nt.press('Enter');
@@ -447,7 +460,7 @@ try {
   check('Test F : sens ressource → tâches', (await page.getByRole('button', { name: /^Ouvrir « (Préparer un graphique|Identifier les zones techniques) »$/ }).count()) === 2);
 
   // abonnement annuel en dollars, puis synthèse
-  await page.goto(`${BASE}/ressources`);
+  await page.goto(`${BASE}/ressources/materielles`);
   await page.getByRole('tab', { name: /Abonnements/ }).click();
   await page.getByRole('button', { name: 'Nouvelle ressource' }).click();
   rd = page.getByRole('dialog', { name: 'Nouvelle ressource' });
@@ -458,8 +471,8 @@ try {
   await rd.getByRole('combobox', { name: 'Facturation' }).selectOption('annual');
   await rd.getByLabel('Prochain renouvellement').fill(iso(200));
   await rd.getByRole('button', { name: 'Créer la ressource' }).click();
-  await page.waitForURL(/\/ressources\/[^/]+$/);
-  await page.goto(`${BASE}/ressources`);
+  await page.waitForURL(/\/ressources\/(?!materielles$|finances$)[^/]+$/);
+  await page.goto(`${BASE}/tableau-de-bord#abonnements`);
   const cost = page.locator('.byk-cost');
   await cost.waitFor();
   const costText = (await cost.textContent()).replace(/\s/g, ' ');
@@ -475,6 +488,9 @@ try {
   await cost.getByText(/Total converti : 18\s000 FCFA par mois/).waitFor({ timeout: 3000 }).then(() => check('Test G : total converti avec un taux daté (non présenté comme temps réel)', true), () => check('Test G : total converti avec un taux daté (non présenté comme temps réel)', false));
   check('Synthèse : prochains renouvellements et répartition par catégorie', (await cost.getByText('Assistant IA').count()) >= 1 && (await cost.locator('.byk-catbar').count()) === 2);
   await page.evaluate(() => document.querySelectorAll('.byk-toast button[aria-label="Fermer le message"]').forEach((b) => b.click()));
+  await axe(page, 'synthèse des abonnements (tableau de bord)');
+  await page.goto(`${BASE}/ressources/materielles`);
+  await page.locator('.byk-rcard__main').first().waitFor();
   await page.screenshot({ path: `${SHOTS}/1280-ressources.png`, fullPage: false });
   await axe(page, 'ressources 1280');
 
@@ -482,7 +498,7 @@ try {
   await page.goto(`${BASE}/notifications`);
   await page.getByText(/Renouvellement automatique dans 3 jours/).waitFor({ timeout: 5000 }).then(() => check('Test G : notification de renouvellement (7 jours)', true), () => check('Test G : notification de renouvellement (7 jours)', false));
   await page.getByRole('button', { name: /Assistant IA/ }).first().click();
-  await page.waitForURL(/\/ressources\/[^/]+$/);
+  await page.waitForURL(/\/ressources\/(?!materielles$|finances$)[^/]+$/);
   await page.getByRole('button', { name: 'Tâche de renouvellement' }).click();
   await page.getByRole('button', { name: /^Ouvrir « Renouveler ou résilier Assistant IA »$/ }).first().waitFor();
   check('Tâche de renouvellement liée ; le bouton de création disparaît (pas de doublon)', (await page.getByRole('button', { name: 'Tâche de renouvellement' }).count()) === 0);
@@ -510,7 +526,7 @@ try {
   await page.getByRole('button', { name: 'Options de la ressource' }).click();
   await page.getByRole('menuitem', { name: 'Supprimer…' }).click();
   await page.getByRole('dialog', { name: /Supprimer « Outil de graphiques »/ }).getByRole('button', { name: 'Supprimer la ressource' }).click();
-  await page.waitForURL(/\/ressources$/);
+  await page.waitForURL(/\/ressources\/materielles$/);
   await page.goto(`${BASE}/toutes`);
   await page.getByRole('button', { name: 'Ouvrir « Identifier les zones techniques »' }).waitFor({ timeout: 5000 }).catch(() => {});
   check('Test F : suppression de la ressource, tâches conservées', (await page.getByRole('button', { name: /^Ouvrir « (Préparer un graphique|Identifier les zones techniques) »$/ }).count()) === 2);
@@ -521,14 +537,14 @@ try {
 
   // Fold7 plié
   await page.setViewportSize({ width: 412, height: 960 });
-  await page.goto(`${BASE}/ressources`);
+  await page.goto(`${BASE}/ressources/materielles`);
   await page.getByRole('tab', { name: /Abonnements/ }).click();
-  await page.locator('.byk-cost').waitFor();
+  check('Abonnements : plus de synthèse dans la liste (elle est sur le tableau de bord)', (await page.locator('.byk-cost').count()) === 0);
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SHOTS}/412-ressources.png` });
   await axe(page, 'ressources 412');
   await page.locator('.byk-rcard__main').filter({ hasText: 'Assistant IA' }).click();
-  await page.waitForURL(/\/ressources\/[^/]+$/);
+  await page.waitForURL(/\/ressources\/(?!materielles$|finances$)[^/]+$/);
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SHOTS}/412-ressource.png` });
 
@@ -555,6 +571,17 @@ try {
   check('Vue Récurrentes accessible depuis la navigation', true);
   const b_mem = await page.locator('.byk-tools .byk-tool__label').allTextContents();
   check('Mémoire : grille Objectifs · Ressources · Coffre / Savoirs · Habitudes · Journaux', b_mem.map((t) => t.split(' (')[0]).join('|') === 'Objectifs|Ressources|Coffre|Savoirs|Habitudes|Journaux', b_mem.join('|'));
+  await page.getByRole('button', { name: 'Mémoire', exact: true }).click();
+  await page.locator('.byk-tools.is-folded').waitFor();
+  await page.getByRole('button', { name: /^Mes listes/ }).click();
+  await page.waitForFunction(() => document.querySelector('.byk-sidebar__lists')?.hidden === true);
+  await page.reload();
+  await page.locator('.byk-tools.is-folded').waitFor();
+  check('Navigation : Mémoire et Mes listes réductibles, état conservé, raccourcis toujours cliquables', (await page.locator('.byk-tools.is-folded .byk-tool').count()) === 6 && (await page.locator('.byk-sidebar__lists').isHidden()));
+  await page.screenshot({ path: `${SHOTS}/1280-navigation-reduite.png` });
+  await page.getByRole('button', { name: 'Mémoire', exact: true }).click();
+  await page.getByRole('button', { name: /^Mes listes/ }).click();
+  await page.waitForFunction(() => !document.querySelector('.byk-tools.is-folded') && document.querySelector('.byk-sidebar__lists')?.hidden === false);
   check('Pied de navigation : Profil à la place de Historique', (await page.locator('.byk-sidebar__foot').getByRole('link', { name: 'Profil' }).count()) === 1 && (await page.locator('.byk-sidebar__foot').getByRole('link', { name: 'Historique' }).count()) === 0);
   await page.screenshot({ path: `${SHOTS}/1280-navigation.png`, clip: { x: 0, y: 0, width: 330, height: 800 } });
   await page.goto(`${BASE}/atlas`);
@@ -827,7 +854,10 @@ try {
 
   // KPI perso
   await page.goto(`${BASE}/ressources`);
-  await page.getByRole('heading', { name: 'Ressources' }).waitFor();
+  await page.getByRole('heading', { name: 'Mes ressources' }).waitFor();
+  check('Ressources : deux grandes entrées (financières, matérielles) et récapitulatif', (await page.locator('.byk-reshub__big').count()) === 2 && (await page.locator('.byk-resrep dl').count()) === 2 && /Abonnements actifs\s*\d/.test(await page.locator('.byk-resrep').textContent()));
+  await page.screenshot({ path: `${SHOTS}/1280-ressources-hub.png` });
+  await axe(page, 'ressources (accueil)');
   check('Ressources : plus d’onglet Perso', (await page.getByRole('tab', { name: /^Perso/ }).count()) === 0);
   await page.getByRole('link', { name: 'Profil' }).click();
   await page.getByRole('heading', { name: 'Profil' }).waitFor();

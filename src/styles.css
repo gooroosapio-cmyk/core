@@ -2050,3 +2050,58 @@ li:nth-child(4n+4) > .byk-kpi, li:nth-child(4n+4) > .byk-pkpi, li:nth-child(4n+4
   box-shadow: 0 30px 60px -30px rgba(0,0,0,.45), inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent); }
 @media (min-width: 961px) { .byk-welcome { justify-items: start; padding-left: max(5vw, 32px); } }
 .byk-reset { margin-top: 10px; padding-top: 12px; border-top: 1px dashed var(--line-strong); align-items: center; }
+
+/* ---------- 3.9 : paramètres organisés, mode clair/sombre/système, déconnexion ---------- */
+.byk-setnav { position: sticky; top: 0; z-index: 2; display: flex; gap: 6px; overflow-x: auto; padding: 10px 0; margin: 0 0 4px; background: var(--bg); scrollbar-width: none; }
+.byk-setnav a { flex: none; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; color: var(--ink); text-decoration: none; background: var(--sheet); }
+.byk-setnav a:hover { border-color: var(--line-strong); }
+.byk-set[tabindex='-1']:focus { outline: none; }
+.byk-set { scroll-margin-top: 56px; }
+.byk-modes3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.byk-mode3 { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--sheet); color: var(--ink); text-align: left; }
+.byk-mode3.is-on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.byk-mode3 strong { font-size: 15px; font-weight: 600; }
+.byk-mode3 small { font-size: 12px; color: var(--muted); }
+.byk-mode3__pre { width: 100%; height: 54px; margin-bottom: 6px; border-radius: 10px; display: grid; place-items: center; border: 1px solid var(--line); }
+.byk-mode3__pre.is-light { background: #F4EFE5; color: #302C34; }
+.byk-mode3__pre.is-dark { background: #222328; color: #EEEAE5; }
+.byk-mode3__pre.is-system { background: linear-gradient(115deg, #F4EFE5 0 50%, #222328 50% 100%); color: #806797; }
+.byk-logout { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 0 12px; }
+.byk-btn--logout { min-width: min(100%, 320px); justify-content: center; background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 600; }
+.byk-btn--logout:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 85%, #000); }
+.byk-notice { display: flex; align-items: center; gap: 10px; margin: 0 16px 8px; padding: 8px 8px 8px 12px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, var(--sheet)); font-size: 13.5px; }
+.byk-notice > span { flex: 1; min-width: 0; }
+@media (max-width: 480px) { .byk-modes3 { gap: 6px; } .byk-mode3 { padding: 8px; } .byk-mode3 small { display: none; } }
+[data-mode='dark'] .byk-btn--logout { color: #1E1E22; }
+/* 3.9 : sections de navigation réductibles (repliées : une rangée d'icônes, toujours cliquables) */
+.byk-navhead--btn { display: flex; align-items: center; gap: 4px; width: calc(100% - 12px); min-height: 32px; padding: 0 4px; border: 0; background: none; text-align: left; cursor: pointer; border-radius: 8px; }
+.byk-navhead--btn:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.byk-navhead--btn .byk-count { margin-left: auto; font-family: var(--sans, inherit); font-size: 12px; }
+.byk-listhead .byk-navhead--btn { width: auto; flex: 1; }
+.byk-tiles.is-folded, .byk-tools.is-folded { display: flex; flex-wrap: wrap; gap: 4px; }
+.byk-tiles.is-folded .byk-tile { width: 40px; min-height: 40px; padding: 0; justify-content: center; position: relative; }
+.byk-tiles.is-folded .byk-tile__label { display: none; }
+.byk-tiles.is-folded .byk-tile__count { position: absolute; top: -4px; right: -4px; font-size: 10px; min-width: 16px; padding: 0 3px; }
+.byk-tools.is-folded .byk-tool { width: 40px; min-height: 40px; padding: 0; }
+.byk-tools.is-folded .byk-tool__label { display: none; }
+.byk-sidebar__lists[hidden] { display: none !important; }
+/* 3.9 : Ressources — deux grandes entrées et récapitulatif */
+.byk-reshub { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 8px 0 16px; }
+.byk-reshub__big { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 168px; padding: 18px 18px 44px; border: 1px solid var(--line-strong); border-radius: 20px; background: var(--sheet); color: var(--ink); text-align: left; transition: transform .2s var(--ease), border-color .2s var(--ease); }
+.byk-reshub__big:hover { transform: translateY(-2px); border-color: var(--accent); }
+.byk-reshub__big strong { font-family: var(--hand); font-size: 26px; font-weight: 600; line-height: 1.1; }
+.byk-reshub__big small { color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+.byk-reshub__ico { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; }
+.byk-reshub__big.is-fin .byk-reshub__ico { background: color-mix(in srgb, #D99A16 22%, var(--sheet)); color: var(--ink); }
+.byk-reshub__big.is-mat .byk-reshub__ico { background: color-mix(in srgb, var(--accent) 18%, var(--sheet)); color: var(--ink); }
+.byk-reshub__go { position: absolute; right: 16px; bottom: 14px; color: var(--muted); }
+.byk-resrep__cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; }
+.byk-resrep dl { margin: 0; display: grid; gap: 2px; }
+.byk-resrep dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.byk-resrep dl > div dt { color: var(--muted); }
+.byk-resrep dl > div dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+.byk-resrep__head { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 4px 0 2px; }
+.byk-back { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; margin-bottom: 2px; }
+.byk-center { text-align: center; }
+.byk-dash__subs { margin-top: 18px; }
+@media (max-width: 640px) { .byk-reshub { grid-template-columns: 1fr; } .byk-reshub__big { min-height: 0; } .byk-resrep__cols { grid-template-columns: 1fr; } }

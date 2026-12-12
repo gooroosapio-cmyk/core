@@ -1,4 +1,5 @@
 import '@fontsource/caveat/500.css';
+import { effectiveTheme } from './domain/theme';
 import '@fontsource/caveat/600.css';
 import './styles.css';
 import { StrictMode, useEffect } from 'react';
@@ -27,7 +28,7 @@ function ThemeSync() {
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
-      const theme = s.theme === 'auto' ? (mq.matches ? 'graphite' : 'ivory') : s.theme;
+      const theme = effectiveTheme(s, mq.matches);
       const root = document.documentElement;
       root.dataset.theme = theme;
       root.dataset.texture = s.texture && theme !== 'screen' ? 'on' : 'off';
@@ -41,7 +42,7 @@ function ThemeSync() {
     apply();
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
-  }, [s.theme, s.texture, s.largeText, s.accent, s.tones, s.cardArt]);
+  }, [s.theme, s.colorMode, s.lightTheme, s.darkTheme, s.texture, s.largeText, s.accent, s.tones, s.cardArt]);
   return null;
 }
 

@@ -1,5 +1,15 @@
 # Fonctionnalités, limites et suite
 
+## v3.9.0
+
+- Connexion : retour systématique sur Ma journée. Si cet appareil était déjà relié à ce compte (puis vidé à la déconnexion), la synchronisation reprend avec les mêmes choix ; sinon un bandeau discret propose de relier l'appareil.
+- Séances hermétiques : « Se déconnecter » (bouton rouge en bas des Paramètres) envoie les dernières modifications, ferme la session sur cet appareil seulement, puis retire toutes les données du compte (coffre compris). Seule l'apparence est conservée. Une sauvegarde est proposée, cochée d'office si quelque chose n'est pas enregistré dans le compte (coffre, Profil ou finances non synchronisés, appareil non relié). Si l'envoi échoue, la déconnexion est bloquée, sauf après téléchargement d'une sauvegarde. Un compte qui se connecte sur un appareil contenant les données d'un autre compte ne les reçoit jamais : la synchronisation est suspendue.
+- Paramètres : sections Compte, Apparence, Affichage, Date et révisions, Notifications, Données, À propos, avec accès rapide en haut.
+- Apparence : Clair, Sombre ou Système, puis le style (clair et/ou sombre), puis la couleur d'accent.
+- Navigation : Tâches, Mémoire et Mes listes se réduisent d'un clic (Tâches et Mémoire en rangée d'icônes). L'état est mémorisé.
+- Ressources : deux grandes entrées, Ressources financières et Ressources matérielles (outils, comptes, abonnements), avec un récapitulatif en dessous. La liste des abonnements n'a plus de bloc de synthèse : coûts, taux et échéances sont sur le tableau de bord.
+- Serveur : RLS (sécurité au niveau des lignes) activé sur `byk_private.push_keys`. Ces clés ne restent lisibles que par les fonctions du serveur.
+
 ## v3.8.0
 
 - Disposition : la colonne « Choisis une tâche » disparaît ; la fiche s'ouvre à droite seulement quand une tâche est sélectionnée. Trois colonnes à partir de 1 200 px, sinon la fiche remplace la navigation.

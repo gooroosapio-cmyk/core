@@ -84,10 +84,10 @@ export function SyncPanel() {
           <label className="byk-switch"><input type="checkbox" checked={s.includeFinance} onChange={(e) => void S.setIncludeFinance(e.target.checked)} /> Inclure mes ressources financières (comptes, bilan, débiteurs, dépenses)</label>
           {(!s.includePersonal || !s.includeFinance) && <p className="byk-hint">Ce qui n'est pas coché reste sur cet appareil.</p>}
           <button type="button" className="byk-btn byk-btn--ghost" onClick={() => void S.disableSync().then(() => toast('Synchronisation arrêtée sur cet appareil. Tes données restent ici.'))}>Arrêter sur cet appareil</button>
+          <p className="byk-hint">Pour changer de compte ou laisser l’appareil à quelqu’un d’autre, utilise « Se déconnecter » en bas des paramètres : les données de ce compte quittent alors l’appareil.</p>
         </>
-      ) : <p className="byk-hint">Cet appareil n'est pas encore relié : rien n'est envoyé tant que tu n'as pas activé la synchronisation.</p>}
+      ) : s.error ? <p className="byk-auth__err" role="alert">{s.error}</p> : <p className="byk-hint">Cet appareil n'est pas encore relié : rien n'est envoyé tant que tu n'as pas activé la synchronisation.</p>}
       {conflicts.length > 0 && <Conflicts items={conflicts} />}
-      <button type="button" className="byk-btn byk-btn--ghost byk-sync__out" onClick={() => void S.signOut().then(() => toast('Déconnecté. Tes données restent sur cet appareil.')).catch(() => undefined)}>Se déconnecter</button>
       {join && <JoinDialog onClose={() => setJoin(false)} />}
       {admin && <AdminDialog onClose={() => setAdmin(false)} />}
     </div>

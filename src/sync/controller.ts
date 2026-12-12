@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { db } from '../data/db';
+import { resetDevice } from '../data/backup';
 import { authMessage, getClient, hasSessionHint, supabaseRemote, syncConfigured, urlAuthError } from './client';
 import { bindAccount, resetCursor, SYNC_TABLES, syncMeta, syncOnce, type SyncReport } from './engine';
 
@@ -85,7 +86,7 @@ async function attach() {
   c.auth.onAuthStateChange((event, session) => {
     set({ user: toUser(session?.user), ...(event === 'PASSWORD_RECOVERY' ? { recovery: true } : {}) });
     if (event === 'SIGNED_OUT') stopLoop();
-    if (event === 'SIGNED_IN' && state.enabled) void bindAccount(session!.user.id).then(startLoop);
+    if (event === 'SIGNED_IN' && session) void resume(session.user.id);
   });
   // Retour de Google ou d'un lien e-mail : l'erreur éventuelle est affichée, jamais avalée.
   const urlErr = urlAuthError();
@@ -95,7 +96,41 @@ async function attach() {
   if (urlErr) set({ error: authMessage(urlErr) });
   else if (hadCode && !data.session) set({ error: authMessage(error ?? new Error('code verifier')) });
   if (urlErr || /[?&](code|error|error_description)=/.test(location.search)) history.replaceState(null, '', location.pathname);
-  if (state.user && state.enabled) { await bindAccount(state.user.id); startLoop(); }
+  if (state.user) await resume(state.user.id);
+}
+
+/** Clé locale : choix de synchronisation déjà faits sur cet appareil pour un compte (aucune donnée personnelle). */
+const prefKey = (uid: string) => `byk-sync-pref:${uid}`;
+let resuming: string | null = null;
+
+/**
+ * Séances hermétiques : un compte ne reprend jamais les données laissées par un autre.
+ * - même compte que celui relié : la synchronisation reprend ;
+ * - autre compte : synchronisation suspendue, rien n'est fusionné ni envoyé ;
+ * - appareil vierge et compte déjà relié ici auparavant : la synchronisation reprend avec les mêmes choix.
+ */
+async function resume(uid: string) {
+  if (resuming === uid) return;
+  resuming = uid;
+  try {
+    const prev = await syncMeta<string | null>('uid', null);
+    if (prev && prev !== uid) {
+      stopLoop();
+      await db.syncMeta.put({ key: 'enabled', value: false });
+      set({ enabled: false, status: 'idle', error: FOREIGN });
+      return;
+    }
+    if (state.enabled) { await bindAccount(uid); startLoop(); return; }
+    let pref: { includePersonal?: boolean; includeFinance?: boolean } | null = null;
+    try { pref = JSON.parse(localStorage.getItem(prefKey(uid)) ?? 'null'); } catch { pref = null; }
+    if (pref && !prev && (await deviceIsEmpty())) await enableSync('remote', !!pref.includePersonal, !!pref.includeFinance);
+  } finally { resuming = null; }
+}
+export const FOREIGN = 'Cet appareil contient encore les données d’un autre compte : la synchronisation est suspendue et rien n’a été mélangé. Réinitialise l’appareil (Paramètres › Données) avant de relier ce compte.';
+
+async function deviceIsEmpty() {
+  const n = await Promise.all([db.tasks.count(), db.notes.count(), db.goals.count(), db.knowledge.count(), db.journals.count(), db.resources.count(), db.habits.count()]);
+  return n.every((x) => x === 0);
 }
 
 // ---------- Compte ----------
@@ -119,16 +154,34 @@ export const sendReset = (email: string) => run((c) => c.auth.resetPasswordForEm
 export async function setNewPassword(password: string) { await run((c) => c.auth.updateUser({ password })); set({ recovery: false }); }
 export const resendConfirmation = (email: string) => run((c) => c.auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirect() } }));
 export const signInGoogle = () => run((c) => c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirect() } }));
-export async function signOut() {
+/**
+ * Déconnexion hermétique : dernier envoi des modifications, fermeture de la session sur CET appareil seulement,
+ * puis retrait de toutes les données du compte (coffre compris). Les réglages d'apparence restent.
+ * Refuse si des modifications n'ont pas pu partir, sauf si l'utilisateur force après avoir téléchargé une sauvegarde.
+ */
+export async function signOut(opts: { force?: boolean } = {}) {
+  const uid = state.user?.id;
+  if (state.enabled && uid) {
+    for (let i = 0; running && i < 40; i++) await new Promise((r) => setTimeout(r, 250));
+    const ok = await syncNow();
+    if (!ok && !opts.force) throw new Error('UNSYNCED');
+    try { localStorage.setItem(prefKey(uid), JSON.stringify({ includePersonal: state.includePersonal, includeFinance: state.includeFinance })); } catch { /* indisponible */ }
+  }
   stopLoop();
-  await run((c) => c.auth.signOut());
-  set({ user: null });
+  set({ enabled: false, status: 'idle' });
+  try { await (await client()).auth.signOut({ scope: 'local' }); } catch { /* hors ligne : la session locale est tout de même retirée ci-dessous */ }
+  try { for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); } catch { /* indisponible */ }
+  await resetDevice({ vault: true, syncEnabled: false, settings: true });
+  try { sessionStorage.clear(); } catch { /* indisponible */ }
+  set({ user: null, enabled: false, includePersonal: false, includeFinance: false, lastSync: null, last: null, status: 'idle', error: null, isAdmin: false });
 }
 
 // ---------- Activation ----------
 /** L'utilisateur relie cet appareil : fusion, jamais d'écrasement silencieux (voir engine.ts). */
 export async function enableSync(prefer: 'local' | 'remote', includePersonal: boolean, includeFinance = false) {
   if (!state.user) return;
+  const prev = await syncMeta<string | null>('uid', null);
+  if (prev && prev !== state.user.id) { set({ error: FOREIGN }); throw new Error(FOREIGN); }
   await bindAccount(state.user.id);
   await db.syncMeta.bulkPut([{ key: 'enabled', value: true }, { key: 'includePersonal', value: includePersonal }, { key: 'includeFinance', value: includeFinance }, { key: 'prefer', value: prefer }]);
   set({ enabled: true, includePersonal, includeFinance });

@@ -1,7 +1,7 @@
 import Dexie from 'dexie';
 import { db, nowIso } from './db';
 import { saving } from './save';
-import { SYSTEM_LIST_ID, type Task, type TaskList, type VaultDoc } from './types';
+import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type Settings, type Task, type TaskList, type VaultDoc } from './types';
 
 export const BACKUP_FORMAT = 'byakugan-v2-backup';
 
@@ -236,8 +236,17 @@ export const importV1 = (a: V1Audit) => saving(async () => {
  * Refusée tant que la synchronisation est active : sinon le compte renverrait les données effacées.
  * Les réglages (thème, fuseau…) sont conservés ; le coffre n'est effacé que si `vault` est vrai.
  */
-export const resetDevice = (opts: { vault?: boolean; syncEnabled: boolean }) => saving(async () => {
+/** Réglages propres à l'appareil (apparence, confort) : conservés quand les données d'un compte sont retirées. */
+const DEVICE_SETTINGS = ['theme', 'colorMode', 'lightTheme', 'darkTheme', 'accent', 'tones', 'texture', 'largeText', 'cardArt', 'fullscreen', 'deviceNotifications', 'timeZone', 'navFold'] as const;
+
+export const resetDevice = (opts: { vault?: boolean; syncEnabled: boolean; settings?: boolean }) => saving(async () => {
   if (opts.syncEnabled) throw new Error('Désactive d’abord la synchronisation (Paramètres › Compte).');
+  if (opts.settings) {
+    // Déconnexion : les réglages liés au compte (taux, catégories, préférences de vues…) repartent des valeurs par défaut.
+    const cur = (await db.settings.get('main')) ?? DEFAULT_SETTINGS;
+    const keep = Object.fromEntries(DEVICE_SETTINGS.filter((k) => k in cur).map((k) => [k, (cur as unknown as Record<string, unknown>)[k]]));
+    await db.settings.put({ ...DEFAULT_SETTINGS, ...keep, id: 'main' } as Settings);
+  }
   const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.knowledge, db.reviews, db.files, db.goals, db.measures, db.resources, db.habits, db.trackLogs, db.journals, db.entries, db.vision, db.metrics, db.finAccounts, db.finBalances, db.finPoints, db.finItems, db.debtors, db.finMoves, db.syncShadow, db.syncMeta, db.syncConflicts, ...(opts.vault ? [db.vault, db.vaultFiles] : [])];
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()));

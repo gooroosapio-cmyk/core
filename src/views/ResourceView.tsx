@@ -26,7 +26,7 @@ export function ResourceView() {
   const r = useResource(id);
   const nav = useNavigate();
   if (r === undefined) return <div className="byk-view"><div className="byk-page byk-muted">Chargement…</div></div>;
-  if (r === null) return <div className="byk-view"><div className="byk-page"><EmptyState title="Ressource introuvable"><button type="button" className="byk-link" onClick={() => nav('/ressources')}>Retour aux ressources</button></EmptyState></div></div>;
+  if (r === null) return <div className="byk-view"><div className="byk-page"><EmptyState title="Ressource introuvable"><button type="button" className="byk-link" onClick={() => nav('/ressources/materielles')}>Retour aux ressources</button></EmptyState></div></div>;
   return <ResourceSheet key={r.id} r={r} />;
 }
 
@@ -106,7 +106,7 @@ function ResourceSheet({ r }: { r: Resource }) {
     <div className="byk-view">
       <header className="byk-viewhead byk-rhead">
         <div className="byk-viewhead__row">
-          <IconButton icon="arrow-left" label="Retour aux ressources" onClick={() => nav('/ressources')} />
+          <IconButton icon="arrow-left" label="Retour aux ressources" onClick={() => nav('/ressources/materielles')} />
           <ResourceLogo r={r} size={48} />
           <div className="byk-goalhead__main">
             <AutoField value={r.name} label="Nom de la ressource" className="byk-ktitle byk-hand" onSave={(v) => v.trim() && void R.updateResource(r.id, { name: v.trim() }).catch((e: Error) => toast(e.message))} />
@@ -280,7 +280,7 @@ function ResourceSheet({ r }: { r: Resource }) {
       {dlg === 'delete' && (
         <Dialog title={`Supprimer « ${r.name} » ?`} onClose={() => setDlg(null)} footer={<>
           <button type="button" className="byk-btn" onClick={() => setDlg(null)}>Annuler</button>
-          <button type="button" className="byk-btn byk-btn--danger" onClick={() => { setDlg(null); void R.deleteResource(r.id).then(() => { nav('/ressources'); toast(`« ${r.name} » supprimée. Ses tâches sont conservées.`); }); }}>Supprimer la ressource</button>
+          <button type="button" className="byk-btn byk-btn--danger" onClick={() => { setDlg(null); void R.deleteResource(r.id).then(() => { nav('/ressources/materielles'); toast(`« ${r.name} » supprimée. Ses tâches sont conservées.`); }); }}>Supprimer la ressource</button>
         </>}>
           <p>La fiche{s ? ', son historique de prélèvements et ses évaluations' : ''} {r.logoId ? 'et son logo ' : ''}seront supprimés.</p>
           <p><strong>{r.taskIds.length ? `Les ${r.taskIds.length} tâche${r.taskIds.length > 1 ? 's' : ''} associée${r.taskIds.length > 1 ? 's' : ''} sont conservées` : 'Aucune tâche n’est supprimée'}</strong>, ainsi que les objectifs. Pour la garder sans l'afficher, archive-la plutôt.</p>

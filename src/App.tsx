@@ -24,6 +24,7 @@ import { PremiumPrompt, PremiumView } from './views/PremiumView';
 import { LoginView, WelcomeView, wasWelcomed } from './views/WelcomeView';
 import { hasSessionHint } from './sync/client';
 import { FullscreenManager, useFullscreen } from './ui/fullscreen';
+const SyncNotice = lazy(() => import('./ui/SyncNotice'));
 
 const SearchView = lazy(() => import('./views/SearchView').then((m) => ({ default: m.SearchView })));
 const HistoryView = lazy(() => import('./views/HistoryView').then((m) => ({ default: m.HistoryView })));
@@ -35,6 +36,7 @@ const ReviewView = lazy(() => import('./views/ReviewView').then((m) => ({ defaul
 const GoalsView = lazy(() => import('./views/GoalsView').then((m) => ({ default: m.GoalsView })));
 const GoalView = lazy(() => import('./views/GoalView').then((m) => ({ default: m.GoalView })));
 const ResourcesView = lazy(() => import('./views/ResourcesView').then((m) => ({ default: m.ResourcesView })));
+const MaterialResourcesView = lazy(() => import('./views/ResourcesView').then((m) => ({ default: m.MaterialResourcesView })));
 const ResourceView = lazy(() => import('./views/ResourceView').then((m) => ({ default: m.ResourceView })));
 const DashboardView = lazy(() => import('./views/DashboardView').then((m) => ({ default: m.DashboardView })));
 const TrackerView = lazy(() => import('./views/TrackerView').then((m) => ({ default: m.TrackerView })));
@@ -108,6 +110,7 @@ export function App() {
 
       <main id="byk-main" className="byk-main" aria-hidden={layout === 'narrow' && detailOpen ? true : undefined}>
         <TopBar onMenu={sidebarVisible ? undefined : () => setDrawer(true)} />
+        {hasSessionHint() && <Suspense fallback={null}><SyncNotice /></Suspense>}
         <Suspense fallback={<div className="byk-page byk-muted">Chargement…</div>}>
           <Routes>
             <Route path="/" element={<MyDay />} />
@@ -125,6 +128,7 @@ export function App() {
             <Route path="/objectifs/:id" element={<GoalView />} />
             <Route path="/ressources" element={<ResourcesView />} />
             <Route path="/ressources/finances" element={<FinanceView />} />
+            <Route path="/ressources/materielles" element={<MaterialResourcesView />} />
             <Route path="/ressources/:id" element={<ResourceView />} />
             <Route path="/savoirs" element={<AtlasView />} />
             <Route path="/savoirs/:id" element={<KnowledgeView />} />
@@ -238,6 +242,13 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const [dialog, setDialog] = useState<ListDialog>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [grouped, setGroupedState] = useState(readGrouped);
+  const fold = new Set(useSettings().navFold ?? []);
+  const toggleFold = (k: string) => { const n = new Set(fold); if (n.has(k)) n.delete(k); else n.add(k); void A.updateSettings({ navFold: [...n] }); };
+  const foldHead = (k: string, id: string, label: string, extra?: string) => (
+    <button type="button" className="byk-navhead byk-navhead--btn" id={id} aria-expanded={!fold.has(k)} title={fold.has(k) ? `Déplier ${label}` : `Réduire ${label}`} onClick={() => toggleFold(k)}>
+      <Icon name={fold.has(k) ? 'chevron-right' : 'chevron-down'} size={14} />{label}{extra && fold.has(k) && <span className="byk-count">{extra}</span>}
+    </button>
+  );
   const setGrouped = (v: boolean) => { setGroupedState(v); try { localStorage.setItem(GROUPED_KEY, v ? '1' : '0'); } catch { /* stockage indisponible */ } };
   const ref = useRef<HTMLElement>(null);
   useEffect(() => { if (onClose) ref.current?.querySelector<HTMLElement>('a, button')?.focus(); }, [onClose]);
@@ -308,11 +319,11 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
 
       <NavLink to="/tableau-de-bord" className="byk-dashlink"><Icon name="dashboard" size={18} /><span>Tableau de bord</span></NavLink>
 
-      <p className="byk-navhead" id="byk-nav-views">Tâches</p>
-      <ul className="byk-tiles" aria-labelledby="byk-nav-views">
+      {foldHead('views', 'byk-nav-views', 'Tâches')}
+      <ul className={`byk-tiles ${fold.has('views') ? 'is-folded' : ''}`} aria-labelledby="byk-nav-views">
         {SMART.map((s) => (
           <li key={s.key}>
-            <NavLink end to={viewPath[s.key]} className={`byk-tile byk-tone--${s.tone}`} title={s.label}>
+            <NavLink end to={viewPath[s.key]} className={`byk-tile byk-tone--${s.tone}`} title={s.label} aria-label={fold.has('views') ? `${s.label}${counts[s.key] ? ` (${counts[s.key]})` : ''}` : undefined}>
               <span className="byk-tile__ico" aria-hidden><Icon name={s.icon} size={16} /></span>
               <span className="byk-tile__label">{s.label}</span>
               {counts[s.key] > 0 && <span className={`byk-tile__count ${s.key === 'overdue' ? 'is-late' : ''}`}>{counts[s.key]}</span>}
@@ -321,11 +332,11 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
         ))}
       </ul>
 
-      <p className="byk-navhead" id="byk-nav-memory">Mémoire</p>
-      <ul className="byk-tools" aria-labelledby="byk-nav-memory">
+      {foldHead('memory', 'byk-nav-memory', 'Mémoire')}
+      <ul className={`byk-tools ${fold.has('memory') ? 'is-folded' : ''}`} aria-labelledby="byk-nav-memory">
         {MEMORY.map((m) => (
           <li key={m.to}>
-            <NavLink to={m.to} className={`byk-tool byk-tone--${m.tone}`} title={m.title}>
+            <NavLink to={m.to} className={`byk-tool byk-tone--${m.tone}`} title={m.title} aria-label={fold.has('memory') ? m.label : undefined}>
               <span className="byk-tool__ico" aria-hidden><Icon name={m.icon} size={17} />{!!m.badge && <span className="byk-mod__badge">{m.badge > 9 ? '9+' : m.badge}</span>}</span>
               <span className="byk-tool__label">{m.label}{!!m.badge && <span className="byk-sr"> ({m.title})</span>}</span>
             </NavLink>
@@ -334,7 +345,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
       </ul>
 
       <div className="byk-listhead">
-        <p className="byk-navhead">Mes listes</p>
+        {foldHead('lists', 'byk-nav-lists', 'Mes listes', String(active.length))}
         <span className="byk-listhead__tools">
           {liveGroups.length > 0 && (
             <button type="button" className="byk-iconbtn byk-miniBtn" aria-pressed={grouped} aria-label={grouped ? 'Dégrouper les listes' : 'Grouper les listes'} title={grouped ? 'Dégrouper : une seule liste continue' : 'Grouper : afficher les groupes'} onClick={() => setGrouped(!grouped)}>
@@ -353,7 +364,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
         </span>
       </div>
 
-      <div className="byk-sidebar__lists">
+      <div className="byk-sidebar__lists" hidden={fold.has('lists')}>
         {grouped ? (
           <>
             <ul className="byk-nav">{active.filter((l) => !l.groupId || !liveGroups.some((g) => g.id === l.groupId)).map(listLink)}</ul>

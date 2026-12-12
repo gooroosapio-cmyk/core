@@ -38,7 +38,7 @@ export function LoginView() {
   const nav = useNavigate();
   useEffect(() => { markWelcomed(); if (s.configured && !s.ready) void S.initSync(); }, [s.configured, s.ready]);
   useEffect(() => {
-    if (s.user && !s.recovery) { toast(`Connecté : ${s.user.email}`); nav('/parametres#compte', { replace: true }); }
+    if (s.user && !s.recovery) { toast(`Connecté : ${s.user.email}`); nav('/', { replace: true }); } // toujours Ma journée après la connexion
   }, [s.user, s.recovery, nav]);
   return (
     <div className="byk-welcome byk-welcome--login">

@@ -135,7 +135,13 @@ export interface Settings {
   fullscreen?: boolean;      // ouvrir en plein écran (au premier geste, exigence des navigateurs ; défaut : oui)
   accent?: AccentKey;        // couleur d'accent (défaut : celle du thème)
   tones?: ToneMode;          // couleurs secondaires douces ou vives (défaut : selon le thème)
+  colorMode?: ColorMode;     // 3.9 : clair, sombre ou selon le système (défaut : déduit de theme)
+  lightTheme?: ThemeKey;     // style utilisé en mode clair
+  darkTheme?: ThemeKey;      // style utilisé en mode sombre
+  navFold?: string[];        // sections de la navigation repliées (« views », « memory », « lists »)
 }
+
+export type ColorMode = 'light' | 'dark' | 'system';
 
 export type AccentKey = 'theme' | 'violet' | 'bleu' | 'turquoise' | 'vert' | 'orange' | 'rose';
 export type ToneMode = 'auto' | 'soft' | 'vivid';

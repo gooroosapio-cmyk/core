@@ -1,4 +1,4 @@
-# Rapport de tests — v3.7.5 (version pilote)
+# Rapport de tests — v3.7.6 (version pilote)
 
 ## Tests unitaires (`npm test`) — 120/120 réussis
 

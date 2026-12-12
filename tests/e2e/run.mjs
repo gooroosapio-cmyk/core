@@ -619,7 +619,7 @@ try {
   const missedCells = await page.locator('.byk-trk__card').filter({ hasText: 'Sport' }).locator('.byk-cell.is-missed').count();
   check('Tracker : jours non programmés neutres', offCells > 100 && missedCells === 0, `${offCells} neutres, ${missedCells} non faits`);
   await page.waitForTimeout(500);
-  check('Tracker : case à cocher sur la ligne du titre (plus de liste séparée)', (await page.locator('.byk-trk__card .byk-trk__head .byk-trk__check').count()) >= 3 && (await page.locator('.byk-trk__today').count()) === 0);
+  check('Tracker : case à cocher sur la ligne du titre (plus de liste séparée)', (await page.locator('.byk-trk__card .byk-trk__head').filter({ has: page.locator('.byk-trk__check, .byk-trk__free') }).count()) >= 3 && (await page.locator('.byk-trk__card .byk-trk__head .byk-trk__check').count()) >= 1 && (await page.locator('.byk-trk__today').count()) === 0); // un jour non programmé affiche « libre » à la place de la case
   check('Tracker : série globale façon flamme (7 jours)', (await page.locator('.byk-streak__week li').count()) === 7);
   await page.screenshot({ path: `${SHOTS}/1280-tracker.png` });
   await axe(page, 'tracker 1280');

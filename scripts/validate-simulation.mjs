@@ -63,7 +63,7 @@ for (const t of TABLES) for (const r of T(t)) {
 const tasks = new Map(T('tasks').map((t) => [t.id, t]));
 for (const t of T('tasks')) {
   ref('lists', t.listId, `tasks#${t.id}.listId`);
-  inPeriod(t.dueDate, `tasks#${t.id}.dueDate`);
+  if (t.dueDate && (!DAY.test(t.dueDate) || t.dueDate < '2026-01-01' || t.dueDate > '2027-12-31')) err(`tasks#${t.id}.dueDate : date mal formée ou trop lointaine (${t.dueDate})`); // échéances à venir permises
   if (!['todo', 'done', 'cancelled', 'archived'].includes(t.status)) err(`tasks#${t.id} : status invalide`);
   if (t.status === 'done' && !t.completedAt) err(`tasks#${t.id} : done sans completedAt`);
   if (t.startTime && !/^\d{2}:\d{2}$/.test(t.startTime)) err(`tasks#${t.id}.startTime : « HH:MM » attendu`);

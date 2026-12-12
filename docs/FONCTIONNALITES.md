@@ -1,5 +1,9 @@
 # Fonctionnalités, limites et suite
 
+## v3.7.6
+
+- Correctif : la pastille rouge « En retard » du menu affichait un nombre invisible (règle globale `.is-late` prioritaire). Le validateur de simulation accepte désormais les échéances à venir (occurrences récurrentes suivantes, tâches planifiées). Jeu de démonstration de 6 mois validé et importé avec succès dans une copie locale.
+
 ## v3.7.5
 
 - Paramètres › Stockage › **Réinitialiser cet appareil** : télécharge d’abord une sauvegarde complète, demande d’écrire EFFACER, puis efface les données locales (réglages conservés ; Coffre effacé seulement si coché). Bloqué tant que la synchronisation est active, pour que le compte ne renvoie pas les données. Rien n’est effacé sur le serveur.

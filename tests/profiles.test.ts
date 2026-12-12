@@ -2,8 +2,6 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BykDB, LEGACY_DB, openProfileDb, profileDbName } from '../src/data/db';
-import * as dbmod from '../src/data/db';
-import { copyGuestData, guestDataCount } from '../src/data/profiles';
 import { greetName, greeting } from '../src/domain/greeting';
 
 const A = '11111111-aaaa-4aaa-8aaa-111111111111';
@@ -56,28 +54,18 @@ describe('profils hermétiques : ouverture', () => {
     d.close();
   });
 
-  it('copie explicite des données invité vers un compte, sans rien remplacer', async () => {
-    let d = await openProfileDb(null);
-    await d.tasks.bulkAdd([task('g1', 'Invité 1'), task('same', 'Version invité')] as never);
-    d = await openProfileDb(A);
-    await d.tasks.add(task('same', 'Version compte') as never);
-    expect(await guestDataCount()).toBe(2);
-    expect(await copyGuestData()).toBe(1);
-    expect((await dbmod.db.tasks.get('same'))?.title).toBe('Version compte');
-    expect(await dbmod.db.tasks.count()).toBe(2);
-    d = await openProfileDb(null);
-    expect(await d.tasks.count()).toBe(2); // l'invité garde sa copie
-    expect(await guestDataCount()).toBe(0); // en invité : rien à proposer
-    d.close();
-  });
 });
 
 describe('salutation', () => {
   it('prénom saisi, sinon prénom du compte, sinon rien', () => {
-    expect(greetName({ firstName: ' Patrick ' }, 'Autre Nom')).toBe('Patrick');
-    expect(greetName({}, 'Jean Dupont')).toBe('Jean');
+    expect(greetName({ firstName: 'Local' }, { firstName: ' Patrick ', name: 'Séné Patrick' })).toBe('Patrick');
+    expect(greetName({ firstName: ' Patrick ' }, { name: 'Autre Nom' })).toBe('Patrick');
+    expect(greetName({}, { name: 'Jean Dupont' })).toBe('Jean');
     expect(greetName({}, null)).toBe('');
     expect(greeting(15, 'Jean')).toBe('Bon après-midi, Jean !');
-    expect(greeting(9, '')).toBe('Bonjour !');
+    expect(greeting(12, 'Jean')).toBe('Bon après-midi, Jean !');
+    expect(greeting(11, 'Jean')).toBe('Bonjour, Jean !');
+    expect(greeting(3, '')).toBe('Bonjour !');
+    expect(greeting(19, 'Jean')).toBe('Bonsoir, Jean !');
   });
 });

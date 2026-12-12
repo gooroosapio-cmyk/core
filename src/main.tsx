@@ -10,7 +10,9 @@ import sprite from './assets/sprite.svg?raw';
 import { App } from './App';
 import { useSettings } from './data/hooks';
 import { openProfileDb } from './data/db';
-import { sessionUserId } from './sync/client';
+import { sessionUserId, syncConfigured } from './sync/client';
+import Dexie from 'dexie';
+import { LocalWipe, WIPE_KEY } from './ui/LocalWipe';
 import { toast } from './ui/primitives';
 
 // Jeu d'icônes injecté une seule fois (fichier local, sans script).
@@ -48,8 +50,23 @@ function ThemeSync() {
   return null;
 }
 
-// Profil hermétique : la base locale du compte connecté (ou du mode invité) est ouverte avant tout affichage.
-void openProfileDb(sessionUserId()).catch(() => undefined).then(() => {
+/** 3.11 : une fois par appareil, les anciennes bases locales sont effacées après avertissement (voir ui/LocalWipe). */
+async function pendingWipe(): Promise<string[]> {
+  if (!syncConfigured) return [];
+  try {
+    if (localStorage.getItem(WIPE_KEY)) return [];
+    const names = (await Dexie.getDatabaseNames()).filter((n) => n.startsWith('byakugan'));
+    if (!names.length) localStorage.setItem(WIPE_KEY, 'neuf');
+    return names;
+  } catch { return []; }
+}
+
+// Compte hermétique : la base locale du compte connecté est ouverte avant tout affichage.
+void Promise.all([openProfileDb(sessionUserId()).catch(() => undefined), pendingWipe()]).then(([, wipe]) => {
+  if (wipe.length) {
+    createRoot(document.getElementById('root')!).render(<StrictMode><LocalWipe names={wipe} /></StrictMode>);
+    return;
+  }
   // Synchronisation : ne se charge que si une session existe déjà sur cet appareil.
   void import('./sync/controller').then((m) => m.initSync());
   createRoot(document.getElementById('root')!).render(

@@ -1,5 +1,20 @@
 # Fonctionnalités, limites et suite
 
+## v3.11.0 — application à compte, sécurité et confidentialité (12 décembre 2026)
+
+- **Connexion obligatoire** (e-mail et mot de passe, ou Google) comme une application Android : sans session, toute page renvoie à la connexion. Plus de « Continuer sans compte ».
+- **Données dans le compte** : tout est enregistré sur le serveur (Supabase) et synchronisé automatiquement, sans réglage. L'appareil ne garde qu'une copie de travail du compte connecté, retirée à la déconnexion. Chaque compte ne voit que ses données (règles d'accès du serveur).
+- **Passage à la 3.11** : une fois par appareil, les anciennes données locales (mode sans compte, données de test, copies d'un autre compte) sont effacées. Un avertissement explicite s'affiche d'abord, avec le téléchargement d'une sauvegarde.
+- **Correctif** : l'erreur « duplicate key value violates unique constraint objects_pkey » ne bloque plus la synchronisation. Les identifiants serveur dépendent désormais du compte. Un identifiant appartenant à un autre compte est refusé proprement, puis renvoyé sous l'identifiant du compte.
+- **Paramètres › Sécurité** :
+  - prénom du profil (salutation) ;
+  - double authentification par application (QR code), exigée aussi par le serveur pour accéder aux données ;
+  - changement de mot de passe (8 caractères, lettres et chiffres) ;
+  - déconnexion de tous les appareils.
+- **Paramètres › Confidentialité** : ce qui est stocké et où, choix pour la santé et les finances, téléchargement de toutes les données (JSON ; CSV et rapport dans Données), suppression définitive du compte (confirmation écrite).
+- **Offre** : lue dans le profil serveur, que seul l'administrateur peut modifier. Les comptes Pro ne voient plus la proposition Pro.
+- **Salutation** : « Bonjour, Prénom ! » avant 12 h, « Bon après-midi » de 12 h à 18 h, « Bonsoir » ensuite.
+
 ## v3.10.2 — profils hermétiques, salutation avec le prénom (12 décembre 2026)
 
 - **Une base locale par profil** : chaque compte a sa propre base sur l'appareil, le mode invité aussi. Les données d'un compte (par exemple le compte de test) n'apparaissent plus en invité ni dans un autre compte.

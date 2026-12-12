@@ -51,9 +51,13 @@ export function toData(t: SyncTable, row: Record<string, unknown>): Record<strin
   return JSON.parse(JSON.stringify(r)) as Record<string, unknown>;
 }
 
-/** Identifiant serveur stable (format UUID v5) dérivé de la table et de la clé locale. */
-export async function objectIdOf(t: SyncTable, pk: string): Promise<string> {
-  const h = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(`byakugan-v2:${t}:${pk}`))).slice(0, 16);
+/**
+ * Identifiant serveur stable (format UUID v5) dérivé du compte, de la table et de la clé locale (3.11 : le compte en fait partie,
+ * deux comptes ne peuvent donc jamais viser le même objet). Sans compte : ancienne formule, conservée pour les tests.
+ */
+export async function objectIdOf(t: SyncTable, pk: string, uid = ''): Promise<string> {
+  const seed = uid ? `byakugan-v2:${uid}:${t}:${pk}` : `byakugan-v2:${t}:${pk}`;
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(seed))).slice(0, 16);
   h[6] = (h[6] & 0x0f) | 0x50; h[8] = (h[8] & 0x3f) | 0x80;
   const x = [...h].map((b) => b.toString(16).padStart(2, '0')).join('');
   return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
@@ -64,7 +68,7 @@ const meta = async <T>(key: string, fallback: T): Promise<T> => ((await db.syncM
 const setMeta = (key: string, value: unknown) => db.syncMeta.put({ key, value });
 
 export interface SyncOptions { includePersonal: boolean; includeFinance?: boolean; prefer: 'local' | 'remote' }
-export interface SyncReport { pulled: number; pushed: number; conflicts: number; pendingFiles: number }
+export interface SyncReport { pulled: number; pushed: number; conflicts: number; pendingFiles: number; rejected?: number }
 
 const activeTables = (o: SyncOptions) => SYNC_TABLES.filter((t) => (o.includePersonal || !PERSONAL_TABLES.includes(t)) && (o.includeFinance || !FINANCE_TABLES.includes(t)));
 
@@ -197,7 +201,7 @@ async function retryFiles(remote: Remote) {
   return left.length;
 }
 
-async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number; conflicts: number }> {
+async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number; conflicts: number; rejected: number }> {
   const ops: { op: PushOp; t: SyncTable; pk: string; data?: Record<string, unknown> }[] = [];
   for (const t of activeTables(o)) {
     const rows = t === 'settings' ? [await db.settings.get('main')].filter(Boolean) as unknown as Record<string, unknown>[] : await table(t).toArray();
@@ -207,7 +211,7 @@ async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number
       const pk = t === 'settings' ? 'main' : String(row[pkOf(t)]);
       seen.add(pk);
       const data = toData(t, row), sh = shadows.get(pk);
-      const objectId = sh?.objectId ?? await objectIdOf(t, pk);
+      const objectId = sh?.objectId ?? await objectIdOf(t, pk, remote.uid);
       const base = { op_id: crypto.randomUUID(), object_id: objectId, type: TYPE(t), natural_key: `${t}:${pk}` };
       if (!sh) {
         if (t === 'files' && row.blob instanceof Blob) await remote.upload(filePath(remote.uid, pk), row.blob);
@@ -224,7 +228,7 @@ async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number
       ops.push({ op: { op_id: crypto.randomUUID(), object_id: sh.objectId, type: TYPE(t), kind: 'delete', natural_key: `${t}:${pk}`, base_rev: sh.rev }, t, pk });
     }
   }
-  let conflicts = 0;
+  let conflicts = 0, rejected = 0;
   for (let i = 0; i < ops.length; i += BATCH) {
     const chunk = ops.slice(i, i + BATCH);
     const results = await remote.push(chunk.map((c) => c.op));
@@ -234,21 +238,22 @@ async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number
       if (!r) continue;
       const k = `${c.t}:${c.pk}`;
       if (r.status === 'conflict') { conflicts++; continue; } // la prochaine lecture apporte l'état du serveur et fusionne
+      if (r.status === 'rejected') { rejected++; await db.syncShadow.delete(k); continue; } // identifiant d'un autre compte : rien n'est écrit chez lui ; renvoyé ensuite sous l'identifiant de ce compte
       if (c.op.kind === 'delete') await db.syncShadow.delete(k);
       else await db.syncShadow.put({ k, table: c.t, pk: c.pk, objectId: r.object_id, rev: r.rev, data: c.data! });
     }
   }
-  return { pushed: ops.length, conflicts };
+  return { pushed: ops.length - rejected, conflicts, rejected };
 }
 
 /** Un cycle : lire ce qui a changé ailleurs, fusionner, envoyer ce qui a changé ici. */
 export async function syncOnce(remote: Remote, o: SyncOptions): Promise<SyncReport> {
   let pulled = await pullAll(remote, o);
-  const { pushed, conflicts } = await pushAll(remote, o);
+  const { pushed, conflicts, rejected } = await pushAll(remote, o);
   if (conflicts) { pulled += await pullAll(remote, o); await pushAll(remote, o); }
   const pendingFiles = await retryFiles(remote);
   await setMeta('lastSync', new Date().toISOString());
-  return { pulled, pushed, conflicts: await db.syncConflicts.count(), pendingFiles };
+  return { pulled, pushed, conflicts: await db.syncConflicts.count(), pendingFiles, rejected };
 }
 
 /** Reprend la version de l'autre appareil pour un conflit de champs. */

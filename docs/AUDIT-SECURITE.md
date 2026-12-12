@@ -27,3 +27,20 @@ Vérifié sur le code, l'historique Git, le site en production et le projet Supa
 
 - Limiter la taille d'un objet synchronisé côté serveur (ex. 1 Mo par opération) pour empêcher un compte de remplir la base.
 - Les données restent en clair dans le stockage du navigateur (IndexedDB) de l'appareil : protégées par le verrouillage du téléphone. Dans l'APK, désactiver la sauvegarde Android automatique des données de l'app.
+
+## Mise à jour 3.11.0 — comptes et protection des données
+
+| Point | Constat |
+|---|---|
+| Accès | Connexion obligatoire. Sans session, l'application n'affiche que l'accueil et la connexion. |
+| Isolement | Une base locale par compte (copie de travail), retirée à la déconnexion. Les identifiants serveur incluent le compte. `byk_push` refuse proprement un identifiant déjà pris par un autre compte (statut `rejected`, rien n'est lu ni écrit chez lui). Contrôle fait sur la base : le compte principal voit 0 objet du compte de test, et le compte de test voit ses 5 419 objets. |
+| Double authentification | Code TOTP (application d'authentification). Une règle restrictive (`byk_private.mfa_ok`) sur `objects`, `sync_ops`, `sync_conflicts` et les pièces jointes exige une session vérifiée (aal2) dès qu'un code est actif. Sans le code, le serveur ne renvoie aucune donnée. |
+| Mot de passe | 8 caractères minimum, lettres et chiffres exigés à la création et au changement. Lien de réinitialisation par e-mail. |
+| Sessions | Déconnexion de cet appareil ou de tous les appareils. |
+| Droit d'accès et portabilité | Export complet en JSON (Coffre compris), CSV des tâches, rapport PDF, JSON pour IA ou Markdown. |
+| Droit à l'effacement | « Supprimer mon compte » : fichiers retirés du stockage, puis `byk_delete_account` (droits du titulaire seulement, code exigé si la double authentification est active) supprime les données et le compte. |
+| Offre | Lue dans `app_metadata.plan`, que seul le serveur peut écrire (le compte principal est Pro, le compte de test est Free). |
+| Coffre | Jamais envoyé au serveur (documents d'identité) : à conserver avec une sauvegarde JSON « Coffre compris ». |
+| Taille | Chaque objet est limité à 256 Ko côté serveur (contrainte `objects_data_size`). |
+
+Toujours à faire de ton côté : activer « Prevent use of leaked passwords » dans Supabase et changer le mot de passe du compte de test.

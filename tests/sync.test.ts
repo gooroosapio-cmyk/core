@@ -27,7 +27,13 @@ class FakeServer {
     const prev = this.ops.get(op.op_id);
     if (prev) return prev;
     let cur = this.rows.get(op.object_id);
-    if (!cur) cur = [...this.rows.values()].find((r) => r.owner === uid && r.type === op.type && r.natural_key === op.natural_key);
+    const own = () => [...this.rows.values()].find((r) => r.owner === uid && r.type === op.type && r.natural_key === op.natural_key);
+    if (cur && cur.owner !== uid) {
+      // Comme le serveur (RLS + « on conflict do nothing ») : l'objet d'un autre compte est invisible et intouchable.
+      cur = own();
+      if (!cur) return { op_id: op.op_id, object_id: op.object_id, status: 'rejected', rev: 0 };
+    }
+    if (!cur) cur = own();
     const res = (status: 'applied' | 'conflict', rev: number, kind?: string): PushResult => ({ op_id: op.op_id, object_id: cur?.id ?? op.object_id, status, rev, conflict_kind: kind });
     let out: PushResult;
     if (!cur) {
@@ -79,6 +85,31 @@ describe('Synchronisation (lot C)', () => {
     const x = await objectIdOf('tasks', 'abc'), y = await objectIdOf('tasks', 'abc'), z = await objectIdOf('lists', 'abc');
     expect(x).toBe(y); expect(x).not.toBe(z);
     expect(x).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
+  it('3.11 : l’identifiant serveur dépend du compte (deux comptes ne visent jamais le même objet)', async () => {
+    const a = await objectIdOf('tasks', 'abc', 'u1'), b = await objectIdOf('tasks', 'abc', 'u2');
+    expect(a).not.toBe(b);
+    expect(a).toBe(await objectIdOf('tasks', 'abc', 'u1'));
+  });
+
+  it('3.11 : un identifiant déjà pris par un autre compte est refusé sans bloquer la synchronisation', async () => {
+    const server = new FakeServer();
+    const id = '22222222-2222-4222-8222-222222222222';
+    const legacy = await objectIdOf('tasks', id); // ancienne formule, sans compte
+    server.rows.set(legacy, { id: legacy, owner: 'test', type: 'b3_tasks', natural_key: `tasks:${id}`, data: { title: 'Donnée de test' }, rev: 1, deleted: false });
+    server.rev = 1;
+    const d = useTestDb('rej-1'); await d.open(); await bindAccount('u1');
+    await d.tasks.put(task(id, 'Ma tâche'));
+    await d.tasks.put(task('33333333-3333-4333-8333-333333333333', 'Autre'));
+    // un ancien appareil pousse avec l'ancienne formule : on simule une ombre périmée pointant vers l'objet d'un autre compte
+    await d.syncShadow.put({ k: `tasks:${id}`, table: 'tasks', pk: id, objectId: legacy, rev: 1, data: { title: 'x' } });
+    const r = await syncOnce(server.remote('u1'), opts);
+    expect(r.rejected).toBeGreaterThanOrEqual(1);
+    expect(server.rows.get(legacy)?.data.title).toBe('Donnée de test'); // rien n'est écrit chez l'autre compte
+    expect([...server.rows.values()].some((x) => x.owner === 'u1' && x.data.title === 'Autre')).toBe(true); // le reste part
+    await syncOnce(server.remote('u1'), opts); // renvoyée sous l'identifiant propre au compte
+    expect([...server.rows.values()].some((x) => x.owner === 'u1' && x.data.title === 'Ma tâche')).toBe(true);
   });
 
   it('une tâche créée sur A apparaît sur B ; une modification sur B revient sur A', async () => {

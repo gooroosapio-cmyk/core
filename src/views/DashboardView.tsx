@@ -111,7 +111,7 @@ export function DashboardView() {
   const trend = d.last7 - d.prev7;
   const maxDay = Math.max(1, ...d.series.map((x) => x.n));
   const hour = Number(new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', hour12: false, timeZone: settings.timeZone }).format(new Date()));
-  const hello = greeting(hour, greetName(settings, account.user?.name));
+  const hello = greeting(hour, greetName(settings, account.user));
 
   return (
     <div className="byk-view">

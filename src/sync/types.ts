@@ -27,7 +27,7 @@ export interface PushOp {
   op_id: string; object_id: string; type: string; kind: 'upsert' | 'delete';
   natural_key: string; patch?: Record<string, unknown>; base?: Record<string, unknown>; base_rev?: number | null;
 }
-export interface PushResult { op_id: string; object_id: string; status: 'applied' | 'conflict'; conflict_kind?: string; rev: number }
+export interface PushResult { op_id: string; object_id: string; status: 'applied' | 'conflict' | 'rejected'; conflict_kind?: string; rev: number }
 
 /** Ce dont le moteur a besoin du serveur ; une version factice sert aux tests. */
 export interface Remote {

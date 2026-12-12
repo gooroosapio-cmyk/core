@@ -24,7 +24,7 @@ import { ListView } from './views/ListView';
 import { MyDay } from './views/MyDay';
 import { PremiumPrompt, PremiumView } from './views/PremiumView';
 import { LoginView, WelcomeView, wasWelcomed } from './views/WelcomeView';
-import { hasSessionHint } from './sync/client';
+import { useSync } from './sync/controller';
 import { FullscreenManager, useFullscreen } from './ui/fullscreen';
 const SyncNotice = lazy(() => import('./ui/SyncNotice'));
 
@@ -80,16 +80,23 @@ export function App() {
   useReminderWatcher();
   // Séries récurrentes : une seule occurrence ouverte, les occurrences dépassées passent à l'historique (sans rouge).
   useEffect(() => { const h = setTimeout(() => void A.rollSeries(today), 1200); return () => clearTimeout(h); }, [today]);
-  const go = useNavigate();
   // Premier lancement sans compte : l'écran d'accueil précède la page de connexion.
-  useEffect(() => { if (!wasWelcomed() && !hasSessionHint() && loc.pathname === '/') go('/bienvenue', { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const sync = useSync();
 
   // Avec une fiche ouverte : en écran moyen, la fiche remplace la colonne de navigation ;
   // en écran étroit, elle occupe tout l'écran (retour = fermer).
   const detailOpen = !!openId;
   const sidebarVisible = layout === 'wide' || (layout === 'medium' && !detailOpen);
 
-  if (loc.pathname === '/bienvenue' || loc.pathname === '/connexion') {
+  // 3.11 : application à compte. Sans session, seules l'accueil et la connexion sont accessibles ;
+  // un compte protégé par un code doit le saisir avant d'accéder à ses données.
+  const authPage = loc.pathname === '/bienvenue' || loc.pathname === '/connexion';
+  if (sync.configured) {
+    if (!sync.ready) return <div className="byk-solo byk-splash" role="status"><BrandLogo variant="full" height={44} title="B.I.KUGAN" /><p className="byk-muted">Ouverture de ton compte…</p></div>;
+    if (!sync.user && !authPage) return <Navigate to={wasWelcomed() ? '/connexion' : '/bienvenue'} replace />;
+    if (sync.user && sync.mfaRequired && loc.pathname !== '/connexion') return <Navigate to="/connexion" replace />;
+  }
+  if (authPage) {
     return (
       <div className="byk-solo">
         <Routes>
@@ -114,7 +121,7 @@ export function App() {
 
       <main id="byk-main" className="byk-main" aria-hidden={layout === 'narrow' && detailOpen ? true : undefined}>
         <TopBar onMenu={sidebarVisible ? undefined : () => setDrawer(true)} />
-        {hasSessionHint() && <Suspense fallback={null}><SyncNotice /></Suspense>}
+        {sync.configured && <Suspense fallback={null}><SyncNotice /></Suspense>}
         <Suspense fallback={<div className="byk-page byk-muted">Chargement…</div>}>
           <Routes>
             <Route path="/" element={<MyDay />} />

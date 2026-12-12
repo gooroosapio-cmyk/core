@@ -3,14 +3,13 @@ import { BrandLogo } from './BrandLogo';
 import { useEffect, useState, type FormEvent } from 'react';
 import { exportJson } from '../data/backup';
 import { db } from '../data/db';
-import { copyGuestData, guestDataCount } from '../data/profiles';
 import { relDay } from '../domain/dates';
 import { dismissConflict, takeRemote } from '../sync/engine';
 import * as S from '../sync/controller';
 import type { SyncConflict } from '../sync/types';
 import { useNavigate } from 'react-router-dom';
 import { initials } from '../domain/resources';
-import { CURRENT_PLAN } from '../views/PremiumView';
+import { CURRENT_PLAN, useCurrentPlan } from '../views/PremiumView';
 import { Scenery } from './Scenery';
 import { Dialog, Icon, toast } from './primitives';
 
@@ -39,18 +38,18 @@ function PlanRow() {
 export function SyncPanel() {
   const s = S.useSync();
   const conflicts = useLiveQuery(() => db.syncConflicts.orderBy('at').reverse().toArray(), []) ?? [];
-  const [join, setJoin] = useState(false);
   const [admin, setAdmin] = useState(false);
   const nav = useNavigate();
+  const plan = useCurrentPlan();
 
-  if (!s.configured) return <><PlanRow /><p className="byk-muted">La synchronisation n'est pas configurée sur cette installation : tout reste sur cet appareil.</p></>;
+  if (!s.configured) return <><PlanRow /><p className="byk-muted">Les comptes ne sont pas configurés sur cette installation (développement) : les données restent sur cet appareil.</p></>;
   if (!s.ready) return <p className="byk-muted">Chargement du compte…</p>;
   if (s.recovery) return <NewPassword />;
-  if (!s.user) return <GuestCard />;
+  if (!s.user) return <p className="byk-muted">Non connecté.</p>;
 
   const when = s.lastSync ? new Date(s.lastSync) : null;
   const state = s.status === 'syncing' ? 'Synchronisation…' : s.status === 'offline' ? 'Hors ligne : les changements partiront au retour du réseau.'
-    : s.status === 'error' ? `Erreur : ${s.error}` : when ? `Synchronisé ${relDay(s.lastSync!.slice(0, 10), new Date().toISOString().slice(0, 10)).toLowerCase()} à ${when.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Jamais synchronisé';
+    : s.status === 'error' ? `Erreur : ${s.error}` : when ? `Enregistré sur ton compte ${relDay(s.lastSync!.slice(0, 10), new Date().toISOString().slice(0, 10)).toLowerCase()} à ${when.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Première synchronisation en cours…';
   const name = s.user.name || s.user.email.split('@')[0];
   return (
     <div className="byk-sync">
@@ -59,67 +58,156 @@ export function SyncPanel() {
         <div className="byk-acct__body">
           <span className="byk-acct__avatar" aria-hidden>{s.user.avatar ? <img src={s.user.avatar} alt="" referrerPolicy="no-referrer" /> : initials(name)}</span>
           <h3 className="byk-acct__name">{name}</h3>
-          <p className="byk-acct__sub">{s.isAdmin ? 'Administrateur · ' : 'Utilisateur · '}{s.enabled ? 'synchronisation active sur cet appareil' : 'appareil non relié'}</p>
+          <p className="byk-acct__sub">{s.isAdmin ? 'Administrateur' : 'Utilisateur'} · {plan.key === 'pro' ? 'offre Pro' : 'offre Free'} · synchronisation automatique</p>
           <p className="byk-acct__meta"><span><Icon name="mail" size={14} />{s.user.email}</span><span><Icon name={s.user.provider === 'google' ? 'globe' : 'lock'} size={14} />{s.user.provider === 'google' ? 'Google' : 'E-mail et mot de passe'}</span></p>
           <div className="byk-acct__foot">
             <dl className="byk-acct__stats">
-              <div><dt>Version</dt><dd><Icon name="crown" size={14} />{CURRENT_PLAN.label}</dd></div>
+              <div><dt>Version</dt><dd><Icon name="crown" size={14} />{plan.label}</dd></div>
               <div><dt>Dernière synchro</dt><dd>{when ? when.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—'}</dd></div>
               <div><dt>À vérifier</dt><dd>{conflicts.length}</dd></div>
             </dl>
             <div className="byk-acct__ctas">
-            <button type="button" className="byk-btn byk-acct__cta byk-acct__cta--pro" onClick={() => nav('/premium')}><Icon name="crown" size={18} />{CURRENT_PLAN.key === 'free' ? 'Devenir Pro' : 'Voir mon abonnement'}</button>
-            {s.isAdmin && <button type="button" className="byk-btn byk-acct__cta" onClick={() => setAdmin(true)}><Icon name="shield" size={18} />Administration</button>}
-            {s.enabled
-              ? <button type="button" className="byk-btn byk-acct__cta" disabled={s.status === 'syncing'} onClick={() => void S.syncNow().then((r) => r && toast(`Synchronisé : ${r.pulled} reçu(s), ${r.pushed} envoyé(s).`))}><Icon name="sync" size={18} />Synchroniser maintenant</button>
-              : <button type="button" className="byk-btn byk-acct__cta" onClick={() => setJoin(true)}><Icon name="sync" size={18} />Activer la synchronisation…</button>}
+              <button type="button" className="byk-btn byk-acct__cta byk-acct__cta--pro" onClick={() => nav('/premium')}><Icon name="crown" size={18} />{plan.key === 'free' ? 'Devenir Pro' : 'Voir mon offre'}</button>
+              {s.isAdmin && <button type="button" className="byk-btn byk-acct__cta" onClick={() => setAdmin(true)}><Icon name="shield" size={18} />Administration</button>}
+              <button type="button" className="byk-btn byk-acct__cta" disabled={s.status === 'syncing'} onClick={() => void S.syncNow().then((r) => r && toast(`Synchronisé : ${r.pulled} reçu(s), ${r.pushed} envoyé(s).`))}><Icon name="sync" size={18} />Synchroniser maintenant</button>
             </div>
           </div>
         </div>
       </article>
-      {s.enabled ? (
-        <>
-          <p className={`byk-sync__state is-${s.status}`} role="status"><Icon name={s.status === 'error' ? 'warning' : s.status === 'offline' ? 'offline' : 'sync'} size={16} />{state}</p>
-          {s.last && s.last.pendingFiles > 0 && <p className="byk-muted">{s.last.pendingFiles} pièce(s) jointe(s) en attente de téléchargement.</p>}
-          <label className="byk-switch"><input type="checkbox" checked={s.includePersonal} onChange={(e) => void S.setIncludePersonal(e.target.checked)} /> Inclure mes données du Profil (poids, sommeil, budget…)</label>
-          <label className="byk-switch"><input type="checkbox" checked={s.includeFinance} onChange={(e) => void S.setIncludeFinance(e.target.checked)} /> Inclure mes ressources financières (comptes, bilan, débiteurs, dépenses)</label>
-          {(!s.includePersonal || !s.includeFinance) && <p className="byk-hint">Ce qui n'est pas coché reste sur cet appareil.</p>}
-          <button type="button" className="byk-btn byk-btn--ghost" onClick={() => void S.disableSync().then(() => toast('Synchronisation arrêtée sur cet appareil. Tes données restent ici.'))}>Arrêter sur cet appareil</button>
-          <p className="byk-hint">Pour changer de compte ou laisser l’appareil à quelqu’un d’autre, utilise « Se déconnecter » en bas des paramètres : les données de ce compte quittent alors l’appareil.</p>
-        </>
-      ) : s.error ? <p className="byk-auth__err" role="alert">{s.error}</p> : <p className="byk-hint">Cet appareil n'est pas encore relié : rien n'est envoyé tant que tu n'as pas activé la synchronisation.</p>}
-      <GuestImport />
+      <p className={`byk-sync__state is-${s.status}`} role="status"><Icon name={s.status === 'error' ? 'warning' : s.status === 'offline' ? 'offline' : 'sync'} size={16} />{state}</p>
+      {s.last && s.last.pendingFiles > 0 && <p className="byk-muted">{s.last.pendingFiles} pièce(s) jointe(s) en attente de téléchargement.</p>}
+      {!!s.last?.rejected && <p className="byk-muted">{s.last.rejected} élément(s) refusé(s) par le serveur (identifiant déjà utilisé par un autre compte) : rien n’a été écrit chez l’autre compte.</p>}
       {conflicts.length > 0 && <Conflicts items={conflicts} />}
-      {join && <JoinDialog onClose={() => setJoin(false)} />}
       {admin && <AdminDialog onClose={() => setAdmin(false)} />}
     </div>
   );
 }
 
-export /** Compte non connecté : carte « invité » ; la connexion se fait sur sa propre page. */
-function GuestCard() {
-  const nav = useNavigate();
+/** Sécurité du compte : prénom, mot de passe, double authentification, sessions. */
+export function SecurityPanel() {
+  const s = S.useSync();
+  const [first, setFirst] = useState(s.user?.firstName ?? '');
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [factors, setFactors] = useState<S.Factor[] | null>(null);
+  const [enroll, setEnroll] = useState<{ id: string; qr: string; secret: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [everywhere, setEverywhere] = useState(false);
+  const reload = () => void S.listFactors().then(setFactors).catch(() => setFactors([]));
+  useEffect(() => { if (s.user) reload(); }, [s.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setFirst(s.user?.firstName ?? ''); }, [s.user?.firstName]);
+  if (!s.configured || !s.user) return null;
+  const act = async (fn: () => Promise<void>, ok: string) => { setBusy(true); setErr(''); try { await fn(); toast(ok); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+  const active = (factors ?? []).filter((f) => f.status === 'verified');
+  const strong = pw.length >= 8 && /[A-Za-zÀ-ÿ]/.test(pw) && /\d/.test(pw);
   return (
-    <article className="byk-acct" aria-label="Mon compte">
-      <div className="byk-acct__banner"><Scenery /></div>
-      <div className="byk-acct__body">
-        <span className="byk-acct__avatar" aria-hidden><Icon name="user" size={30} /></span>
-        <h3 className="byk-acct__name">Invité</h3>
-        <p className="byk-acct__sub">Non connecté · tout reste sur cet appareil</p>
-        <div className="byk-acct__foot">
-          <dl className="byk-acct__stats">
-            <div><dt>Version</dt><dd><Icon name="crown" size={14} />{CURRENT_PLAN.label}</dd></div>
-            <div><dt>Compte</dt><dd>Aucun</dd></div>
-            <div><dt>Synchro</dt><dd>Désactivée</dd></div>
-          </dl>
-          <div className="byk-acct__ctas">
-            <button type="button" className="byk-btn byk-btn--accent byk-acct__cta" onClick={() => nav('/connexion')}><Icon name="user" size={18} />Se connecter ou créer un compte</button>
-            <button type="button" className="byk-btn byk-acct__cta byk-acct__cta--pro" onClick={() => nav('/premium')}><Icon name="crown" size={18} />Devenir Pro</button>
-          </div>
-        </div>
-        <p className="byk-acct__note"><small>{CURRENT_PLAN.detail}</small></p>
+    <div className="byk-secure">
+      <form className="byk-secure__row" onSubmit={(e) => { e.preventDefault(); void act(() => S.setFirstName(first), 'Prénom enregistré dans ton compte.'); }}>
+        <label className="byk-field"><span>Prénom (salutation de Ma journée)</span><input className="byk-input" value={first} maxLength={40} autoComplete="given-name" onChange={(e) => setFirst(e.target.value)} /></label>
+        <button type="submit" className="byk-btn" disabled={busy || first.trim() === (s.user.firstName ?? '')}>Enregistrer</button>
+      </form>
+
+      <h3 className="byk-set__sub"><Icon name="shield" size={16} /> Double authentification</h3>
+      {active.length > 0 ? (
+        <>
+          <p className="byk-hint">Activée : à chaque connexion, un code à 6 chiffres de ton application d’authentification est demandé. Sans ce code, le serveur refuse l’accès à tes données.</p>
+          {active.map((f) => <p key={f.id} className="byk-row"><span>{f.name}</span><button type="button" className="byk-btn byk-btn--sm byk-btn--ghost" disabled={busy} onClick={() => { if (confirm('Désactiver la double authentification ? Ton compte ne sera plus protégé que par son mot de passe.')) void act(async () => { await S.unenrollTotp(f.id); reload(); }, 'Double authentification désactivée.'); }}>Désactiver</button></p>)}
+        </>
+      ) : enroll ? (
+        <form className="byk-mfa" onSubmit={(e) => { e.preventDefault(); void act(async () => { await S.verifyTotp(enroll.id, code); setEnroll(null); setCode(''); reload(); }, 'Double authentification activée.'); }}>
+          <p>1. Scanne ce QR code avec une application d’authentification (Google Authenticator, Microsoft Authenticator, Aegis…).</p>
+          <img className="byk-mfa__qr" src={enroll.qr} alt="QR code à scanner avec l’application d’authentification" width={180} height={180} />
+          <p className="byk-hint">Ou saisis cette clé : <code className="byk-mfa__secret">{enroll.secret}</code></p>
+          <label className="byk-field"><span>2. Code à 6 chiffres affiché par l’application</span><input className="byk-input" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" required value={code} onChange={(e) => setCode(e.target.value)} /></label>
+          <div className="byk-row"><button type="button" className="byk-btn" onClick={() => setEnroll(null)}>Annuler</button><button type="submit" className="byk-btn byk-btn--accent" disabled={busy}>Activer</button></div>
+        </form>
+      ) : (
+        <>
+          <p className="byk-hint">Recommandé : protège ton compte même si ton mot de passe est découvert.</p>
+          <button type="button" className="byk-btn" disabled={busy || factors === null} onClick={() => void act(async () => setEnroll(await S.enrollTotp()), 'Scanne le QR code.')}>Activer la double authentification</button>
+        </>
+      )}
+
+      <>
+          <h3 className="byk-set__sub"><Icon name="lock" size={16} /> Mot de passe</h3>
+          <form className="byk-secure__pw" onSubmit={(e) => { e.preventDefault(); if (pw !== pw2) { setErr('Les deux mots de passe ne correspondent pas.'); return; } void act(async () => { await S.changePassword(pw); setPw(''); setPw2(''); }, 'Nouveau mot de passe enregistré.'); }}>
+            <label className="byk-field"><span>Nouveau mot de passe</span><input className="byk-input" type="password" autoComplete="new-password" minLength={8} required value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+            <label className="byk-field"><span>Confirmer</span><input className="byk-input" type="password" autoComplete="new-password" minLength={8} required value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
+            <p className="byk-hint">8 caractères minimum, avec des lettres et des chiffres. Avec Google, ce mot de passe permet aussi de se connecter par e-mail.</p>
+            <button type="submit" className="byk-btn" disabled={busy || !strong}>Changer le mot de passe</button>
+          </form>
+      </>
+
+      <h3 className="byk-set__sub"><Icon name="user" size={16} /> Sessions</h3>
+      <p className="byk-hint">Dernière connexion : {s.user.lastSignIn ? new Date(s.user.lastSignIn).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) : '—'}. Un appareil perdu ? Déconnecte toutes les sessions : chaque appareil devra se reconnecter.</p>
+      <button type="button" className="byk-btn byk-btn--ghost" disabled={busy} onClick={() => setEverywhere(true)}>Se déconnecter de tous les appareils…</button>
+      {err && <p className="byk-auth__err" role="alert">{err}</p>}
+      {everywhere && (
+        <Dialog title="Se déconnecter partout ?" onClose={() => setEverywhere(false)} footer={<>
+          <button type="button" className="byk-btn" onClick={() => setEverywhere(false)}>Annuler</button>
+          <button type="button" className="byk-btn byk-btn--logout" disabled={busy} onClick={() => { setBusy(true); void S.signOut({ everywhere: true }).then(() => window.location.replace('/connexion')).catch((e) => { setErr((e as Error).message === 'UNSYNCED' ? 'Des modifications n’ont pas pu partir : réessaie quand le réseau revient.' : (e as Error).message); setBusy(false); setEverywhere(false); }); }}>Se déconnecter partout</button>
+        </>}>
+          <p>Toutes les sessions de ton compte sont fermées, y compris celle-ci. Tes données restent dans ton compte.</p>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+/** Données et confidentialité : ce qui est stocké, export, suppression du compte. */
+export function PrivacyPanel() {
+  const s = S.useSync();
+  const [del, setDel] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  if (!s.configured || !s.user) return null;
+  return (
+    <div className="byk-privacy">
+      <p className="byk-hint">Tes données sont enregistrées dans ton compte sur le serveur (Supabase, Union européenne), accessibles uniquement avec ta session : chaque ligne est liée à ton compte et le serveur refuse toute lecture par un autre compte. Les échanges sont chiffrés (HTTPS). Cet appareil n’en garde qu’une copie de travail, retirée à la déconnexion.</p>
+      <label className="byk-switch"><input type="checkbox" checked={s.includePersonal} onChange={(e) => void S.setIncludePersonal(e.target.checked)} /> Enregistrer aussi mes données de santé du Profil (poids, sommeil, budget…)</label>
+      <label className="byk-switch"><input type="checkbox" checked={s.includeFinance} onChange={(e) => void S.setIncludeFinance(e.target.checked)} /> Enregistrer aussi mes ressources financières (comptes, bilan, débiteurs, dépenses)</label>
+      {(!s.includePersonal || !s.includeFinance) && <p className="byk-hint">Ce qui n’est pas coché n’est pas envoyé : il reste sur cet appareil et disparaît à la déconnexion.</p>}
+      <p className="byk-hint">Le Coffre (pièces d’identité, documents) n’est jamais envoyé au serveur : garde-le avec une sauvegarde JSON « Coffre compris ».</p>
+      <div className="byk-row">
+        <button type="button" className="byk-btn" onClick={() => void exportJson({ vault: true })}><Icon name="download" size={16} />Télécharger toutes mes données (JSON)</button>
       </div>
-    </article>
+      <h3 className="byk-set__sub byk-danger"><Icon name="warning" size={16} /> Supprimer mon compte</h3>
+      <p className="byk-hint">Suppression définitive du compte, de toutes ses données sur le serveur et de ses pièces jointes. Pense à télécharger tes données avant.</p>
+      <button type="button" className="byk-btn byk-btn--logout" onClick={() => setDel(true)}>Supprimer mon compte…</button>
+      {del && (
+        <Dialog title="Supprimer définitivement le compte ?" onClose={() => setDel(false)} footer={<>
+          <button type="button" className="byk-btn" onClick={() => setDel(false)}>Annuler</button>
+          <button type="button" className="byk-btn byk-btn--logout" disabled={busy || typed !== 'SUPPRIMER'} onClick={() => { setBusy(true); setErr(''); void S.deleteAccount().then(() => window.location.replace('/bienvenue')).catch((e) => { setErr((e as Error).message); setBusy(false); }); }}>Supprimer le compte</button>
+        </>}>
+          <p>Le compte <strong>{s.user.email}</strong>, toutes ses données et ses pièces jointes seront effacés du serveur. <strong>Action irréversible.</strong></p>
+          <button type="button" className="byk-btn" onClick={() => void exportJson({ vault: true })}><Icon name="download" size={16} />Télécharger mes données d’abord</button>
+          <label className="byk-field"><span>Pour confirmer, écris SUPPRIMER</span><input className="byk-input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" /></label>
+          {err && <p className="byk-auth__err" role="alert">{err}</p>}
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+/** Connexion d'un compte protégé : saisie du code à 6 chiffres. */
+export function MfaLogin() {
+  const s = S.useSync();
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  return (
+    <form className="byk-login__card byk-mfa" onSubmit={(e) => { e.preventDefault(); setBusy(true); setErr(''); void S.verifyLogin(code).catch((x) => setErr((x as Error).message)).finally(() => setBusy(false)); }}>
+      <BrandLogo height={40} className="byk-login__logo" />
+      <h3 className="byk-login__title">Code de vérification</h3>
+      <p className="byk-login__sub">Compte {s.user?.email} : saisis le code à 6 chiffres de ton application d’authentification.</p>
+      <label className="byk-pill"><span className="byk-pill__label">Code</span><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" required value={code} onChange={(e) => setCode(e.target.value)} placeholder="123 456" autoFocus />
+        <button type="submit" className="byk-pill__go" aria-label="Vérifier" disabled={busy}><Icon name="arrow-right" size={18} /></button></label>
+      {err && <p className="byk-auth__err" role="alert">{err}</p>}
+      <button type="button" className="byk-login__link" onClick={() => void S.signOut({ force: true }).then(() => window.location.replace('/connexion'))}>Utiliser un autre compte</button>
+    </form>
   );
 }
 
@@ -139,7 +227,7 @@ function AdminDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function AuthForm({ onDone }: { onDone?: () => void } = {}) {
+export function AuthForm() {
   const s = S.useSync();
   const [mode, setMode] = useState<'in' | 'up' | 'reset'>('in');
   const [email, setEmail] = useState('');
@@ -152,7 +240,7 @@ export function AuthForm({ onDone }: { onDone?: () => void } = {}) {
     try {
       if (mode === 'in') await S.signIn(email.trim(), pw);
       else if (mode === 'up') {
-        if (pw.length < 8) { setInfo('Mot de passe : au moins 8 caractères.'); return; }
+        if (pw.length < 8 || !/[A-Za-zÀ-ÿ]/.test(pw) || !/\d/.test(pw)) { setInfo('Mot de passe : au moins 8 caractères, avec des lettres et des chiffres.'); return; }
         const r = await S.signUp(email.trim(), pw);
         if (r === 'confirm') setInfo('Compte créé. Ouvre le lien reçu par e-mail (de préférence dans ce même navigateur) pour le confirmer, puis connecte-toi.');
       } else { await S.sendReset(email.trim()); setInfo('Si un compte existe, un lien pour choisir un nouveau mot de passe vient d’être envoyé.'); }
@@ -195,8 +283,7 @@ export function AuthForm({ onDone }: { onDone?: () => void } = {}) {
         {mode === 'in' && <button type="button" className="byk-login__link" onClick={() => { setMode('reset'); setInfo(''); }}>Mot de passe oublié ?</button>}
         {mode === 'reset' && <button type="button" className="byk-login__link" onClick={() => setMode('in')}>Retour à la connexion</button>}
         <p className="byk-login__foot">{mode === 'up' ? <>Déjà un compte ? <button type="button" className="byk-login__link" onClick={() => setMode('in')}>Se connecter</button></> : <>Pas encore de compte ? <button type="button" className="byk-login__link" onClick={() => setMode('up')}>Créer un compte</button></>}</p>
-        <p className="byk-login__note"><Icon name="lock" size={13} /> Sans compte, tout reste sur cet appareil.</p>
-        {onDone && <button type="button" className="byk-login__link byk-login__skip" onClick={onDone}>Continuer sans compte</button>}
+        <p className="byk-login__note"><Icon name="lock" size={13} /> Tes données sont enregistrées dans ton compte et ne sont accessibles qu’avec ta session.</p>
       </form>
     </div>
   );
@@ -212,36 +299,6 @@ export function NewPassword() {
       {s.error && <p className="byk-auth__err" role="alert">{s.error}</p>}
       <button type="submit" className="byk-btn byk-btn--accent">Enregistrer</button>
     </form>
-  );
-}
-
-function JoinDialog({ onClose }: { onClose: () => void }) {
-  const [prefer, setPrefer] = useState<'local' | 'remote'>('local');
-  const [perso, setPerso] = useState(false);
-  const [fin, setFin] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const counts = useLiveQuery(async () => ({ tasks: await db.tasks.count(), notes: await db.notes.count(), goals: await db.goals.count() }), []);
-  const go = async () => {
-    setBusy(true);
-    await S.enableSync(prefer, perso, fin);
-    toast('Synchronisation activée.');
-    onClose();
-  };
-  return (
-    <Dialog title="Relier cet appareil à ton compte" onClose={onClose} footer={<>
-      <button type="button" className="byk-btn" onClick={onClose}>Annuler</button>
-      <button type="button" className="byk-btn byk-btn--accent" disabled={busy} onClick={() => void go()}>Activer la synchronisation</button>
-    </>}>
-      <p>Les données de cet appareil{counts ? ` (${counts.tasks} tâche(s), ${counts.notes} note(s), ${counts.goals} objectif(s))` : ''} et celles du compte seront <strong>fusionnées</strong>. Rien n'est supprimé.</p>
-      <fieldset className="byk-field">
-        <legend className="byk-field__label">Si un même élément existe des deux côtés avec des différences</legend>
-        <label className="byk-radio"><input type="radio" name="prefer" checked={prefer === 'local'} onChange={() => setPrefer('local')} /> Garder la version de cet appareil</label>
-        <label className="byk-radio"><input type="radio" name="prefer" checked={prefer === 'remote'} onChange={() => setPrefer('remote')} /> Garder la version du compte</label>
-      </fieldset>
-      <label className="byk-switch"><input type="checkbox" checked={perso} onChange={(e) => setPerso(e.target.checked)} /> Inclure mes données du Profil (santé, budget)</label>
-      <label className="byk-switch"><input type="checkbox" checked={fin} onChange={(e) => setFin(e.target.checked)} /> Inclure mes ressources financières</label>
-      <p className="byk-hint">Ensuite, un changement fait des deux côtés sur un même champ est signalé ici et tu choisis la version à garder. Conseil : <button type="button" className="byk-link" onClick={() => void exportJson()}>exporter une sauvegarde</button> avant la première synchronisation.</p>
-    </Dialog>
   );
 }
 
@@ -264,28 +321,5 @@ function Conflicts({ items }: { items: SyncConflict[] }) {
         ))}
       </ul>
     </section>
-  );
-}
-
-/** Données laissées en mode invité sur cet appareil : copie dans le compte uniquement sur demande explicite. */
-function GuestImport() {
-  const [n, setN] = useState(0);
-  const [ask, setAsk] = useState(false);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { void guestDataCount().then(setN).catch(() => setN(0)); }, []);
-  if (!n) return null;
-  return (
-    <div className="byk-guestimport">
-      <p className="byk-hint">Le mode invité de cet appareil contient {n} élément{n > 1 ? 's' : ''}. Ils restent séparés de ce compte.</p>
-      <button type="button" className="byk-btn byk-btn--ghost" onClick={() => setAsk(true)}>Copier les données invité dans ce compte…</button>
-      {ask && (
-        <Dialog title="Copier les données du mode invité ?" onClose={() => setAsk(false)} footer={<>
-          <button type="button" className="byk-btn" onClick={() => setAsk(false)}>Annuler</button>
-          <button type="button" className="byk-btn byk-btn--accent" disabled={busy} onClick={() => { setBusy(true); void copyGuestData().then((k) => { toast(`${k} élément(s) copié(s) dans ce compte.`); setAsk(false); setN(0); }).catch((e) => toast((e as Error).message)).finally(() => setBusy(false)); }}>Copier dans ce compte</button>
-        </>}>
-          <p>Les {n} élément{n > 1 ? 's' : ''} du mode invité seront <strong>ajoutés</strong> à ce compte{S.getSyncState().enabled ? ', puis envoyés avec la synchronisation' : ''}. Rien n’est remplacé ni effacé : le mode invité garde sa copie. Le Coffre et les réglages ne sont pas copiés.</p>
-        </Dialog>
-      )}
-    </div>
   );
 }

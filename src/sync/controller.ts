@@ -12,7 +12,7 @@ import { bindAccount, resetCursor, SYNC_TABLES, syncMeta, syncOnce, type SyncRep
 export interface SyncState {
   configured: boolean;
   ready: boolean;
-  user: { id: string; email: string; provider: string; name: string; avatar: string } | null;
+  user: { id: string; email: string; provider: string; name: string; avatar: string; firstName: string; plan: 'free' | 'pro'; lastSignIn: string } | null;
   enabled: boolean;
   includePersonal: boolean;
   includeFinance: boolean;
@@ -22,11 +22,12 @@ export interface SyncState {
   error: string | null;
   recovery: boolean;          // retour d'un lien « mot de passe oublié »
   isAdmin: boolean;           // vérifié côté serveur (byk_is_admin), jamais déduit côté client
+  mfaRequired: boolean;       // compte protégé par un code : la session doit être vérifiée (aal2) avant tout accès aux données
 }
 
 let state: SyncState = {
   configured: syncConfigured, ready: !syncConfigured, user: null, enabled: false, includePersonal: false, includeFinance: false,
-  status: 'idle', lastSync: null, last: null, error: null, recovery: false, isAdmin: false,
+  status: 'idle', lastSync: null, last: null, error: null, recovery: false, isAdmin: false, mfaRequired: false,
 };
 const listeners = new Set<() => void>();
 const set = (p: Partial<SyncState>) => {
@@ -61,12 +62,15 @@ async function client() {
   return sb;
 }
 
-function toUser(u: { id: string; email?: string; app_metadata?: { provider?: string }; user_metadata?: Record<string, unknown> } | null | undefined): SyncState['user'] {
+type AuthUser = { id: string; email?: string; last_sign_in_at?: string; app_metadata?: { provider?: string; plan?: unknown }; user_metadata?: Record<string, unknown> };
+function toUser(u: AuthUser | null | undefined): SyncState['user'] {
   if (!u) return null;
   const m = u.user_metadata ?? {};
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
   const avatar = str(m.avatar_url) || str(m.picture);
-  return { id: u.id, email: u.email ?? '', provider: u.app_metadata?.provider ?? 'email', name: str(m.full_name) || str(m.name), avatar: /^https:\/\//.test(avatar) ? avatar : '' };
+  // L'offre vient de app_metadata : seul le serveur peut l'écrire, jamais l'utilisateur.
+  const plan = u.app_metadata?.plan === 'pro' ? 'pro' : 'free';
+  return { id: u.id, email: u.email ?? '', provider: u.app_metadata?.provider ?? 'email', name: str(m.full_name) || str(m.name), avatar: /^https:\/\//.test(avatar) ? avatar : '', firstName: str(m.first_name).trim(), plan, lastSignIn: u.last_sign_in_at ?? '' };
 }
 
 /** Démarrage : ne charge Supabase que si une session existe déjà sur cet appareil (rien n'est envoyé sans compte ni accord). */
@@ -86,21 +90,26 @@ async function attach() {
   c.auth.onAuthStateChange((event, session) => {
     set({ user: toUser(session?.user), ...(event === 'PASSWORD_RECOVERY' ? { recovery: true } : {}) });
     if (event === 'SIGNED_OUT') { stopLoop(); if (dbOwner) switchProfile(); }
-    if (event === 'SIGNED_IN' && session) void resume(session.user.id);
+    if ((event === 'SIGNED_IN' || event === 'MFA_CHALLENGE_VERIFIED') && session) void resume(session.user.id);
   });
   // Retour de Google ou d'un lien e-mail : l'erreur éventuelle est affichée, jamais avalée.
   const urlErr = urlAuthError();
   const hadCode = new URLSearchParams(location.search).has('code');
   const { data, error } = await c.auth.getSession();
-  set({ user: toUser(data.session?.user), ready: true });
+  set({ user: toUser(data.session?.user) });
   if (urlErr) set({ error: authMessage(urlErr) });
   else if (hadCode && !data.session) set({ error: authMessage(error ?? new Error('code verifier')) });
   if (urlErr || /[?&](code|error|error_description)=/.test(location.search)) history.replaceState(null, '', location.pathname);
+  if (state.user) {
+    // Profil à jour depuis le serveur (offre, prénom) ; une session refusée par le serveur est fermée.
+    try { const { data: u, error: e } = await c.auth.getUser(); if (u.user) set({ user: toUser(u.user) }); else if (e && /session|jwt|not found/i.test(e.message)) { await c.auth.signOut({ scope: 'local' }); set({ user: null }); } } catch { /* hors ligne : on garde la session locale */ }
+  }
+  set({ ready: true });
   if (state.user) await resume(state.user.id);
-  else if (dbOwner) switchProfile(); // session expirée ou retirée : retour au profil invité, la base du compte reste fermée
+  else if (dbOwner) switchProfile(); // session expirée ou retirée : la base du compte reste fermée
 }
 
-/** Change de profil : la page se recharge et ouvre la base locale du compte (ou de l'invité). Une seule fois par cible. */
+/** Change de profil : la page se recharge et ouvre la base locale du compte (ou l'écran de connexion). Une seule fois par cible. */
 function switchProfile() {
   const target = sessionStorage.getItem('byk-profile-switch');
   const want = state.user?.id ?? 'guest';
@@ -113,32 +122,43 @@ function switchProfile() {
 const prefKey = (uid: string) => `byk-sync-pref:${uid}`;
 let resuming: string | null = null;
 
+/** Le compte exige-t-il un code (double authentification) pour cette session ? */
+async function mfaPending(): Promise<boolean> {
+  try {
+    const { data } = await (await client()).auth.mfa.getAuthenticatorAssuranceLevel();
+    return !!data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2';
+  } catch { return false; }
+}
+
 /**
- * Profils hermétiques : chaque compte a sa propre base locale (voir data/db.openProfileDb), l'invité aussi.
- * - compte déjà relié : la synchronisation reprend ;
- * - base du compte vierge et compte déjà relié ici auparavant : la synchronisation reprend avec les mêmes choix ;
- * - garde-fou : une base liée à un autre compte n'est jamais fusionnée (cas qui ne devrait plus se produire).
+ * Comptes hermétiques (3.11) : chaque compte a sa base locale, simple copie de travail de ses données serveur,
+ * synchronisée automatiquement et retirée à la déconnexion. Pas de mode sans compte.
  */
 async function resume(uid: string) {
   if (resuming === uid) return;
-  if (dbOwner !== uid) { switchProfile(); return; } // la base ouverte est celle d'un autre profil : on bascule sur celle du compte
+  if (dbOwner !== uid) { switchProfile(); return; } // la base ouverte n'est pas celle de ce compte : on bascule
   try { sessionStorage.removeItem('byk-profile-switch'); } catch { /* indisponible */ }
   resuming = uid;
   try {
+    if (await mfaPending()) { stopLoop(); set({ mfaRequired: true }); return; }
+    set({ mfaRequired: false });
     const prev = await syncMeta<string | null>('uid', null);
     if (prev && prev !== uid) {
+      // Garde-fou : une base liée à un autre compte n'est jamais envoyée ; elle est retirée et l'appli repart du serveur.
       stopLoop();
-      await db.syncMeta.put({ key: 'enabled', value: false });
-      set({ enabled: false, status: 'idle', error: FOREIGN });
+      const name = db.name; db.close();
+      try { await Dexie.delete(name); } catch { /* occupée */ }
+      location.reload();
       return;
     }
     if (state.enabled) { await bindAccount(uid); startLoop(); return; }
     let pref: { includePersonal?: boolean; includeFinance?: boolean } | null = null;
     try { pref = JSON.parse(localStorage.getItem(prefKey(uid)) ?? 'null'); } catch { pref = null; }
-    if (pref && !prev && (await deviceIsEmpty())) await enableSync('remote', !!pref.includePersonal, !!pref.includeFinance);
+    // Synchronisation automatique : tout le compte, Profil et finances compris, sauf refus déjà exprimé sur cet appareil.
+    await enableSync('remote', pref?.includePersonal ?? true, pref?.includeFinance ?? true);
   } finally { resuming = null; }
 }
-export const FOREIGN = 'Cet appareil contient encore les données d’un autre compte : la synchronisation est suspendue et rien n’a été mélangé. Réinitialise l’appareil (Paramètres › Données) avant de relier ce compte.';
+export const FOREIGN = 'Cet appareil contenait les données d’un autre compte : elles ont été retirées, rien n’a été mélangé.';
 
 async function deviceIsEmpty() {
   const n = await Promise.all([db.tasks.count(), db.notes.count(), db.goals.count(), db.knowledge.count(), db.journals.count(), db.resources.count(), db.habits.count()]);
@@ -172,7 +192,7 @@ export const signInGoogle = () => run((c) => c.auth.signInWithOAuth({ provider: 
  * Refuse si des modifications n'ont pas pu partir, sauf si l'utilisateur force après avoir téléchargé une sauvegarde.
  * L'appelant recharge ensuite la page, qui rouvre le profil invité.
  */
-export async function signOut(opts: { force?: boolean } = {}) {
+export async function signOut(opts: { force?: boolean; everywhere?: boolean } = {}) {
   const uid = state.user?.id;
   if (state.enabled && uid) {
     for (let i = 0; running && i < 40; i++) await new Promise((r) => setTimeout(r, 250));
@@ -182,7 +202,7 @@ export async function signOut(opts: { force?: boolean } = {}) {
   }
   stopLoop();
   set({ enabled: false, status: 'idle' });
-  try { await (await client()).auth.signOut({ scope: 'local' }); } catch { /* hors ligne : la session locale est tout de même retirée ci-dessous */ }
+  try { await (await client()).auth.signOut({ scope: opts.everywhere ? 'global' : 'local' }); } catch { /* hors ligne : la session locale est tout de même retirée ci-dessous */ }
   try { for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); } catch { /* indisponible */ }
   if (dbOwner) {
     const name = db.name;
@@ -190,7 +210,78 @@ export async function signOut(opts: { force?: boolean } = {}) {
     try { await Dexie.delete(name); } catch { /* base occupée par un autre onglet : elle reste fermée, invisible des autres profils */ }
   }
   try { sessionStorage.clear(); } catch { /* indisponible */ }
-  set({ user: null, enabled: false, includePersonal: false, includeFinance: false, lastSync: null, last: null, status: 'idle', error: null, isAdmin: false });
+  set({ user: null, enabled: false, includePersonal: false, includeFinance: false, lastSync: null, last: null, status: 'idle', error: null, isAdmin: false, mfaRequired: false });
+}
+
+// ---------- Sécurité du compte ----------
+/** Prénom affiché (salutation) : enregistré dans le profil du compte, sur le serveur. */
+export async function setFirstName(firstName: string) {
+  await run((c) => c.auth.updateUser({ data: { first_name: firstName.trim().slice(0, 40) } }).then((r) => { if (r.data.user) set({ user: toUser(r.data.user) }); return r; }));
+}
+/** Nouveau mot de passe (compte connecté). */
+export async function changePassword(password: string) {
+  await run((c) => c.auth.updateUser({ password }));
+}
+export interface Factor { id: string; name: string; status: string; created: string }
+export async function listFactors(): Promise<Factor[]> {
+  const { data, error } = await (await client()).auth.mfa.listFactors();
+  if (error) throw new Error(authMessage(error));
+  return (data?.totp ?? []).map((f) => ({ id: f.id, name: f.friendly_name ?? 'Application d’authentification', status: f.status, created: f.created_at }));
+}
+/** Double authentification : prépare un code TOTP (QR code et clé à saisir dans l'application d'authentification). */
+export async function enrollTotp(): Promise<{ id: string; qr: string; secret: string }> {
+  const c = await client();
+  // Une inscription non terminée est retirée avant d'en commencer une autre.
+  const { data: list } = await c.auth.mfa.listFactors();
+  for (const f of list?.all ?? []) if (f.status === 'unverified') await c.auth.mfa.unenroll({ factorId: f.id });
+  const { data, error } = await c.auth.mfa.enroll({ factorType: 'totp', friendlyName: `B.I.KUGAN ${new Date().toLocaleDateString('fr-FR')}` });
+  if (error || !data) throw new Error(authMessage(error ?? new Error('MFA indisponible')));
+  return { id: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+}
+/** Vérifie un code à 6 chiffres (inscription ou connexion) ; la session passe au niveau vérifié. */
+export async function verifyTotp(factorId: string, code: string) {
+  const c = await client();
+  const { error } = await c.auth.mfa.challengeAndVerify({ factorId, code: code.replace(/\s/g, '') });
+  if (error) throw new Error(/invalid|expired/i.test(error.message) ? 'Code incorrect ou expiré : saisis le code affiché maintenant.' : authMessage(error));
+  set({ mfaRequired: false });
+  if (state.user) void resume(state.user.id);
+}
+/** Connexion d'un compte protégé : vérifie le code avec le premier facteur actif. */
+export async function verifyLogin(code: string) {
+  const f = (await listFactors()).find((x) => x.status === 'verified');
+  if (!f) throw new Error('Aucune application d’authentification active sur ce compte.');
+  await verifyTotp(f.id, code);
+}
+export async function unenrollTotp(factorId: string) {
+  const { error } = await (await client()).auth.mfa.unenroll({ factorId });
+  if (error) throw new Error(/aal2|AAL2/i.test(error.message) ? 'Confirme d’abord ton code de connexion (déconnecte-toi puis reconnecte-toi).' : authMessage(error));
+}
+
+/**
+ * Suppression définitive du compte (droit à l'effacement) : fichiers, données serveur, compte, puis cette copie locale.
+ * L'appelant a fait confirmer et proposé une sauvegarde.
+ */
+export async function deleteAccount() {
+  const uid = state.user?.id;
+  if (!uid) return;
+  const c = await client();
+  stopLoop();
+  const bucket = c.storage.from('attachments');
+  for (let i = 0; i < 50; i++) {
+    const { data, error } = await bucket.list(uid, { limit: 100 });
+    if (error) throw new Error(authMessage(error));
+    if (!data?.length) break;
+    const { error: e2 } = await bucket.remove(data.map((f) => `${uid}/${f.name}`));
+    if (e2) throw new Error(authMessage(e2));
+  }
+  const { error } = await c.rpc('byk_delete_account');
+  if (error) throw new Error(/mfa_required/.test(error.message) ? 'Confirme ton code de double authentification avant de supprimer le compte.' : authMessage(error));
+  try { await c.auth.signOut({ scope: 'local' }); } catch { /* le compte n'existe plus */ }
+  try { for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k) || k === prefKey(uid)) localStorage.removeItem(k); } catch { /* indisponible */ }
+  const name = db.name; db.close();
+  try { await Dexie.delete(name); } catch { /* occupée */ }
+  try { sessionStorage.clear(); } catch { /* indisponible */ }
+  set({ user: null, enabled: false, status: 'idle', isAdmin: false, mfaRequired: false });
 }
 
 // ---------- Activation ----------

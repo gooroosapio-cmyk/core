@@ -10,7 +10,7 @@ import { DARK_THEMES, LIGHT_THEMES, effectiveTheme, themeChoice } from '../domai
 import { db } from '../data/db';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Dialog, Icon, toast } from '../ui/primitives';
-import { SyncPanel } from '../ui/SyncPanel';
+import { PrivacyPanel, SecurityPanel, SyncPanel } from '../ui/SyncPanel';
 import { greetName } from '../domain/greeting';
 
 export const THEMES: { key: ThemeKey; label: string; swatch: [string, string, string] }[] = [
@@ -35,7 +35,7 @@ const MODES: { key: ColorMode; label: string; hint: string; icon: 'sun' | 'moon'
   { key: 'dark', label: 'Sombre', hint: 'Repos des yeux', icon: 'moon' },
   { key: 'system', label: 'Système', hint: 'Suit l’appareil', icon: 'system' },
 ];
-const SECTIONS: [string, string][] = [['compte', 'Compte'], ['apparence', 'Apparence'], ['affichage', 'Affichage'], ['preferences', 'Date et révisions'], ['notifications', 'Notifications'], ['donnees', 'Données'], ['a-propos', 'À propos']];
+const SECTIONS: [string, string][] = [['compte', 'Compte'], ['securite', 'Sécurité'], ['confidentialite', 'Confidentialité'], ['apparence', 'Apparence'], ['affichage', 'Affichage'], ['preferences', 'Date et révisions'], ['notifications', 'Notifications'], ['donnees', 'Données'], ['a-propos', 'À propos']];
 
 function StylePick({ title, keys, value, onPick }: { title: string; keys: ThemeKey[]; value: ThemeKey; onPick: (k: ThemeKey) => void }) {
   return (
@@ -80,8 +80,8 @@ function LogoutDialog({ onClose }: { onClose: () => void }) {
         ? <button type="button" className="byk-btn byk-btn--logout" disabled={busy} onClick={() => void go(true)}>Télécharger la sauvegarde et se déconnecter</button>
         : <button type="button" className="byk-btn byk-btn--logout" disabled={busy} onClick={() => void go()}>{busy ? 'Envoi des dernières modifications…' : 'Se déconnecter'}</button>}
     </>}>
-      <p><strong>Chaque séance est séparée :</strong> à la déconnexion, les données de <strong>{sync.user?.email}</strong> sont retirées de cet appareil (tâches, notes, journaux, objectifs, finances, coffre…). Le compte suivant qui se connecte ici repart d’un espace vide.</p>
-      {sync.enabled && <p className="byk-muted">Ce qui est synchronisé reste dans ton compte et revient à ta prochaine connexion. Les dernières modifications sont d’abord envoyées.</p>}
+      <p>Tes données restent dans ton compte <strong>{sync.user?.email}</strong> et reviendront à ta prochaine connexion. Cet appareil n’en garde aucune copie : la personne qui se connecte ensuite ne voit que ses propres données.</p>
+      <p className="byk-muted">Les dernières modifications sont d’abord envoyées à ton compte.</p>
       {local.length > 0 && <p className="byk-muted">Non enregistré dans ton compte : {local.join(', ')}. Télécharge une sauvegarde pour le garder.</p>}
       <label className="byk-switch"><input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} /> Télécharger une sauvegarde complète avant (coffre compris, à garder en lieu sûr)</label>
       {stuck && <p className="byk-auth__err" role="alert">Certaines modifications n’ont pas pu être envoyées (hors ligne ?). Réessaie quand le réseau revient, ou télécharge une sauvegarde puis déconnecte-toi.</p>}
@@ -169,11 +169,22 @@ export function SettingsView() {
         </nav>
         <section className="byk-set" id="compte" tabIndex={-1}>
           <h2 className="byk-set__title">Compte</h2>
-          <label className="byk-field byk-firstname"><span>Prénom (pour la salutation de Ma journée)</span>
-            <input key={s.firstName ?? ''} className="byk-input" defaultValue={s.firstName ?? ''} maxLength={40} autoComplete="given-name" placeholder={greetName({}, sync.user?.name) || 'Ton prénom'} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (s.firstName ?? '')) void set({ firstName: v }); }} />
-          </label>
+          {!sync.configured && <label className="byk-field byk-firstname"><span>Prénom (pour la salutation de Ma journée)</span>
+            <input key={s.firstName ?? ''} className="byk-input" defaultValue={s.firstName ?? ''} maxLength={40} autoComplete="given-name" placeholder="Ton prénom" onBlur={(e) => { const v = e.target.value.trim(); if (v !== (s.firstName ?? '')) void set({ firstName: v }); }} />
+          </label>}
           <SyncPanel />
         </section>
+
+        {sync.configured && sync.user && <>
+          <section className="byk-set" id="securite" tabIndex={-1}>
+            <h2 className="byk-set__title">Sécurité du compte</h2>
+            <SecurityPanel />
+          </section>
+          <section className="byk-set" id="confidentialite" tabIndex={-1}>
+            <h2 className="byk-set__title">Données personnelles et confidentialité</h2>
+            <PrivacyPanel />
+          </section>
+        </>}
 
         <section className="byk-set" id="apparence" tabIndex={-1}>
           <h2 className="byk-set__title">Apparence</h2>
@@ -266,7 +277,7 @@ export function SettingsView() {
             <span><strong>Rapport par période</strong><small>PDF clair et structuré, JSON pour IA ou Markdown, filtré par dates.</small></span>
             <Icon name="arrow-right" size={18} />
           </button>
-          <p className="byk-hint">Sauvegarde complète de cet appareil (à conserver en lieu sûr). La synchronisation n'est pas une sauvegarde : exporte régulièrement.</p>
+          <p className="byk-hint">{sync.configured ? 'Tes données sont enregistrées dans ton compte. Tu peux en télécharger une copie à tout moment, dans le format de ton choix.' : 'Sauvegarde complète de cet appareil (à conserver en lieu sûr).'}</p>
           <div className="byk-set__actions">
             <button type="button" className="byk-btn byk-btn--accent" onClick={() => void exportJson()}><Icon name="download" size={20} />Sauvegarde complète (JSON)</button>
             <button type="button" className="byk-btn" onClick={() => { if (confirm('Inclure le coffre (pièces d’identité, papiers) dans ce fichier ? Il contiendra des documents sensibles en clair : garde-le en lieu sûr.')) void exportJson({ vault: true }); }}><Icon name="vault" size={20} />Sauvegarde avec le coffre…</button>
@@ -280,15 +291,15 @@ export function SettingsView() {
             {storage.persisted === false && <button type="button" className="byk-btn" onClick={() => void navigator.storage.persist().then((p) => { setStorage((x) => ({ ...x, persisted: p })); toast(p ? 'Stockage protégé.' : 'Le navigateur a refusé ; installe l’application ou exporte régulièrement.'); })}>Protéger</button>}
           </div>
           {storage.usage != null && <p className="byk-muted">Utilisé : {(storage.usage / 1024 / 1024).toFixed(1)} Mo</p>}
-          <div className="byk-set__row byk-reset">
+          {!sync.configured && <div className="byk-set__row byk-reset">
             <span><strong>Réinitialiser cet appareil</strong><br /><small className="byk-muted">{sync.enabled ? 'Appareil relié à ton compte : utilise plutôt « Se déconnecter », qui retire ses données de cet appareil.' : 'Efface tâches, notes, journaux, objectifs, finances… de cet appareil pour repartir de zéro. Une sauvegarde est téléchargée avant.'}</small></span>
             <button type="button" className="byk-btn byk-btn--danger" disabled={sync.enabled} onClick={() => setWipe({ vault: false, word: '' })}><Icon name="trash" size={18} />Réinitialiser…</button>
-          </div>
+          </div>}
         </section>
 
         <section className="byk-set" id="a-propos" tabIndex={-1}>
           <h2 className="byk-set__title">À propos</h2>
-          <p className="byk-muted">B.I.KUGAN {__APP_VERSION__} · <strong>Version pilote</strong> — Think. Act. Remember. Evolve.<br />© {new Date().getFullYear()} B.I.KUGAN. Propulsé par gooroo · Patrick Dali. Tous droits réservés.<br />Local d'abord : tout fonctionne sans compte. Avec un compte, la synchronisation est facultative et se fait appareil par appareil.</p>
+          <p className="byk-muted">B.I.KUGAN {__APP_VERSION__} · <strong>Version pilote</strong> — Think. Act. Remember. Evolve.<br />© {new Date().getFullYear()} B.I.KUGAN. Propulsé par gooroo · Patrick Dali. Tous droits réservés.<br />{sync.configured ? 'Application à compte : tes données sont enregistrées dans ton compte et synchronisées automatiquement sur tes appareils.' : 'Installation de développement sans compte : les données restent sur cet appareil.'}</p>
         </section>
 
         {sync.user && (
@@ -316,7 +327,7 @@ export function SettingsView() {
           <button type="button" className="byk-btn" onClick={() => setPending(null)}>Annuler</button>
           <button type="button" className="byk-btn byk-btn--danger" onClick={() => void doRestore()}>Exporter l'état actuel puis restaurer</button>
         </>}>
-          <p><strong>Attention :</strong> la restauration remplace toutes les données actuelles de cet appareil par celles du fichier.</p>
+          <p><strong>Attention :</strong> la restauration remplace toutes les données actuelles {sync.user ? <>de ton compte <strong>{sync.user.email}</strong> (sur le serveur aussi, à la prochaine synchronisation)</> : 'de cet appareil'} par celles du fichier.</p>
           <p className="byk-muted">Fichier du {new Date(pending.exportedAt).toLocaleString('fr-FR')} (version {pending.version}) : {pending.data.tasks.length} tâche(s), {pending.data.lists.length} liste(s), {pending.data.notes.length} note(s).</p>
           <p className="byk-muted">{pending.data.vault ? 'Le fichier contient un coffre : il remplacera le coffre actuel.' : 'Le coffre actuel est conservé (le fichier n’en contient pas).'}</p>
           <p className="byk-muted">Une copie de l'état actuel sera d'abord téléchargée.</p>

@@ -22,11 +22,41 @@ async function axe(page, label) {
   check(`axe ${label}`, r.length === 0, r.join(', '));
 }
 
+// 3.11 : application à compte. Le serveur Supabase est simulé (aucun appel réel) : session de test, lecture vide,
+// envoi accepté, fichiers et temps réel factices.
+const REF = 'jupdwgskmfpgrffbhctt';
+const E2E_UID = 'e2e00000-0000-4000-8000-000000000001';
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const FAR = Math.floor(Date.now() / 1000) + 3600 * 24 * 365;
+const JWT = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: E2E_UID, aud: 'authenticated', role: 'authenticated', exp: FAR, aal: 'aal1', amr: [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) }], session_id: 'e2e' })}.c2ln`;
+const USER = { id: E2E_UID, aud: 'authenticated', role: 'authenticated', email: 'e2e@example.test', app_metadata: { provider: 'email', providers: ['email'], plan: 'free' }, user_metadata: { first_name: 'Awa', full_name: 'Awa Test' }, factors: [], created_at: '2026-01-01T00:00:00Z', last_sign_in_at: '2026-12-12T08:00:00Z' };
+const SESSION = { access_token: JWT, token_type: 'bearer', expires_in: 3600 * 24 * 365, expires_at: FAR, refresh_token: 'e2e-refresh', user: USER };
+const pushed = [];
+async function mockAccount(ctx, { signedIn = true } = {}) {
+  let rev = 0;
+  if (signedIn) await ctx.addInitScript(([k, v]) => { try { if (!localStorage.getItem(k)) localStorage.setItem(k, v); } catch { /* */ } }, [`sb-${REF}-auth-token`, JSON.stringify(SESSION)]);
+  await ctx.route(/supabase\.co\//, async (route) => {
+    const req = route.request(), url = req.url();
+    const json = (body, status = 200, headers = {}) => route.fulfill({ status, contentType: 'application/json', headers, body: JSON.stringify(body) });
+    if (/\/auth\/v1\/user/.test(url)) return json(USER);
+    if (/\/auth\/v1\/logout/.test(url)) return route.fulfill({ status: 204 });
+    if (/\/auth\/v1\/token/.test(url)) return json({ error: 'invalid_grant', error_description: 'Invalid login credentials', code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
+    if (/rpc\/byk_pull/.test(url)) return json([]);
+    if (/rpc\/byk_push/.test(url)) { const { ops } = req.postDataJSON(); pushed.push(...ops); return json({ results: ops.map((o) => ({ op_id: o.op_id, object_id: o.object_id, status: 'applied', rev: ++rev })) }); }
+    if (/rpc\/byk_is_admin/.test(url)) return json(false);
+    if (/\/rest\/v1\/objects/.test(url)) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/0' }, body: '[]' });
+    if (/\/storage\/v1\//.test(url)) return json({ Key: 'ok' });
+    return json({});
+  });
+  await ctx.routeWebSocket(/supabase\.co\/realtime/, () => { /* connexion factice, silencieuse */ });
+}
+
 try {
   await waitServer();
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 412, height: 960 }, deviceScaleFactor: 2, locale: 'fr-FR', timezoneId: 'Africa/Abidjan' });
   await ctx.addInitScript(() => { try { localStorage.setItem('byk-pro-prompted', 'e2e'); localStorage.setItem('byk-welcomed', '1'); } catch { /* */ } });
+  await mockAccount(ctx);
   const page = await ctx.newPage();
   const errors = [];
   const supa = [];
@@ -37,7 +67,8 @@ try {
   // --- Ma journée, plié ---
   await page.goto(BASE);
   await page.getByRole('heading', { name: 'Ma journée' }).waitFor();
-  check('Ma journée s’ouvre sans compte', true);
+  check('Ma journée s’ouvre avec le compte connecté', true);
+  check('Salutation avec le prénom du compte', /, Awa !$/.test((await page.locator('.byk-dayhero__hello').textContent()).trim()));
   const add = page.getByRole('textbox', { name: 'Ajouter une tâche à Ma journée' });
   for (const t of ['Préparer le budget du mois #finance', 'Lire 20 pages', 'Appeler le fournisseur', 'Réviser le chapitre 3']) { await add.fill(t); await add.press('Enter'); }
   await page.getByRole('button', { name: /Ouvrir « Lire 20 pages »/ }).waitFor();
@@ -406,7 +437,7 @@ try {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('menuitem', { name: "Charger une image d'en-tête…" }).click()]);
   await chooser.setFiles({ name: 'horizon.png', mimeType: 'image/png', buffer: Buffer.from(photo) });
   await page.locator('.byk-goalhead.has-cover .byk-cover img').waitFor({ timeout: 15000 }).then(() => check("Image chargée : fond fondu de l'en-tête", true), () => check("Image chargée : fond fondu de l'en-tête", false));
-  const stored = await page.evaluate(() => new Promise((res) => { const rq = indexedDB.open('byakugan-v2'); rq.onsuccess = () => { const q = rq.result.transaction('files').objectStore('files').getAll(); q.onsuccess = () => { const f = q.result.find((x) => x.goalId); res(f ? { type: f.type, size: f.size } : null); }; }; }));
+  const stored = await page.evaluate(() => new Promise((res) => { const rq = indexedDB.open('byakugan-v2-e2e00000-0000-4000-8000-000000000001'); rq.onsuccess = () => { const q = rq.result.transaction('files').objectStore('files').getAll(); q.onsuccess = () => { const f = q.result.find((x) => x.goalId); res(f ? { type: f.type, size: f.size } : null); }; }; }));
   check('Image réduite avant stockage (JPEG, taille inférieure à l’original)', stored?.type === 'image/jpeg' && stored.size < photo.length, JSON.stringify(stored) + ` / ${photo.length}`);
   check('Galerie : image marquée comme fond d’en-tête', (await page.getByRole('button', { name: 'En fond', pressed: true }).count()) === 1);
   await page.getByRole('slider', { name: /Cadrage du fond/ }).fill('30');
@@ -467,7 +498,7 @@ try {
   await rd.getByLabel('Commentaire libre').fill('mot de passe : Azerty123');
   check('Garde-fou : secret signalé dans le formulaire', (await rd.getByRole('alert').filter({ hasText: /gestionnaire de mots de passe/ }).count()) === 1);
   await rd.getByRole('button', { name: 'Créer la ressource' }).click();
-  check('Garde-fou : création refusée tant que le secret est présent', await rd.isVisible() && (await page.evaluate(() => new Promise((res) => { const rq = indexedDB.open('byakugan-v2'); rq.onsuccess = () => { const q = rq.result.transaction('resources').objectStore('resources').count(); q.onsuccess = () => res(q.result); }; }))) === 0);
+  check('Garde-fou : création refusée tant que le secret est présent', await rd.isVisible() && (await page.evaluate(() => new Promise((res) => { const rq = indexedDB.open('byakugan-v2-e2e00000-0000-4000-8000-000000000001'); rq.onsuccess = () => { const q = rq.result.transaction('resources').objectStore('resources').count(); q.onsuccess = () => res(q.result); }; }))) === 0);
   await rd.getByLabel('Commentaire libre').fill('Compte gratuit suffisant pour l’instant');
   await page.screenshot({ path: `${SHOTS}/1280-ressource-creation.png` });
   await axe(page, 'nouvelle ressource 1280');
@@ -1051,30 +1082,40 @@ try {
   check('Mini-courbes arrondies', /C/.test(c_spark), c_spark.slice(0, 40));
   await page.screenshot({ path: `${SHOTS}/1280-profil.png` });
   await axe(page, 'profil 1280');
-  // Lot C : compte et synchronisation (aucun appel serveur sans connexion ; réponses du serveur simulées)
-  check('Aucune donnée envoyée au serveur sans compte ni accord', supa.length === 0, supa.slice(0, 2).join(' | '));
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.route(/supabase\.co\/auth\/v1\/token/, (r) => r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid login credentials', code: 'invalid_credentials', msg: 'Invalid login credentials' }) }));
-  await page.goto(`${BASE}/connexion`);
-  const c_sec = page.locator('.byk-solo');
-  await page.locator('.byk-welcome').waitFor();
-  await c_sec.scrollIntoViewIfNeeded();
-  if (await c_sec.getByText('pas configurée').count()) {
-    check('Compte : installation sans configuration → message clair', true);
-  } else {
+  // Compte et synchronisation automatique (serveur simulé)
+  check('Synchronisation automatique : les données partent au compte sans action', pushed.some((o) => o.type === 'b3_tasks'), `${pushed.length} opération(s)`);
+  {
+    const cl = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'fr-FR' });
+    await cl.addInitScript(() => { try { localStorage.setItem('byk-welcomed', '1'); localStorage.setItem('byk-pro-prompted', 'e2e'); } catch { /* */ } });
+    await mockAccount(cl, { signedIn: false });
+    const lp = await cl.newPage();
+    const lerr = [];
+    lp.on('pageerror', (e) => lerr.push(e.message));
+    await lp.goto(`${BASE}/important`);
+    await lp.waitForURL(/\/connexion$/);
+    check('Sans session : toute page renvoie à la connexion', true);
+    const c_sec = lp.locator('.byk-solo');
+    await lp.locator('.byk-welcome').waitFor();
+    check('Connexion : plus de « Continuer sans compte »', (await lp.getByRole('button', { name: 'Continuer sans compte' }).count()) === 0);
     await c_sec.getByRole('textbox', { name: 'E-mail' }).fill('test@example.com');
     await c_sec.getByLabel('Mot de passe').fill('mauvais-mdp');
     await c_sec.getByRole('button', { name: 'Se connecter' }).last().click();
     await c_sec.getByText('E-mail ou mot de passe incorrect.').waitFor();
     check('Compte : erreur de connexion en français', true);
-    for (let i = errors.length - 1; i >= 0; i--) if (/status of 400/.test(errors[i])) errors.splice(i, 1); // réponse simulée volontairement
     check('Compte : bouton « Continuer avec Google »', (await c_sec.getByRole('button', { name: 'Continuer avec Google' }).count()) === 1);
     await c_sec.getByRole('radio', { name: 'Créer un compte' }).click();
     check('Compte : création de compte (mot de passe ≥ 8 caractères)', (await c_sec.getByLabel('Mot de passe').getAttribute('minlength')) === '8');
+    await c_sec.getByLabel('Mot de passe').fill('motdepasse');
+    await c_sec.getByRole('textbox', { name: 'E-mail' }).fill('nouveau@example.com');
+    await c_sec.getByRole('button', { name: 'Créer mon compte' }).click();
+    await c_sec.getByText(/lettres et des chiffres/).waitFor();
+    check('Compte : mot de passe sans chiffre refusé à la création', true);
     await c_sec.getByRole('radio', { name: 'Se connecter' }).click();
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: `${SHOTS}/1280-connexion.png` });
-    await axe(page, 'compte');
+    await lp.waitForTimeout(300);
+    await lp.screenshot({ path: `${SHOTS}/1280-connexion.png` });
+    await axe(lp, 'compte');
+    check('Connexion : aucune erreur de page', lerr.length === 0, lerr.slice(0, 2).join(' | '));
+    await cl.close();
   }
   // 3.6 : ressources financières, offre Pro, accueil
   await page.setViewportSize({ width: 412, height: 960 });
@@ -1150,6 +1191,7 @@ try {
   {
     const ctx2 = await browser.newContext({ viewport: { width: 412, height: 960 }, locale: 'fr-FR' });
     await ctx2.addInitScript(() => { try { localStorage.setItem('byk-welcomed', '1'); } catch { /* */ } });
+    await mockAccount(ctx2);
     const p2 = await ctx2.newPage();
     await p2.clock.install();
     await p2.goto(`${BASE}/`);
@@ -1178,6 +1220,7 @@ try {
   {
     const ctx3 = await browser.newContext({ viewport: { width: 412, height: 960 }, locale: 'fr-FR' });
     await ctx3.addInitScript(() => { try { localStorage.setItem('byk-pro-prompted', 'e2e'); } catch { /* */ } });
+    await mockAccount(ctx3, { signedIn: false });
     const p3 = await ctx3.newPage();
     await p3.goto(`${BASE}/`);
     await p3.waitForURL(/\/bienvenue$/);
@@ -1193,11 +1236,10 @@ try {
     await p3.waitForTimeout(300);
     await p3.screenshot({ path: `${SHOTS}/412-connexion.png` });
     await axe(p3, 'connexion');
-    await p3.getByRole('button', { name: 'Continuer sans compte' }).click();
-    await p3.locator('.byk-dayhero').waitFor();
-    await p3.reload();
-    await p3.locator('.byk-dayhero').waitFor();
-    check('Accueil : une seule fois, puis Ma journée', p3.url().endsWith('/'));
+    check('Accueil : pas de mode sans compte', (await p3.getByRole('button', { name: 'Continuer sans compte' }).count()) === 0);
+    await p3.goto(`${BASE}/`);
+    await p3.waitForURL(/\/connexion$/);
+    check('Accueil : une seule fois, puis la connexion', true);
     await ctx3.close();
   }
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -1270,16 +1312,26 @@ try {
   check('Paramètres : menu de reprise V1 retiré', (await page.getByText('Reprise de la première version').count()) === 0);
   check('Plein écran : bouton disponible', (await page.getByRole('button', { name: 'Plein écran' }).count()) >= 1);
   await axe(page, 'paramètres 3.7');
-  await page.getByRole('button', { name: 'Réinitialiser…' }).click();
-  const wdlg = page.getByRole('dialog', { name: 'Réinitialiser cet appareil ?' });
-  await wdlg.waitFor();
-  const wbtn = wdlg.getByRole('button', { name: 'Télécharger la sauvegarde puis effacer' });
-  const wOff = await wbtn.isDisabled();
-  await wdlg.getByLabel('Pour confirmer, écris EFFACER').fill('effacer');
-  check('Réinitialiser l’appareil : double confirmation (bouton actif seulement après « EFFACER »)', wOff && !(await wbtn.isDisabled()));
-  await page.waitForTimeout(500);
-  await axe(page, 'dialogue de remise à zéro');
-  await wdlg.getByRole('button', { name: 'Annuler' }).click();
+  check('Paramètres : « Réinitialiser cet appareil » retiré (données dans le compte)', (await page.getByRole('button', { name: 'Réinitialiser…' }).count()) === 0);
+  await page.goto(`${BASE}/parametres#securite`);
+  await page.getByRole('heading', { name: 'Sécurité du compte' }).waitFor();
+  check('Sécurité : double authentification proposée', (await page.getByRole('button', { name: 'Activer la double authentification' }).count()) === 1);
+  check('Sécurité : changement de mot de passe', (await page.getByRole('button', { name: 'Changer le mot de passe' }).count()) === 1);
+  check('Sécurité : déconnexion de tous les appareils', (await page.getByRole('button', { name: /tous les appareils/ }).count()) === 1);
+  check('Sécurité : prénom du profil du compte', (await page.getByLabel(/Prénom/).inputValue()) === 'Awa');
+  await page.getByRole('heading', { name: /Données personnelles et confidentialité/ }).scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'Supprimer mon compte…' }).click();
+  const ddlg = page.getByRole('dialog', { name: 'Supprimer définitivement le compte ?' });
+  await ddlg.waitFor();
+  const dbtn = ddlg.getByRole('button', { name: 'Supprimer le compte' });
+  const dOff = await dbtn.isDisabled();
+  await ddlg.getByLabel('Pour confirmer, écris SUPPRIMER').fill('SUPPRIMER');
+  check('Suppression du compte : confirmation écrite obligatoire', dOff && !(await dbtn.isDisabled()));
+  await page.waitForTimeout(400);
+  await axe(page, 'dialogue de suppression du compte');
+  await ddlg.getByRole('button', { name: 'Annuler' }).click();
+  await page.screenshot({ path: `${SHOTS}/1280-securite.png` });
+  await axe(page, 'sécurité et confidentialité');
   check('Aucune erreur console', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 } catch (e) {

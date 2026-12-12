@@ -2260,3 +2260,18 @@ button, a, [role="button"], [role="tab"], .byk-nav__row, .byk-task, .byk-tile, s
 .byk-khead__main { flex: 1 1 240px; min-width: 0; }
 .byk-kdomainhead .byk-viewhead__row { flex-wrap: wrap; }
 @media (max-width: 600px) { .byk-kdomainhead .byk-viewhead__tools { flex-basis: 100%; justify-content: flex-end; margin-left: 0; } }
+
+/* 3.11 — application à compte : ouverture, passage des données au compte, sécurité, confidentialité */
+.byk-splash { display: grid; place-content: center; justify-items: center; gap: 14px; min-height: 100dvh; }
+.byk-wipe__card { text-align: left; justify-items: stretch; }
+.byk-wipe__title { font-size: 1.9rem; margin: 0; text-align: center; }
+.byk-wipe__card p { margin: 0; line-height: 1.5; }
+.byk-secure, .byk-privacy { display: grid; gap: 12px; max-width: 640px; }
+.byk-secure__row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.byk-secure__row .byk-field { flex: 1 1 220px; }
+.byk-secure__pw { display: grid; gap: 10px; }
+.byk-secure .byk-btn, .byk-privacy .byk-btn { justify-self: start; }
+.byk-mfa { display: grid; gap: 10px; }
+.byk-mfa__qr { background: #fff; padding: 8px; border-radius: 12px; border: 1px solid var(--line); justify-self: start; }
+.byk-mfa__secret { word-break: break-all; font-size: .85rem; }
+.byk-danger { color: var(--danger, #b3261e); }

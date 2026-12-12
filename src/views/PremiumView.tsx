@@ -1,3 +1,4 @@
+import { useSync } from '../sync/controller';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Dialog, Icon, toast, type IconName } from '../ui/primitives';
@@ -13,7 +14,16 @@ export const PLANS = {
 export type PlanKey = keyof typeof PLANS;
 /** Économie de l'annuel par rapport à 12 mois : 1 − 9 900 / 14 400 ≈ 31 %. */
 export const SAVING = Math.round((1 - PLANS.annual.price / (PLANS.monthly.price * 12)) * 100);
-export const CURRENT_PLAN = { key: 'free' as const, label: 'Free', detail: 'Version pilote : toutes les fonctions sont ouvertes' };
+export const PLAN_INFO = {
+  free: { key: 'free' as const, label: 'Free', detail: 'Version pilote : toutes les fonctions sont ouvertes' },
+  pro: { key: 'pro' as const, label: 'Pro', detail: 'Offre Pro de base attribuée à ton compte' },
+};
+/** Offre du compte connecté : lue dans le profil serveur (app_metadata), que seul l'administrateur peut modifier. */
+export function useCurrentPlan() {
+  const s = useSync();
+  return PLAN_INFO[s.user?.plan ?? 'free'];
+}
+export const CURRENT_PLAN = PLAN_INFO.free;
 
 const BENEFITS: { icon: IconName; title: string; text: string }[] = [
   { icon: 'sync', title: 'Synchronisation illimitée', text: 'Téléphone, tablette et ordinateur, en direct.' },
@@ -67,6 +77,7 @@ export function PremiumOffer({ onLater, compact }: { onLater?: () => void; compa
 
 export function PremiumView() {
   const nav = useNavigate();
+  const CURRENT_PLAN = useCurrentPlan();
   return (
     <div className="byk-view">
       <header className="byk-viewhead">
@@ -98,7 +109,9 @@ export function userIsBusy(lastKey: number, now = Date.now()): boolean {
 
 export function PremiumPrompt() {
   const [open, setOpen] = useState(false);
+  const plan = useCurrentPlan();
   useEffect(() => {
+    if (plan.key === 'pro') return; // déjà Pro : rien à proposer
     let seen = true;
     try { seen = !!localStorage.getItem(SEEN_KEY); } catch { /* stockage indisponible : on ne dérange pas */ }
     if (seen) return;
@@ -115,7 +128,7 @@ export function PremiumPrompt() {
     };
     t = window.setTimeout(tryOpen, PROMPT_DELAY);
     return () => { clearTimeout(t); window.removeEventListener('keydown', onKey, true); window.removeEventListener('input', onKey, true); };
-  }, []);
+  }, [plan.key]);
   if (!open) return null;
   return <Dialog title="Découvre B.I.KUGAN Pro" onClose={() => setOpen(false)}><PremiumOffer compact onLater={() => setOpen(false)} /></Dialog>;
 }

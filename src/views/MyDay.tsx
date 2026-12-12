@@ -162,7 +162,7 @@ function DayHero({ hour, open, done, reported, next, onSuggest }: { hour: number
   const R = 30, C = 2 * Math.PI * R;
   const settings = useSettings();
   const account = useSync();
-  const hello = greeting(hour, greetName(settings, account.user?.name));
+  const hello = greeting(hour, greetName(settings, account.user));
   return (
     <section className="byk-dayhero" aria-label="Résumé de la journée">
       <Scenery className="byk-dayhero__scene" />

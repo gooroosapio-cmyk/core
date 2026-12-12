@@ -153,13 +153,6 @@ export async function openProfileDb(uid: string | null) {
   return db;
 }
 
-/** Base du mode invité de cet appareil (lecture seule ici : sert à proposer une copie explicite vers le compte). */
-export async function guestDb(): Promise<BykDB | null> {
-  if (!dbOwner) return null;
-  const name = profileDbName(null, storedOwner());
-  return (await Dexie.exists(name)) ? new BykDB(name) : null;
-}
-
 /** Tests uniquement : base isolée. */
 export function useTestDb(name: string) {
   db = new BykDB(name);

@@ -1337,7 +1337,7 @@ try {
   let lo_dl = false;
   page.once('download', () => { lo_dl = true; });
   await page.evaluate(() => localStorage.setItem('byk-e2e-out', '1')); // la session simulée n'est plus réinjectée
-  await page.getByRole('button', { name: 'Se déconnecter' }).click();
+  await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click();
   await page.waitForURL(/\/connexion$/, { timeout: 20000 });
   check('Déconnexion : retour direct à la connexion, sans téléchargement', !lo_dl && (await page.getByRole('dialog').count()) === 0);
   check('Déconnexion : copie locale du compte retirée', !(await page.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === 'byakugan-v2-e2e00000-0000-4000-8000-000000000001'))));

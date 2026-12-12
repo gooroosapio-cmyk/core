@@ -1,5 +1,11 @@
 # Fonctionnalités, limites et suite
 
+## v3.9.1
+
+- Tableau de bord : retour à la présentation de la 3.8 (Indicateurs, Argent, Raccourcis), sans le bloc « Synthèse des abonnements » ajouté en 3.9. La synthèse des abonnements reste la carte Abonnements et le graphique par catégorie.
+- « Taux de conversion » : bouton dans l'en-tête des Ressources matérielles.
+- Correctif : la carte Abonnements affichait « 12 000 FCFA » en omettant un abonnement en dollars dès qu'une échéance approchait. Sans taux pour chaque devise, les montants sont maintenant affichés séparément (« 12 000 FCFA · 10,00 $US »).
+
 ## v3.9.0
 
 - Connexion : retour systématique sur Ma journée. Si cet appareil était déjà relié à ce compte (puis vidé à la déconnexion), la synchronisation reprend avec les mêmes choix ; sinon un bandeau discret propose de relier l'appareil.

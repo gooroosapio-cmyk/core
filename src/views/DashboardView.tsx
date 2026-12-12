@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { CostPanel, RatesDialog } from '../ui/ResourceParts';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useDays, useLists, useSettings, useTasks, useToday } from '../data/hooks';
 import { useGoals, useMeasures } from '../data/useGoals';
 import { useKnowledge } from '../data/useAtlas';
@@ -43,9 +42,6 @@ export function DashboardView() {
   const habits = useHabits(), trackLogs = useTrackLogs();
   const finAccounts = useFinAccounts(), finBalances = useFinBalances(), finItems = useFinItems(), debtors = useDebtors();
   const vault = useVault();
-  const [rates, setRates] = useState(false);
-  const { hash } = useLocation();
-  useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }); }, [hash]);
   const extra = useMemo(() => {
     const live = new Set(lists.filter((l) => !l.archived).map((l) => l.id));
     const items = trackItems(habits, tasks, live, today);
@@ -104,9 +100,10 @@ export function DashboardView() {
 
   const money = (() => {
     const c = d.cost;
-    if (c.converted) return { main: fmtMoney(c.converted.monthly, MAIN_CURRENCY), note: c.converted.missing.length ? `hors ${c.converted.missing.join(', ')} (taux manquant)` : 'converti avec tes taux saisis' };
+    // Un total converti n'est affiché que si toutes les devises ont un taux ; sinon chaque devise reste séparée (jamais additionnée).
+    if (c.converted && !c.converted.missing.length) return { main: fmtMoney(c.converted.monthly, MAIN_CURRENCY), note: 'converti avec tes taux saisis' };
     if (!c.monthlyByCurrency.length) return { main: '—', note: c.activeCount ? 'prix à compléter' : 'aucun abonnement actif' };
-    return { main: c.monthlyByCurrency.map((m) => fmtMoney(m.amount, m.currency)).join(' · '), note: `${c.activeCount} actif${c.activeCount > 1 ? 's' : ''}` };
+    return { main: c.monthlyByCurrency.map((m) => fmtMoney(m.amount, m.currency)).join(' · '), note: c.converted?.missing.length ? `devises non additionnées (taux manquant : ${c.converted.missing.join(', ')})` : `${c.activeCount} actif${c.activeCount > 1 ? 's' : ''}` };
   })();
   const trend = d.last7 - d.prev7;
   const maxDay = Math.max(1, ...d.series.map((x) => x.n));
@@ -142,7 +139,7 @@ export function DashboardView() {
           <section aria-labelledby="dash-money" className="byk-dash__sec">
             <h2 id="dash-money" className="byk-dash__label">Argent</h2>
             <ul className="byk-kpis byk-kpis--two">
-              <Kpi icon="wallet" tone="lin" label="Abonnements" value={money.main} sub={`par mois · ${d.renewals.length ? `${d.renewals.length} échéance${d.renewals.length > 1 ? 's' : ''} sous 7 j` : money.note}`} small onClick={() => nav('/tableau-de-bord#abonnements')} />
+              <Kpi icon="wallet" tone="lin" label="Abonnements" value={money.main} sub={`par mois · ${d.renewals.length ? `${d.renewals.length} échéance${d.renewals.length > 1 ? 's' : ''} sous 7 j` : money.note}`} small onClick={() => { sessionStorage.setItem('byk-res-tab', 'subscription'); nav('/ressources/materielles'); }} />
               <Kpi icon="bank" tone="ciel" label="Patrimoine estimé" value={extra.net[0] ? fmtMoney(extra.net[0].amount, extra.net[0].currency) : '—'} sub={extra.net.length > 1 ? `+ ${extra.net.length - 1} autre${extra.net.length > 2 ? 's' : ''} devise${extra.net.length > 2 ? 's' : ''} (non additionnées)` : extra.net.length ? 'comptes, biens, créances − dettes' : 'ajoute tes comptes'} small onClick={() => nav('/ressources/finances')} />
             </ul>
           </section>
@@ -154,11 +151,6 @@ export function DashboardView() {
             </ul>
           </section>
         </div>
-
-        <section id="abonnements" tabIndex={-1} className="byk-dash__sec byk-dash__subs">
-          <CostPanel resources={resources} onRates={() => setRates(true)} />
-        </section>
-        {rates && <RatesDialog currencies={[...new Set(resources.filter((r) => r.sub).map((r) => r.sub!.currency))]} onClose={() => setRates(false)} />}
 
         <Flourish />
 
@@ -198,7 +190,7 @@ export function DashboardView() {
 
           <Card title="Abonnements" brush="lin" hint="par catégorie, en FCFA / mois">
             {d.cost.byCategory.length ? (
-              <HBars rows={d.cost.byCategory.slice(0, 6).map((c) => ({ id: c.category, label: c.category, n: c.monthly }))} money onOpen={() => nav('/ressources/materielles')} />
+              <HBars rows={d.cost.byCategory.slice(0, 6).map((c) => ({ id: c.category, label: c.category, n: c.monthly }))} money onOpen={() => { sessionStorage.setItem('byk-res-tab', 'subscription'); nav('/ressources/materielles'); }} />
             ) : <Empty>{d.cost.activeCount ? 'Ajoute un taux de change pour convertir les autres devises.' : 'Aucun abonnement actif.'}</Empty>}
             {d.cost.converted && d.cost.converted.missing.length > 0 && <p className="byk-hint">Non convertis faute de taux : {d.cost.converted.missing.join(', ')}.</p>}
           </Card>

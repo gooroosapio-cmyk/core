@@ -1,14 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import { db } from '../data/db';
 import { useSettings, useToday } from '../data/hooks';
 import * as R from '../data/resources';
 import type { Resource, SubDecision, Task } from '../data/types';
-import { longDay, relDay } from '../domain/dates';
+import { longDay } from '../domain/dates';
 import { parseNumber } from '../domain/goals';
 import {
-  costSummary, CURRENCIES, currencyName, DECISION_LABEL, fmtMoney, initials, MAIN_CURRENCY, paidSince, rateFor, upcomingRenewals, upcomingText, type Money,
+  CURRENCIES, currencyName, DECISION_LABEL, fmtMoney, initials, MAIN_CURRENCY, rateFor,
 } from '../domain/resources';
 import { isLive, normalize } from '../domain/views';
 import { useObjectUrl } from './Markdown';
@@ -27,76 +26,6 @@ export function ResourceLogo({ r, size = 40 }: { r: Pick<Resource, 'logoId' | 'i
 
 export function Stars({ score, label }: { score: number; label?: string }) {
   return <span className="byk-stars" role="img" aria-label={label ?? `${score} sur 5`}>{[1, 2, 3, 4, 5].map((i) => <span key={i} className={i <= score ? 'is-on' : ''}>★</span>)}</span>;
-}
-
-const moneyList = (xs: Money[]) => xs.map((x) => fmtMoney(x.amount, x.currency)).join(' + ');
-
-/** Synthèse des coûts : estimations normalisées, distinctes des prélèvements confirmés ; devises jamais mélangées sans taux. */
-export function CostPanel({ resources, onRates }: { resources: Resource[]; onRates: () => void }) {
-  const { rates } = useSettings();
-  const today = useToday();
-  const nav = useNavigate();
-  const sum = useMemo(() => costSummary(resources, rates), [resources, rates]);
-  const upcoming = useMemo(() => upcomingRenewals(resources, today, 30), [resources, today]);
-  const paid = useMemo(() => paidSince(resources, `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`), [resources, today]);
-  const maxCat = Math.max(1, ...sum.byCategory.map((c) => c.monthly));
-  const conv = sum.converted;
-  const noSubs = !sum.activeCount && !sum.trialCount && !sum.suspendedCount;
-
-  return (
-    <section className="byk-sheet byk-cost" aria-labelledby="cost-h">
-      <div className="byk-sheet__head">
-        <h2 id="cost-h" className="byk-hand byk-sheet__title">Synthèse des abonnements</h2>
-        <button type="button" className="byk-btn byk-btn--ghost" onClick={onRates}><Icon name="sync" size={18} />Taux de conversion</button>
-      </div>
-      {noSubs ? <p className="byk-muted">Aucun abonnement suivi pour l'instant.</p> : (<>
-        <div className="byk-gvalues">
-          <div><span className="byk-gvalues__label">Coût mensuel estimé</span>
-            <span className="byk-gvalues__num">{sum.monthlyByCurrency.length ? moneyList(sum.monthlyByCurrency) : fmtMoney(0, MAIN_CURRENCY)}</span></div>
-          <div><span className="byk-gvalues__label">Coût annuel estimé</span>
-            <span className="byk-gvalues__num byk-gvalues__num--sm">{sum.annualByCurrency.length ? moneyList(sum.annualByCurrency) : fmtMoney(0, MAIN_CURRENCY)}</span></div>
-          <div><span className="byk-gvalues__label">Abonnements actifs</span><span className="byk-gvalues__num byk-gvalues__num--sm">{sum.activeCount}</span></div>
-        </div>
-        {conv && (
-          <p className="byk-hint">
-            {conv.missing.length
-              ? <>Plusieurs devises : les montants ne sont pas additionnés. Saisis un taux pour {conv.missing.map(currencyName).join(', ')} afin d'obtenir un total en FCFA.</>
-              : <>Total converti : <strong>{fmtMoney(conv.monthly, MAIN_CURRENCY)} par mois</strong> · {fmtMoney(conv.annual, MAIN_CURRENCY)} par an, avec {conv.rates.map((r) => `1 ${r.currency} = ${fmtMoney(r.rate, MAIN_CURRENCY)} (taux saisi le ${longDay(r.date).toLowerCase()})`).join(', ')}. Taux non actualisé automatiquement.</>}
-          </p>
-        )}
-        <p className="byk-muted byk-cost__notes">
-          Estimations normalisées (annuel ÷ 12, hebdomadaire × 52 ÷ 12…), hors essais, suspendus, expirés et résiliés.
-          {sum.trialCount > 0 && <> Essais en cours : {sum.trialCount}{sum.trialMonthlyByCurrency.length ? `, soit ${moneyList(sum.trialMonthlyByCurrency)} par mois s'ils sont conservés` : ''}.</>}
-          {sum.suspendedCount > 0 && <> Suspendus : {sum.suspendedCount}.</>}
-          {sum.noPrice > 0 && <> Sans prix renseigné : {sum.noPrice}.</>}
-        </p>
-        <p className="byk-muted">Prélèvements confirmés sur 12 mois : {paid.length ? moneyList(paid) : 'aucun'} (montants réels saisis lors des renouvellements).</p>
-
-        {sum.byCategory.length > 0 && (
-          <div className="byk-catbars">
-            <h3 className="byk-field__label">Répartition mensuelle par catégorie{conv ? ' (en FCFA, devises converties)' : ''}</h3>
-            <ul className="byk-plain">{sum.byCategory.map((c) => (
-              <li key={c.category} className="byk-catbar">
-                <span className="byk-catbar__label">{c.category} <span className="byk-muted">· {c.count}</span></span>
-                <span className="byk-catbar__track" aria-hidden="true"><span className="byk-catbar__fill" style={{ width: `${(c.monthly / maxCat) * 100}%` }} /></span>
-                <span className="byk-catbar__value">{fmtMoney(c.monthly, MAIN_CURRENCY)}</span>
-              </li>
-            ))}</ul>
-          </div>
-        )}
-        <h3 className="byk-field__label">Prochains renouvellements (30 jours)</h3>
-        {upcoming.length ? (
-          <ul className="byk-plain">{upcoming.map((u) => (
-            <li key={u.resource.id} className={`byk-renew ${u.days < 0 ? 'is-late' : ''}`}>
-              <ResourceLogo r={u.resource} size={28} />
-              <button type="button" className="byk-link" onClick={() => nav(`/ressources/${u.resource.id}`)}>{u.resource.name}</button>
-              <span className="byk-muted">{upcomingText(u)} · {relDay(u.date, today).toLowerCase()}{u.resource.sub!.price !== null && u.kind !== 'end' ? ` · ${fmtMoney(u.resource.sub!.price, u.resource.sub!.currency)}` : ''}</span>
-            </li>
-          ))}</ul>
-        ) : <p className="byk-muted">Aucun dans les 30 prochains jours.</p>}
-      </>)}
-    </section>
-  );
 }
 
 /** Taux saisis à la main, datés ; jamais présentés comme des taux en temps réel. */

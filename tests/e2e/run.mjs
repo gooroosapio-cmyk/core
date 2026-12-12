@@ -472,12 +472,17 @@ try {
   await rd.getByLabel('Prochain renouvellement').fill(iso(200));
   await rd.getByRole('button', { name: 'Créer la ressource' }).click();
   await page.waitForURL(/\/ressources\/(?!materielles$|finances$)[^/]+$/);
-  await page.goto(`${BASE}/tableau-de-bord#abonnements`);
-  const cost = page.locator('.byk-cost');
-  await cost.waitFor();
-  const costText = (await cost.textContent()).replace(/\s/g, ' ');
-  check('Test G : coûts normalisés par devise, sans addition FCFA + USD', /12 000 FCFA \+ 10,00 \$US/.test(costText) && /ne sont pas additionnés/.test(costText), costText.slice(0, 160));
-  await cost.getByRole('button', { name: 'Taux de conversion' }).click();
+  const subsKpi = async () => {
+    await page.goto(`${BASE}/tableau-de-bord`);
+    const k = page.locator('.byk-kpi').filter({ hasText: 'Abonnements' });
+    await k.waitFor();
+    return (await k.textContent()).replace(/\s/g, ' ');
+  };
+  const k1 = await subsKpi();
+  check('Test G : FCFA et USD jamais additionnés sans taux (tableau de bord)', !/18 000/.test(k1) && /12 000 FCFA · 10,00 \$US/.test(k1), k1);
+  check('Tableau de bord : pas de bloc de synthèse ajouté (version 3.8 conservée)', (await page.locator('.byk-cost').count()) === 0 && (await page.locator('.byk-kpi').count()) === 10, String(await page.locator('.byk-kpi').count()));
+  await page.goto(`${BASE}/ressources/materielles`);
+  await page.getByRole('button', { name: 'Taux de conversion' }).click();
   const rdlg = page.getByRole('dialog', { name: 'Taux de conversion' });
   await rdlg.getByRole('combobox', { name: 'Devise' }).selectOption('USD');
   await rdlg.getByLabel(/1 USD = … FCFA/).fill('600');
@@ -485,10 +490,11 @@ try {
   await rdlg.getByText(/1 USD = 600 FCFA/).waitFor();
   await axe(page, 'taux de conversion');
   await rdlg.getByRole('button', { name: 'Fermer', exact: true }).last().click();
-  await cost.getByText(/Total converti : 18\s000 FCFA par mois/).waitFor({ timeout: 3000 }).then(() => check('Test G : total converti avec un taux daté (non présenté comme temps réel)', true), () => check('Test G : total converti avec un taux daté (non présenté comme temps réel)', false));
-  check('Synthèse : prochains renouvellements et répartition par catégorie', (await cost.getByText('Assistant IA').count()) >= 1 && (await cost.locator('.byk-catbar').count()) === 2);
+  await subsKpi();
+  await page.locator('.byk-kpi').filter({ hasText: 'Abonnements' }).filter({ hasText: /18\s000\sFCFA/ }).waitFor({ timeout: 5000 }).catch(() => {});
+  const k2 = (await page.locator('.byk-kpi').filter({ hasText: 'Abonnements' }).textContent()).replace(/\s/g, ' ');
+  check('Test G : total converti avec un taux saisi (non présenté comme temps réel)', /18 000 FCFA/.test(k2) && !/\$US/.test(k2), k2);
   await page.evaluate(() => document.querySelectorAll('.byk-toast button[aria-label="Fermer le message"]').forEach((b) => b.click()));
-  await axe(page, 'synthèse des abonnements (tableau de bord)');
   await page.goto(`${BASE}/ressources/materielles`);
   await page.locator('.byk-rcard__main').first().waitFor();
   await page.screenshot({ path: `${SHOTS}/1280-ressources.png`, fullPage: false });

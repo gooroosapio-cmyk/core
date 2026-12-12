@@ -2103,5 +2103,4 @@ li:nth-child(4n+4) > .byk-kpi, li:nth-child(4n+4) > .byk-pkpi, li:nth-child(4n+4
 .byk-resrep__head { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 4px 0 2px; }
 .byk-back { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; margin-bottom: 2px; }
 .byk-center { text-align: center; }
-.byk-dash__subs { margin-top: 18px; }
 @media (max-width: 640px) { .byk-reshub { grid-template-columns: 1fr; } .byk-reshub__big { min-height: 0; } .byk-resrep__cols { grid-template-columns: 1fr; } }

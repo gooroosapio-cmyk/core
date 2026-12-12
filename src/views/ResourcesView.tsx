@@ -10,7 +10,7 @@ import { EmptyState, Icon } from '../ui/primitives';
 import { useDebtors, useFinAccounts, useFinBalances, useFinItems } from '../data/finance';
 import { pointDates, wealthAt } from '../domain/finance';
 import { ResourceDialog } from '../ui/ResourceDialog';
-import { CategoriesDialog, ResourceLogo, Stars } from '../ui/ResourceParts';
+import { CategoriesDialog, RatesDialog, ResourceLogo, Stars } from '../ui/ResourceParts';
 
 type Tab = 'all' | ResourceKind | 'archived';
 const TABS: { key: Tab; label: string }[] = [
@@ -27,7 +27,7 @@ export function MaterialResourcesView() {
   const [tab, setTab] = useState<Tab>(() => { const t = sessionStorage.getItem('byk-res-tab') as Tab | null; return t && TABS.some((x) => x.key === t) ? t : 'all'; });
   const [cat, setCat] = useState('');
   const [q, setQ] = useState('');
-  const [dialog, setDialog] = useState<null | 'new' | 'cats'>(null);
+  const [dialog, setDialog] = useState<null | 'new' | 'cats' | 'rates'>(null);
   const choose = (t: Tab) => { setTab(t); sessionStorage.setItem('byk-res-tab', t); };
   const live = resources.filter((r) => !r.archived);
   const count = (t: Tab) => (t === 'archived' ? resources.filter((r) => r.archived).length : t === 'all' ? live.length : live.filter((r) => r.kind === t).length);
@@ -48,7 +48,10 @@ export function MaterialResourcesView() {
             <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Ressources matérielles</span></h1>
             <p className="byk-viewhead__date">Outils, comptes et abonnements · {live.length} ressource{live.length > 1 ? 's' : ''}</p>
           </div>
-          <div className="byk-viewhead__tools"><button type="button" className="byk-btn byk-btn--ghost" onClick={() => setDialog('cats')}><Icon name="layers" size={18} />Catégories</button></div>
+          <div className="byk-viewhead__tools">
+            {resources.some((r) => r.sub) && <button type="button" className="byk-btn byk-btn--ghost" onClick={() => setDialog('rates')}><Icon name="sync" size={18} />Taux de conversion</button>}
+            <button type="button" className="byk-btn byk-btn--ghost" onClick={() => setDialog('cats')}><Icon name="layers" size={18} />Catégories</button>
+          </div>
         </div>
       </header>
       <div className="byk-page">
@@ -76,10 +79,10 @@ export function MaterialResourcesView() {
         <ul className="byk-plain byk-rlist">
           {shown.map((r) => <ResourceCard key={r.id} r={r} today={today} soonText={soon.get(r.id) ? upcomingText(soon.get(r.id)!) : null} onOpen={() => nav(`/ressources/${r.id}`)} />)}
         </ul>
-        {live.some((r) => r.kind === 'subscription') && <p className="byk-hint byk-center">Coût mensuel, annuel et taux de conversion : <button type="button" className="byk-link" onClick={() => nav('/tableau-de-bord#abonnements')}>synthèse sur le tableau de bord</button>.</p>}
       </div>
       <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => setDialog('new')}><Icon name="plus" size={20} />Nouvelle ressource</button></div>
       {dialog === 'new' && <ResourceDialog initialKind={tab === 'account' || tab === 'subscription' || tab === 'tool' ? tab : 'tool'} onClose={() => setDialog(null)} onSaved={(r) => nav(`/ressources/${r.id}`)} />}
+      {dialog === 'rates' && <RatesDialog currencies={[...new Set(resources.filter((r) => r.sub).map((r) => r.sub!.currency))]} onClose={() => setDialog(null)} />}
       {dialog === 'cats' && <CategoriesDialog resources={resources} onClose={() => setDialog(null)} />}
     </div>
   );

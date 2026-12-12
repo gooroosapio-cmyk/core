@@ -7,8 +7,6 @@ import { useFullscreen } from '../ui/fullscreen';
 import { useSettings } from '../data/hooks';
 import type { AccentKey, ColorMode, ThemeKey, ToneMode } from '../data/types';
 import { DARK_THEMES, LIGHT_THEMES, effectiveTheme, themeChoice } from '../domain/theme';
-import { db } from '../data/db';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { Dialog, Icon, toast } from '../ui/primitives';
 import { PrivacyPanel, SecurityPanel, SyncPanel } from '../ui/SyncPanel';
 import { greetName } from '../domain/greeting';
@@ -53,42 +51,6 @@ function StylePick({ title, keys, value, onPick }: { title: string; keys: ThemeK
   );
 }
 
-/** Déconnexion hermétique : les données du compte quittent cet appareil (voir sync/controller.signOut). */
-function LogoutDialog({ onClose }: { onClose: () => void }) {
-  const sync = S.useSync();
-  const vaultCount = useLiveQuery(() => db.vault.count(), []) ?? 0;
-  const local = [!sync.enabled && 'toutes tes données (appareil non relié au compte)', sync.enabled && vaultCount > 0 && `le Coffre (${vaultCount} document${vaultCount > 1 ? 's' : ''}, jamais synchronisé)`, sync.enabled && !sync.includePersonal && 'le Profil', sync.enabled && !sync.includeFinance && 'les ressources financières'].filter(Boolean) as string[];
-  const [backup, setBackup] = useState(local.length > 0);
-  const [busy, setBusy] = useState(false);
-  const [stuck, setStuck] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const go = async (force = false) => {
-    setBusy(true);
-    try {
-      if ((backup || force) && !saved) { await exportJson({ vault: true }); setSaved(true); }
-      await S.signOut({ force });
-      window.location.replace('/connexion');
-    } catch (e) {
-      if ((e as Error).message === 'UNSYNCED') setStuck(true); else toast((e as Error).message);
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog title="Se déconnecter ?" onClose={onClose} footer={<>
-      <button type="button" className="byk-btn" onClick={onClose}>Annuler</button>
-      {stuck
-        ? <button type="button" className="byk-btn byk-btn--logout" disabled={busy} onClick={() => void go(true)}>Télécharger la sauvegarde et se déconnecter</button>
-        : <button type="button" className="byk-btn byk-btn--logout" disabled={busy} onClick={() => void go()}>{busy ? 'Envoi des dernières modifications…' : 'Se déconnecter'}</button>}
-    </>}>
-      <p>Tes données restent dans ton compte <strong>{sync.user?.email}</strong> et reviendront à ta prochaine connexion. Cet appareil n’en garde aucune copie : la personne qui se connecte ensuite ne voit que ses propres données.</p>
-      <p className="byk-muted">Les dernières modifications sont d’abord envoyées à ton compte.</p>
-      {local.length > 0 && <p className="byk-muted">Non enregistré dans ton compte : {local.join(', ')}. Télécharge une sauvegarde pour le garder.</p>}
-      <label className="byk-switch"><input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} /> Télécharger une sauvegarde complète avant (coffre compris, à garder en lieu sûr)</label>
-      {stuck && <p className="byk-auth__err" role="alert">Certaines modifications n’ont pas pu être envoyées (hors ligne ?). Réessaie quand le réseau revient, ou télécharge une sauvegarde puis déconnecte-toi.</p>}
-      {stuck && <button type="button" className="byk-btn" disabled={busy} onClick={() => { setStuck(false); void go(); }}><Icon name="sync" size={18} />Réessayer l’envoi</button>}
-    </Dialog>
-  );
-}
 const TONE_MODES: { key: ToneMode; label: string }[] = [{ key: 'auto', label: 'Selon le thème' }, { key: 'soft', label: 'Douces' }, { key: 'vivid', label: 'Vives' }];
 const TONE_DOTS = ['lavande', 'sauge', 'lin', 'ciel', 'rose', 'graphite'];
 
@@ -138,10 +100,9 @@ export function SettingsView() {
     try { setPending(parseBackup(await f.text())); } catch (e) { toast(`Fichier refusé : ${(e as Error).message}`); }
   };
   const doRestore = async () => {
-    await exportJson(); // filet de sécurité : l'état actuel est téléchargé avant tout remplacement
     await restoreBackup(pending!);
     setPending(null);
-    toast('Sauvegarde restaurée. Une copie de l’état précédent a été téléchargée.');
+    toast('Sauvegarde restaurée.');
   };
   const doWipe = async () => {
     try {
@@ -280,7 +241,7 @@ export function SettingsView() {
           <p className="byk-hint">{sync.configured ? 'Tes données sont enregistrées dans ton compte. Tu peux en télécharger une copie à tout moment, dans le format de ton choix.' : 'Sauvegarde complète de cet appareil (à conserver en lieu sûr).'}</p>
           <div className="byk-set__actions">
             <button type="button" className="byk-btn byk-btn--accent" onClick={() => void exportJson()}><Icon name="download" size={20} />Sauvegarde complète (JSON)</button>
-            <button type="button" className="byk-btn" onClick={() => { if (confirm('Inclure le coffre (pièces d’identité, papiers) dans ce fichier ? Il contiendra des documents sensibles en clair : garde-le en lieu sûr.')) void exportJson({ vault: true }); }}><Icon name="vault" size={20} />Sauvegarde avec le coffre…</button>
+            <button type="button" className="byk-btn" onClick={() => void exportJson({ vault: true })}><Icon name="vault" size={20} />Sauvegarde avec le coffre</button>
             <button type="button" className="byk-btn" onClick={() => void exportCsv()}><Icon name="download" size={20} />Tâches (CSV tableur)</button>
             <button type="button" className="byk-btn" onClick={() => fileRef.current?.click()}><Icon name="upload" size={20} />Restaurer une sauvegarde…</button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void onFile(f); }} />
@@ -304,13 +265,12 @@ export function SettingsView() {
 
         {sync.user && (
           <div className="byk-logout">
-            <button type="button" className="byk-btn byk-btn--logout" onClick={() => setOut(true)}><Icon name="logout" size={18} />Se déconnecter</button>
+            <button type="button" className="byk-btn byk-btn--logout" disabled={out} onClick={() => { setOut(true); void S.signOut().finally(() => window.location.replace('/connexion')); }}><Icon name="logout" size={18} />{out ? 'Déconnexion…' : 'Se déconnecter'}</button>
             <small className="byk-muted">{sync.user.email}</small>
           </div>
         )}
       </div>
 
-      {out && <LogoutDialog onClose={() => setOut(false)} />}
       {wipe && (
         <Dialog title="Réinitialiser cet appareil ?" onClose={() => setWipe(null)} footer={<>
           <button type="button" className="byk-btn" onClick={() => setWipe(null)}>Annuler</button>
@@ -325,12 +285,11 @@ export function SettingsView() {
       {pending && (
         <Dialog title="Remplacer les données ?" onClose={() => setPending(null)} footer={<>
           <button type="button" className="byk-btn" onClick={() => setPending(null)}>Annuler</button>
-          <button type="button" className="byk-btn byk-btn--danger" onClick={() => void doRestore()}>Exporter l'état actuel puis restaurer</button>
+          <button type="button" className="byk-btn byk-btn--danger" onClick={() => void doRestore()}>Remplacer par la sauvegarde</button>
         </>}>
           <p><strong>Attention :</strong> la restauration remplace toutes les données actuelles {sync.user ? <>de ton compte <strong>{sync.user.email}</strong> (sur le serveur aussi, à la prochaine synchronisation)</> : 'de cet appareil'} par celles du fichier.</p>
           <p className="byk-muted">Fichier du {new Date(pending.exportedAt).toLocaleString('fr-FR')} (version {pending.version}) : {pending.data.tasks.length} tâche(s), {pending.data.lists.length} liste(s), {pending.data.notes.length} note(s).</p>
           <p className="byk-muted">{pending.data.vault ? 'Le fichier contient un coffre : il remplacera le coffre actuel.' : 'Le coffre actuel est conservé (le fichier n’en contient pas).'}</p>
-          <p className="byk-muted">Une copie de l'état actuel sera d'abord téléchargée.</p>
         </Dialog>
       )}
     </div>

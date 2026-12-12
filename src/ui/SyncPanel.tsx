@@ -147,7 +147,7 @@ export function SecurityPanel() {
       {everywhere && (
         <Dialog title="Se déconnecter partout ?" onClose={() => setEverywhere(false)} footer={<>
           <button type="button" className="byk-btn" onClick={() => setEverywhere(false)}>Annuler</button>
-          <button type="button" className="byk-btn byk-btn--logout" disabled={busy} onClick={() => { setBusy(true); void S.signOut({ everywhere: true }).then(() => window.location.replace('/connexion')).catch((e) => { setErr((e as Error).message === 'UNSYNCED' ? 'Des modifications n’ont pas pu partir : réessaie quand le réseau revient.' : (e as Error).message); setBusy(false); setEverywhere(false); }); }}>Se déconnecter partout</button>
+          <button type="button" className="byk-btn byk-btn--logout" disabled={busy} onClick={() => { setBusy(true); void S.signOut({ everywhere: true }).then(() => window.location.replace('/connexion')).catch((e) => { setErr((e as Error).message); setBusy(false); setEverywhere(false); }); }}>Se déconnecter partout</button>
         </>}>
           <p>Toutes les sessions de ton compte sont fermées, y compris celle-ci. Tes données restent dans ton compte.</p>
         </Dialog>
@@ -170,20 +170,23 @@ export function PrivacyPanel() {
       <label className="byk-switch"><input type="checkbox" checked={s.includePersonal} onChange={(e) => void S.setIncludePersonal(e.target.checked)} /> Enregistrer aussi mes données de santé du Profil (poids, sommeil, budget…)</label>
       <label className="byk-switch"><input type="checkbox" checked={s.includeFinance} onChange={(e) => void S.setIncludeFinance(e.target.checked)} /> Enregistrer aussi mes ressources financières (comptes, bilan, débiteurs, dépenses)</label>
       {(!s.includePersonal || !s.includeFinance) && <p className="byk-hint">Ce qui n’est pas coché n’est pas envoyé : il reste sur cet appareil et disparaît à la déconnexion.</p>}
-      <p className="byk-hint">Le Coffre (pièces d’identité, documents) n’est jamais envoyé au serveur : garde-le avec une sauvegarde JSON « Coffre compris ».</p>
+      <p className="byk-hint">Le Coffre (pièces d’identité, documents) reste sur cet appareil et n’est pas envoyé au serveur.</p>
       <div className="byk-row">
         <button type="button" className="byk-btn" onClick={() => void exportJson({ vault: true })}><Icon name="download" size={16} />Télécharger toutes mes données (JSON)</button>
       </div>
       <h3 className="byk-set__sub byk-danger"><Icon name="warning" size={16} /> Supprimer mon compte</h3>
-      <p className="byk-hint">Suppression définitive du compte, de toutes ses données sur le serveur et de ses pièces jointes. Pense à télécharger tes données avant.</p>
-      <button type="button" className="byk-btn byk-btn--logout" onClick={() => setDel(true)}>Supprimer mon compte…</button>
+      {s.user.demo
+        ? <p className="byk-hint">Compte de présentation : ses données de démonstration sont protégées, il ne peut pas être supprimé depuis l’application.</p>
+        : <>
+          <p className="byk-hint">Suppression définitive du compte, de toutes ses données sur le serveur et de ses pièces jointes.</p>
+          <button type="button" className="byk-btn byk-btn--logout" onClick={() => setDel(true)}>Supprimer mon compte…</button>
+        </>}
       {del && (
         <Dialog title="Supprimer définitivement le compte ?" onClose={() => setDel(false)} footer={<>
           <button type="button" className="byk-btn" onClick={() => setDel(false)}>Annuler</button>
           <button type="button" className="byk-btn byk-btn--logout" disabled={busy || typed !== 'SUPPRIMER'} onClick={() => { setBusy(true); setErr(''); void S.deleteAccount().then(() => window.location.replace('/bienvenue')).catch((e) => { setErr((e as Error).message); setBusy(false); }); }}>Supprimer le compte</button>
         </>}>
           <p>Le compte <strong>{s.user.email}</strong>, toutes ses données et ses pièces jointes seront effacés du serveur. <strong>Action irréversible.</strong></p>
-          <button type="button" className="byk-btn" onClick={() => void exportJson({ vault: true })}><Icon name="download" size={16} />Télécharger mes données d’abord</button>
           <label className="byk-field"><span>Pour confirmer, écris SUPPRIMER</span><input className="byk-input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" /></label>
           {err && <p className="byk-auth__err" role="alert">{err}</p>}
         </Dialog>
@@ -206,7 +209,7 @@ export function MfaLogin() {
       <label className="byk-pill"><span className="byk-pill__label">Code</span><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" required value={code} onChange={(e) => setCode(e.target.value)} placeholder="123 456" autoFocus />
         <button type="submit" className="byk-pill__go" aria-label="Vérifier" disabled={busy}><Icon name="arrow-right" size={18} /></button></label>
       {err && <p className="byk-auth__err" role="alert">{err}</p>}
-      <button type="button" className="byk-login__link" onClick={() => void S.signOut({ force: true }).then(() => window.location.replace('/connexion'))}>Utiliser un autre compte</button>
+      <button type="button" className="byk-login__link" onClick={() => void S.signOut().then(() => window.location.replace('/connexion'))}>Utiliser un autre compte</button>
     </form>
   );
 }

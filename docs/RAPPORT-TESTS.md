@@ -1,8 +1,11 @@
-# Rapport de tests — v3.11.0 (version pilote)
+# Rapport de tests — v3.11.1 (version pilote)
 
 ## Tests de bout en bout : 258/258 réussis (3.11.0)
 
 Le serveur Supabase est simulé : session de test, lecture vide, envois acceptés, temps réel factice. Aucun appel au vrai serveur.
+
+### 3.11.1
+- Déconnexion : retour direct à la connexion, sans dialogue ni téléchargement ; copie locale du compte retirée.
 
 ### 3.11.0
 - Sans session, toute page renvoie à la connexion. Il n'y a plus de « Continuer sans compte ».

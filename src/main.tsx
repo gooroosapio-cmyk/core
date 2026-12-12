@@ -12,7 +12,6 @@ import { useSettings } from './data/hooks';
 import { openProfileDb } from './data/db';
 import { sessionUserId, syncConfigured } from './sync/client';
 import Dexie from 'dexie';
-import { LocalWipe, WIPE_KEY } from './ui/LocalWipe';
 import { toast } from './ui/primitives';
 
 // Jeu d'icônes injecté une seule fois (fichier local, sans script).
@@ -50,23 +49,23 @@ function ThemeSync() {
   return null;
 }
 
-/** 3.11 : une fois par appareil, les anciennes bases locales sont effacées après avertissement (voir ui/LocalWipe). */
-async function pendingWipe(): Promise<string[]> {
-  if (!syncConfigured) return [];
+/**
+ * 3.11 : une fois par appareil, les anciennes copies locales (mode sans compte, copies d'un autre compte) sont retirées
+ * sans rien demander. Les données des comptes sont sur le serveur et ne sont pas touchées : elles reviennent à la connexion.
+ */
+const WIPE_KEY = 'byk-local-wiped-311';
+async function clearOldCopies() {
+  if (!syncConfigured) return;
   try {
-    if (localStorage.getItem(WIPE_KEY)) return [];
-    const names = (await Dexie.getDatabaseNames()).filter((n) => n.startsWith('byakugan'));
-    if (!names.length) localStorage.setItem(WIPE_KEY, 'neuf');
-    return names;
-  } catch { return []; }
+    if (localStorage.getItem(WIPE_KEY)) return;
+    for (const n of (await Dexie.getDatabaseNames()).filter((x) => x.startsWith('byakugan'))) { try { await Dexie.delete(n); } catch { /* occupée */ } }
+    for (const k of Object.keys(localStorage)) if (k === 'byk-db-legacy-owner' || k.startsWith('byk-sync-pref:')) localStorage.removeItem(k);
+    localStorage.setItem(WIPE_KEY, new Date().toISOString());
+  } catch { /* stockage indisponible */ }
 }
 
 // Compte hermétique : la base locale du compte connecté est ouverte avant tout affichage.
-void Promise.all([openProfileDb(sessionUserId()).catch(() => undefined), pendingWipe()]).then(([, wipe]) => {
-  if (wipe.length) {
-    createRoot(document.getElementById('root')!).render(<StrictMode><LocalWipe names={wipe} /></StrictMode>);
-    return;
-  }
+void clearOldCopies().then(() => openProfileDb(sessionUserId())).catch(() => undefined).then(() => {
   // Synchronisation : ne se charge que si une session existe déjà sur cet appareil.
   void import('./sync/controller').then((m) => m.initSync());
   createRoot(document.getElementById('root')!).render(

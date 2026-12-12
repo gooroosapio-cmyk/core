@@ -34,7 +34,7 @@ const SESSION = { access_token: JWT, token_type: 'bearer', expires_in: 3600 * 24
 const pushed = [];
 async function mockAccount(ctx, { signedIn = true } = {}) {
   let rev = 0;
-  if (signedIn) await ctx.addInitScript(([k, v]) => { try { if (!localStorage.getItem(k)) localStorage.setItem(k, v); } catch { /* */ } }, [`sb-${REF}-auth-token`, JSON.stringify(SESSION)]);
+  if (signedIn) await ctx.addInitScript(([k, v]) => { try { if (!localStorage.getItem(k) && !localStorage.getItem('byk-e2e-out')) localStorage.setItem(k, v); } catch { /* */ } }, [`sb-${REF}-auth-token`, JSON.stringify(SESSION)]);
   await ctx.route(/supabase\.co\//, async (route) => {
     const req = route.request(), url = req.url();
     const json = (body, status = 200, headers = {}) => route.fulfill({ status, contentType: 'application/json', headers, body: JSON.stringify(body) });
@@ -1332,6 +1332,15 @@ try {
   await ddlg.getByRole('button', { name: 'Annuler' }).click();
   await page.screenshot({ path: `${SHOTS}/1280-securite.png` });
   await axe(page, 'sécurité et confidentialité');
+  // Déconnexion directe : retour à l'écran de connexion, sans dialogue ni téléchargement
+  await page.goto(`${BASE}/parametres`);
+  let lo_dl = false;
+  page.once('download', () => { lo_dl = true; });
+  await page.evaluate(() => localStorage.setItem('byk-e2e-out', '1')); // la session simulée n'est plus réinjectée
+  await page.getByRole('button', { name: 'Se déconnecter' }).click();
+  await page.waitForURL(/\/connexion$/, { timeout: 20000 });
+  check('Déconnexion : retour direct à la connexion, sans téléchargement', !lo_dl && (await page.getByRole('dialog').count()) === 0);
+  check('Déconnexion : copie locale du compte retirée', !(await page.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === 'byakugan-v2-e2e00000-0000-4000-8000-000000000001'))));
   check('Aucune erreur console', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 } catch (e) {

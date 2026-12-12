@@ -12,7 +12,7 @@ import { bindAccount, resetCursor, SYNC_TABLES, syncMeta, syncOnce, type SyncRep
 export interface SyncState {
   configured: boolean;
   ready: boolean;
-  user: { id: string; email: string; provider: string; name: string; avatar: string; firstName: string; plan: 'free' | 'pro'; lastSignIn: string } | null;
+  user: { id: string; email: string; provider: string; name: string; avatar: string; firstName: string; plan: 'free' | 'pro'; lastSignIn: string; demo: boolean } | null;
   enabled: boolean;
   includePersonal: boolean;
   includeFinance: boolean;
@@ -62,7 +62,7 @@ async function client() {
   return sb;
 }
 
-type AuthUser = { id: string; email?: string; last_sign_in_at?: string; app_metadata?: { provider?: string; plan?: unknown }; user_metadata?: Record<string, unknown> };
+type AuthUser = { id: string; email?: string; last_sign_in_at?: string; app_metadata?: { provider?: string; plan?: unknown; test?: unknown }; user_metadata?: Record<string, unknown> };
 function toUser(u: AuthUser | null | undefined): SyncState['user'] {
   if (!u) return null;
   const m = u.user_metadata ?? {};
@@ -70,7 +70,7 @@ function toUser(u: AuthUser | null | undefined): SyncState['user'] {
   const avatar = str(m.avatar_url) || str(m.picture);
   // L'offre vient de app_metadata : seul le serveur peut l'écrire, jamais l'utilisateur.
   const plan = u.app_metadata?.plan === 'pro' ? 'pro' : 'free';
-  return { id: u.id, email: u.email ?? '', provider: u.app_metadata?.provider ?? 'email', name: str(m.full_name) || str(m.name), avatar: /^https:\/\//.test(avatar) ? avatar : '', firstName: str(m.first_name).trim(), plan, lastSignIn: u.last_sign_in_at ?? '' };
+  return { id: u.id, email: u.email ?? '', provider: u.app_metadata?.provider ?? 'email', name: str(m.full_name) || str(m.name), avatar: /^https:\/\//.test(avatar) ? avatar : '', firstName: str(m.first_name).trim(), plan, lastSignIn: u.last_sign_in_at ?? '', demo: u.app_metadata?.test === true };
 }
 
 /** Démarrage : ne charge Supabase que si une session existe déjà sur cet appareil (rien n'est envoyé sans compte ni accord). */
@@ -187,27 +187,26 @@ export async function setNewPassword(password: string) { await run((c) => c.auth
 export const resendConfirmation = (email: string) => run((c) => c.auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirect() } }));
 export const signInGoogle = () => run((c) => c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirect() } }));
 /**
- * Déconnexion hermétique : dernier envoi des modifications, fermeture de la session sur CET appareil seulement,
- * puis suppression de la base locale du compte (coffre compris). Les données du mode invité ne sont pas touchées.
- * Refuse si des modifications n'ont pas pu partir, sauf si l'utilisateur force après avoir téléchargé une sauvegarde.
- * L'appelant recharge ensuite la page, qui rouvre le profil invité.
+ * Déconnexion : dernier envoi des modifications, fermeture de la session, retrait de la copie locale du compte.
+ * L'appelant renvoie ensuite à l'écran de connexion.
  */
-export async function signOut(opts: { force?: boolean; everywhere?: boolean } = {}) {
+export async function signOut(opts: { everywhere?: boolean } = {}) {
   const uid = state.user?.id;
+  // Dernier envoi (10 s au plus) ; s'il échoue (hors ligne), la copie locale du compte est gardée, fermée et invisible
+  // des autres comptes, et part à la prochaine connexion de ce même compte. Rien n'est demandé à l'utilisateur.
+  let sent = !state.enabled;
   if (state.enabled && uid) {
     for (let i = 0; running && i < 40; i++) await new Promise((r) => setTimeout(r, 250));
-    const ok = await syncNow();
-    if (!ok && !opts.force) throw new Error('UNSYNCED');
-    try { localStorage.setItem(prefKey(uid), JSON.stringify({ includePersonal: state.includePersonal, includeFinance: state.includeFinance })); } catch { /* indisponible */ }
+    sent = !!(await Promise.race([syncNow(), new Promise<null>((r) => setTimeout(() => r(null), 10_000))]));
   }
   stopLoop();
   set({ enabled: false, status: 'idle' });
   try { await (await client()).auth.signOut({ scope: opts.everywhere ? 'global' : 'local' }); } catch { /* hors ligne : la session locale est tout de même retirée ci-dessous */ }
   try { for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); } catch { /* indisponible */ }
-  if (dbOwner) {
+  if (dbOwner && sent) {
     const name = db.name;
     db.close();
-    try { await Dexie.delete(name); } catch { /* base occupée par un autre onglet : elle reste fermée, invisible des autres profils */ }
+    try { await Dexie.delete(name); } catch { /* base occupée par un autre onglet : elle reste fermée, invisible des autres comptes */ }
   }
   try { sessionStorage.clear(); } catch { /* indisponible */ }
   set({ user: null, enabled: false, includePersonal: false, includeFinance: false, lastSync: null, last: null, status: 'idle', error: null, isAdmin: false, mfaRequired: false });

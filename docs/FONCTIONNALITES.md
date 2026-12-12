@@ -1,5 +1,17 @@
 # Fonctionnalités, limites et suite
 
+## v3.11.1 — déconnexion directe, compte de présentation (12 décembre 2026)
+
+- **Déconnexion** : un appui ramène à l'écran de connexion, sans dialogue ni téléchargement. Les dernières modifications sont envoyées au compte (10 s au plus). Si le réseau manque, la copie locale du compte est gardée fermée, invisible des autres comptes, et part à la prochaine connexion de ce même compte.
+- **Passage à la 3.11** : les anciennes copies locales sont retirées sans écran ni question. Les données des comptes restent sur le serveur.
+- **Plus de téléchargement imposé** :
+  - la restauration n'exporte plus l'état actuel ;
+  - la sauvegarde avec le coffre n'affiche plus de question ;
+  - la suppression du compte ne propose plus de téléchargement.
+  Les exports restent disponibles à la demande (JSON, CSV, rapport).
+- **Compte de présentation (GoorooSapio)** : ses données de démonstration sur 6 mois restent sur le serveur et se synchronisent directement avec Supabase. Il ne peut pas être supprimé depuis l'application, et le serveur refuse aussi la suppression.
+- **Captures d'écran** : l'application ne bloque pas les captures d'écran, et l'APK ne les bloquera pas non plus.
+
 ## v3.11.0 — application à compte, sécurité et confidentialité (12 décembre 2026)
 
 - **Connexion obligatoire** (e-mail et mot de passe, ou Google) comme une application Android : sans session, toute page renvoie à la connexion. Plus de « Continuer sans compte ».

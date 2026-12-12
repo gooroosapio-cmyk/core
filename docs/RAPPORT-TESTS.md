@@ -1,6 +1,6 @@
 # Rapport de tests — v3.11.1 (version pilote)
 
-## Tests de bout en bout : 258/258 réussis (3.11.0)
+## Tests de bout en bout : 260/260 réussis (3.11.1)
 
 Le serveur Supabase est simulé : session de test, lecture vide, envois acceptés, temps réel factice. Aucun appel au vrai serveur.
 

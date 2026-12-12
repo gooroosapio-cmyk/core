@@ -27,6 +27,16 @@ export function hasSessionHint(): boolean {
   return q.has('code') || q.has('error_description') || q.has('error') || /access_token|type=recovery|error=/.test(h);
 }
 
+/** Identifiant du compte dont la session est enregistrée sur cet appareil (lecture locale, aucun appel réseau). */
+export function sessionUserId(): string | null {
+  if (!syncConfigured) return null;
+  try {
+    const raw = localStorage.getItem(`sb-${REF}-auth-token`);
+    const id = raw ? (JSON.parse(raw) as { user?: { id?: unknown } })?.user?.id : null;
+    return typeof id === 'string' ? id : null;
+  } catch { return null; }
+}
+
 /** Erreur renvoyée dans l'adresse par Supabase ou Google (?error=… ou #error=…), sinon null. */
 export function urlAuthError(): string | null {
   const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#/, ''));

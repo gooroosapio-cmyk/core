@@ -151,6 +151,7 @@ export interface Settings {
   reviewLimit: number;       // nombre maximal de fiches par session (reprise réaliste en cas de retard)
   deviceNotifications: boolean;
   viewPrefs: Record<string, ViewPref>;
+  firstName?: string;        // prénom affiché dans la salutation (sinon celui du compte Google)
   seenNotifications: string[];
   visionHidden?: string[];   // images d'objectifs retirées du vision board
   persoCurrency?: string;    // devise des dépenses et revenus (défaut XOF)

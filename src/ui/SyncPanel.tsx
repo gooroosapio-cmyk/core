@@ -3,6 +3,7 @@ import { BrandLogo } from './BrandLogo';
 import { useEffect, useState, type FormEvent } from 'react';
 import { exportJson } from '../data/backup';
 import { db } from '../data/db';
+import { copyGuestData, guestDataCount } from '../data/profiles';
 import { relDay } from '../domain/dates';
 import { dismissConflict, takeRemote } from '../sync/engine';
 import * as S from '../sync/controller';
@@ -87,6 +88,7 @@ export function SyncPanel() {
           <p className="byk-hint">Pour changer de compte ou laisser l’appareil à quelqu’un d’autre, utilise « Se déconnecter » en bas des paramètres : les données de ce compte quittent alors l’appareil.</p>
         </>
       ) : s.error ? <p className="byk-auth__err" role="alert">{s.error}</p> : <p className="byk-hint">Cet appareil n'est pas encore relié : rien n'est envoyé tant que tu n'as pas activé la synchronisation.</p>}
+      <GuestImport />
       {conflicts.length > 0 && <Conflicts items={conflicts} />}
       {join && <JoinDialog onClose={() => setJoin(false)} />}
       {admin && <AdminDialog onClose={() => setAdmin(false)} />}
@@ -262,5 +264,28 @@ function Conflicts({ items }: { items: SyncConflict[] }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Données laissées en mode invité sur cet appareil : copie dans le compte uniquement sur demande explicite. */
+function GuestImport() {
+  const [n, setN] = useState(0);
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void guestDataCount().then(setN).catch(() => setN(0)); }, []);
+  if (!n) return null;
+  return (
+    <div className="byk-guestimport">
+      <p className="byk-hint">Le mode invité de cet appareil contient {n} élément{n > 1 ? 's' : ''}. Ils restent séparés de ce compte.</p>
+      <button type="button" className="byk-btn byk-btn--ghost" onClick={() => setAsk(true)}>Copier les données invité dans ce compte…</button>
+      {ask && (
+        <Dialog title="Copier les données du mode invité ?" onClose={() => setAsk(false)} footer={<>
+          <button type="button" className="byk-btn" onClick={() => setAsk(false)}>Annuler</button>
+          <button type="button" className="byk-btn byk-btn--accent" disabled={busy} onClick={() => { setBusy(true); void copyGuestData().then((k) => { toast(`${k} élément(s) copié(s) dans ce compte.`); setAsk(false); setN(0); }).catch((e) => toast((e as Error).message)).finally(() => setBusy(false)); }}>Copier dans ce compte</button>
+        </>}>
+          <p>Les {n} élément{n > 1 ? 's' : ''} du mode invité seront <strong>ajoutés</strong> à ce compte{S.getSyncState().enabled ? ', puis envoyés avec la synchronisation' : ''}. Rien n’est remplacé ni effacé : le mode invité garde sa copie. Le Coffre et les réglages ne sont pas copiés.</p>
+        </Dialog>
+      )}
+    </div>
   );
 }

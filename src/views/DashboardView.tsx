@@ -1,6 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDays, useLists, useSettings, useTasks, useToday } from '../data/hooks';
+import { useSync } from '../sync/controller';
+import { greetName, greeting } from '../domain/greeting';
 import { useGoals, useMeasures } from '../data/useGoals';
 import { useKnowledge } from '../data/useAtlas';
 import { useResources } from '../data/useResources';
@@ -32,6 +34,7 @@ export function DashboardView() {
   const nav = useNavigate();
   const today = useToday();
   const settings = useSettings();
+  const account = useSync();
   const tasks = useTasks();
   const lists = useLists();
   const days = useDays();
@@ -108,7 +111,7 @@ export function DashboardView() {
   const trend = d.last7 - d.prev7;
   const maxDay = Math.max(1, ...d.series.map((x) => x.n));
   const hour = Number(new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', hour12: false, timeZone: settings.timeZone }).format(new Date()));
-  const hello = hour < 12 ? 'Bonjour' : hour < 18 ? 'Bel après-midi' : 'Bonsoir';
+  const hello = greeting(hour, greetName(settings, account.user?.name));
 
   return (
     <div className="byk-view">

@@ -109,7 +109,56 @@ export class BykDB extends Dexie {
   }
 }
 
+/**
+ * Profils hermétiques (3.10.2) : une base locale par compte, et une base pour le mode invité.
+ * L'ancienne base unique (`byakugan-v2`) reste en place, intacte : elle est attribuée au compte qui y était relié
+ * (sinon au mode invité). Les autres profils reçoivent une base neuve ; rien n'est copié ni mélangé automatiquement.
+ */
+export const LEGACY_DB = 'byakugan-v2';
+export const GUEST = 'guest';
+const OWNER_KEY = 'byk-db-legacy-owner';
+const UID_RE = /^[0-9a-f-]{8,64}$/i;
+
+/** Nom de la base d'un profil (`uid` null = invité), selon le propriétaire de l'ancienne base. */
+export function profileDbName(uid: string | null, legacyOwner: string | null): string {
+  const key = uid && UID_RE.test(uid) ? uid : GUEST;
+  if (key === (legacyOwner ?? GUEST)) return LEGACY_DB;
+  return `${LEGACY_DB}-${key}`;
+}
+const storedOwner = () => { try { return localStorage.getItem(OWNER_KEY); } catch { return null; } };
+
+/** Compte dont la base est ouverte (null = invité). */
+export let dbOwner: string | null = null;
 export let db = new BykDB();
+
+/**
+ * Ouvre la base du profil courant, avant le premier affichage. La première fois, lit à qui appartient l'ancienne base
+ * (compte relié par la synchronisation, sinon invité) et le mémorise sur l'appareil.
+ */
+export async function openProfileDb(uid: string | null) {
+  let owner = storedOwner();
+  if (!owner) {
+    owner = GUEST;
+    try {
+      if (await Dexie.exists(LEGACY_DB)) {
+        const old = new BykDB(LEGACY_DB);
+        try { const r = await old.syncMeta.get('uid'); if (typeof r?.value === 'string' && UID_RE.test(r.value)) owner = r.value; } finally { old.close(); }
+      }
+    } catch { /* base illisible : l'ancienne base reste au mode invité */ }
+    try { localStorage.setItem(OWNER_KEY, owner); } catch { /* indisponible */ }
+  }
+  dbOwner = uid && UID_RE.test(uid) ? uid : null;
+  const name = profileDbName(dbOwner, owner);
+  if (db.name !== name || db.hasBeenClosed()) { db.close(); db = new BykDB(name); }
+  return db;
+}
+
+/** Base du mode invité de cet appareil (lecture seule ici : sert à proposer une copie explicite vers le compte). */
+export async function guestDb(): Promise<BykDB | null> {
+  if (!dbOwner) return null;
+  const name = profileDbName(null, storedOwner());
+  return (await Dexie.exists(name)) ? new BykDB(name) : null;
+}
 
 /** Tests uniquement : base isolée. */
 export function useTestDb(name: string) {

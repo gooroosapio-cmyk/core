@@ -23,7 +23,7 @@ export const PERSONAL_TABLES: SyncTable[] = ['metrics'];
 /** Ressources financières (comptes, soldes, bilan, débiteurs, dépenses) : accord distinct, désactivé par défaut. */
 export const FINANCE_TABLES: SyncTable[] = ['finAccounts', 'finBalances', 'finPoints', 'finItems', 'debtors', 'finMoves'];
 /** Réglages partagés entre appareils ; l'apparence, les notifications et l'état d'affichage restent propres à chaque appareil. */
-export const SHARED_SETTINGS = ['timeZone', 'arbitrationTime', 'resourceCategories', 'rates', 'reviewLimit', 'visionHidden', 'persoCurrency'] as const;
+export const SHARED_SETTINGS = ['timeZone', 'arbitrationTime', 'resourceCategories', 'rates', 'reviewLimit', 'visionHidden', 'persoCurrency', 'firstName'] as const;
 
 const PK: Partial<Record<SyncTable, string>> = { arbitrations: 'date' };
 const pkOf = (t: SyncTable) => PK[t] ?? 'id';

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
-import { db } from '../data/db';
-import { resetDevice } from '../data/backup';
+import Dexie from 'dexie';
+import { db, dbOwner } from '../data/db';
 import { authMessage, getClient, hasSessionHint, supabaseRemote, syncConfigured, urlAuthError } from './client';
 import { bindAccount, resetCursor, SYNC_TABLES, syncMeta, syncOnce, type SyncReport } from './engine';
 
@@ -85,7 +85,7 @@ async function attach() {
   const c = await client();
   c.auth.onAuthStateChange((event, session) => {
     set({ user: toUser(session?.user), ...(event === 'PASSWORD_RECOVERY' ? { recovery: true } : {}) });
-    if (event === 'SIGNED_OUT') stopLoop();
+    if (event === 'SIGNED_OUT') { stopLoop(); if (dbOwner) switchProfile(); }
     if (event === 'SIGNED_IN' && session) void resume(session.user.id);
   });
   // Retour de Google ou d'un lien e-mail : l'erreur éventuelle est affichée, jamais avalée.
@@ -97,6 +97,16 @@ async function attach() {
   else if (hadCode && !data.session) set({ error: authMessage(error ?? new Error('code verifier')) });
   if (urlErr || /[?&](code|error|error_description)=/.test(location.search)) history.replaceState(null, '', location.pathname);
   if (state.user) await resume(state.user.id);
+  else if (dbOwner) switchProfile(); // session expirée ou retirée : retour au profil invité, la base du compte reste fermée
+}
+
+/** Change de profil : la page se recharge et ouvre la base locale du compte (ou de l'invité). Une seule fois par cible. */
+function switchProfile() {
+  const target = sessionStorage.getItem('byk-profile-switch');
+  const want = state.user?.id ?? 'guest';
+  if (target === want) return; // déjà tenté : on évite une boucle si le stockage refuse la session
+  try { sessionStorage.setItem('byk-profile-switch', want); } catch { /* indisponible */ }
+  location.reload();
 }
 
 /** Clé locale : choix de synchronisation déjà faits sur cet appareil pour un compte (aucune donnée personnelle). */
@@ -104,13 +114,15 @@ const prefKey = (uid: string) => `byk-sync-pref:${uid}`;
 let resuming: string | null = null;
 
 /**
- * Séances hermétiques : un compte ne reprend jamais les données laissées par un autre.
- * - même compte que celui relié : la synchronisation reprend ;
- * - autre compte : synchronisation suspendue, rien n'est fusionné ni envoyé ;
- * - appareil vierge et compte déjà relié ici auparavant : la synchronisation reprend avec les mêmes choix.
+ * Profils hermétiques : chaque compte a sa propre base locale (voir data/db.openProfileDb), l'invité aussi.
+ * - compte déjà relié : la synchronisation reprend ;
+ * - base du compte vierge et compte déjà relié ici auparavant : la synchronisation reprend avec les mêmes choix ;
+ * - garde-fou : une base liée à un autre compte n'est jamais fusionnée (cas qui ne devrait plus se produire).
  */
 async function resume(uid: string) {
   if (resuming === uid) return;
+  if (dbOwner !== uid) { switchProfile(); return; } // la base ouverte est celle d'un autre profil : on bascule sur celle du compte
+  try { sessionStorage.removeItem('byk-profile-switch'); } catch { /* indisponible */ }
   resuming = uid;
   try {
     const prev = await syncMeta<string | null>('uid', null);
@@ -156,8 +168,9 @@ export const resendConfirmation = (email: string) => run((c) => c.auth.resend({ 
 export const signInGoogle = () => run((c) => c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirect() } }));
 /**
  * Déconnexion hermétique : dernier envoi des modifications, fermeture de la session sur CET appareil seulement,
- * puis retrait de toutes les données du compte (coffre compris). Les réglages d'apparence restent.
+ * puis suppression de la base locale du compte (coffre compris). Les données du mode invité ne sont pas touchées.
  * Refuse si des modifications n'ont pas pu partir, sauf si l'utilisateur force après avoir téléchargé une sauvegarde.
+ * L'appelant recharge ensuite la page, qui rouvre le profil invité.
  */
 export async function signOut(opts: { force?: boolean } = {}) {
   const uid = state.user?.id;
@@ -171,7 +184,11 @@ export async function signOut(opts: { force?: boolean } = {}) {
   set({ enabled: false, status: 'idle' });
   try { await (await client()).auth.signOut({ scope: 'local' }); } catch { /* hors ligne : la session locale est tout de même retirée ci-dessous */ }
   try { for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); } catch { /* indisponible */ }
-  await resetDevice({ vault: true, syncEnabled: false, settings: true });
+  if (dbOwner) {
+    const name = db.name;
+    db.close();
+    try { await Dexie.delete(name); } catch { /* base occupée par un autre onglet : elle reste fermée, invisible des autres profils */ }
+  }
   try { sessionStorage.clear(); } catch { /* indisponible */ }
   set({ user: null, enabled: false, includePersonal: false, includeFinance: false, lastSync: null, last: null, status: 'idle', error: null, isAdmin: false });
 }

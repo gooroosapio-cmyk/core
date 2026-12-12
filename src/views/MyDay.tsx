@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as A from '../data/actions';
 import { useArbitrations, useDays, useLists, useNotes, useNow, useSettings, useTasks, useToday } from '../data/hooks';
+import { useSync } from '../sync/controller';
+import { greetName, greeting } from '../domain/greeting';
 import { SYSTEM_LIST_ID, type Task } from '../data/types';
 import { addDays, longDay, relDay, timeOf } from '../domain/dates';
 import { arbitrationCandidates, arbitrationDue, isLive, myDayEntries, myDayTasks, suggestions, SUGGESTION_LABEL } from '../domain/views';
@@ -158,7 +160,9 @@ function DayHero({ hour, open, done, reported, next, onSuggest }: { hour: number
   const total = open + done;
   const p = total ? done / total : 0;
   const R = 30, C = 2 * Math.PI * R;
-  const hello = hour < 5 ? 'Bonne nuit' : hour < 12 ? 'Bonjour' : hour < 18 ? 'Bon après-midi' : 'Bonsoir';
+  const settings = useSettings();
+  const account = useSync();
+  const hello = greeting(hour, greetName(settings, account.user?.name));
   return (
     <section className="byk-dayhero" aria-label="Résumé de la journée">
       <Scenery className="byk-dayhero__scene" />
@@ -171,7 +175,7 @@ function DayHero({ hour, open, done, reported, next, onSuggest }: { hour: number
           <span><strong>{Math.round(p * 100)}</strong><small>%</small></span>
         </div>
         <div className="byk-dayhero__text">
-          <p className="byk-dayhero__hello">{hello} !</p>
+          <p className="byk-dayhero__hello">{hello}</p>
           <p className="byk-dayhero__line">{total === 0 ? <>Rien de prévu pour l’instant. <button type="button" className="byk-link" onClick={onSuggest}>Voir les suggestions</button></>
             : open === 0 ? 'Tout est fait pour aujourd’hui. Belle journée.' : next ? <>Prochaine : <strong>{next}</strong></> : null}</p>
           <ul className="byk-plain byk-dayhero__stats">

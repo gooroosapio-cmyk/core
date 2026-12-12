@@ -11,6 +11,7 @@ import { db } from '../data/db';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Dialog, Icon, toast } from '../ui/primitives';
 import { SyncPanel } from '../ui/SyncPanel';
+import { greetName } from '../domain/greeting';
 
 export const THEMES: { key: ThemeKey; label: string; swatch: [string, string, string] }[] = [
   { key: 'auto', label: 'Automatique (Ivoire / Graphite)', swatch: ['#F4EFE5', '#222328', '#806797'] },
@@ -168,6 +169,9 @@ export function SettingsView() {
         </nav>
         <section className="byk-set" id="compte" tabIndex={-1}>
           <h2 className="byk-set__title">Compte</h2>
+          <label className="byk-field byk-firstname"><span>Prénom (pour la salutation de Ma journée)</span>
+            <input key={s.firstName ?? ''} className="byk-input" defaultValue={s.firstName ?? ''} maxLength={40} autoComplete="given-name" placeholder={greetName({}, sync.user?.name) || 'Ton prénom'} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (s.firstName ?? '')) void set({ firstName: v }); }} />
+          </label>
           <SyncPanel />
         </section>
 

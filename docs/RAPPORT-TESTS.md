@@ -1,6 +1,14 @@
-# Rapport de tests — v3.10.1 (version pilote)
+# Rapport de tests — v3.10.2 (version pilote)
 
-## Tests unitaires (`npm test`) — 136/136 réussis
+## Tests de bout en bout : 246/246 réussis (3.10.2)
+
+## Tests unitaires (`npm test`) — 142/142 réussis
+
+### 3.10.2 (6)
+- Profils : nom de base par compte et pour l'invité ; l'ancienne base reliée à un compte reste à ce compte ; identifiant invalide traité comme invité.
+- Les données d'un compte ne sont visibles ni par l'invité ni par un autre compte.
+- Copie explicite des données invité vers un compte : rien n'est remplacé, l'invité garde sa copie.
+- Salutation : prénom saisi, sinon prénom du compte, sinon « Bonjour ! ».
 
 ### 3.10.1 (2)
 - Ma journée : tâches ajoutées et à échéance du jour, importantes en tête, tâche retirée exclue.

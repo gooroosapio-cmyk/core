@@ -1,5 +1,14 @@
 # Fonctionnalités, limites et suite
 
+## v3.10.2 — profils hermétiques, salutation avec le prénom (12 décembre 2026)
+
+- **Une base locale par profil** : chaque compte a sa propre base sur l'appareil, le mode invité aussi. Les données d'un compte (par exemple le compte de test) n'apparaissent plus en invité ni dans un autre compte.
+- **Ancienne base conservée, intacte** : elle reste au compte auquel elle était reliée (sinon au mode invité). Rien n'est copié, fusionné ni effacé automatiquement. Le message « Synchronisation suspendue » ne devrait plus apparaître.
+- **Connexion** : l'application rouvre la base du compte. Si elle est vierge et que le compte a des données, « Retrouver mes données » est proposé.
+- **Déconnexion** : dernier envoi, puis la base du compte est retirée de l'appareil. Le mode invité n'est pas touché.
+- **Données du mode invité** : Paramètres › Compte propose de les copier dans le compte, uniquement sur demande et avec confirmation. Rien n'est remplacé, et ni le Coffre ni les réglages ne sont copiés.
+- **Salutation** : « Bon après-midi, Prénom ! » dans Ma journée et sur le tableau de bord. Le prénom vient du champ « Prénom » des Paramètres, sinon du compte Google.
+
 ## v3.10.1 — Ma journée complète, tags colorés (12 décembre 2026)
 
 - Ma journée : plus de liste limitée aux tâches ajoutées à la main. Toutes les tâches ouvertes à échéance aujourd'hui y figurent d'office (sauf celles retirées de la journée), avec celles ajoutées ; les importantes passent en tête. Les tâches en retard sont regroupées dans une section repliée « En retard ». Le compteur de la navigation suit la même règle.

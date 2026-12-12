@@ -9,6 +9,8 @@ import { registerSW } from 'virtual:pwa-register';
 import sprite from './assets/sprite.svg?raw';
 import { App } from './App';
 import { useSettings } from './data/hooks';
+import { openProfileDb } from './data/db';
+import { sessionUserId } from './sync/client';
 import { toast } from './ui/primitives';
 
 // Jeu d'icônes injecté une seule fois (fichier local, sans script).
@@ -46,17 +48,19 @@ function ThemeSync() {
   return null;
 }
 
-// Synchronisation : ne se charge que si une session existe déjà sur cet appareil.
-void import('./sync/controller').then((m) => m.initSync());
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <BrowserRouter>
-      <ThemeSync />
-      <App />
-    </BrowserRouter>
-  </StrictMode>,
-);
+// Profil hermétique : la base locale du compte connecté (ou du mode invité) est ouverte avant tout affichage.
+void openProfileDb(sessionUserId()).catch(() => undefined).then(() => {
+  // Synchronisation : ne se charge que si une session existe déjà sur cet appareil.
+  void import('./sync/controller').then((m) => m.initSync());
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <BrowserRouter>
+        <ThemeSync />
+        <App />
+      </BrowserRouter>
+    </StrictMode>,
+  );
+});
 
 // Demande au navigateur de ne pas effacer la base locale sous pression d'espace.
 void navigator.storage?.persist?.().catch(() => undefined);

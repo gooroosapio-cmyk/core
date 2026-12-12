@@ -1,8 +1,29 @@
-# Rapport de tests — v3.10.2 (version pilote)
+# Rapport de tests — v3.11.0 (version pilote)
 
-## Tests de bout en bout : 246/246 réussis (3.10.2)
+## Tests de bout en bout : 258/258 réussis (3.11.0)
 
-## Tests unitaires (`npm test`) — 142/142 réussis
+Le serveur Supabase est simulé : session de test, lecture vide, envois acceptés, temps réel factice. Aucun appel au vrai serveur.
+
+### 3.11.0
+- Sans session, toute page renvoie à la connexion. Il n'y a plus de « Continuer sans compte ».
+- Salutation avec le prénom du compte.
+- Synchronisation automatique : les données partent au compte sans aucune action.
+- Mot de passe sans chiffre refusé à la création ; erreur de connexion en français.
+- Sécurité : double authentification proposée, changement de mot de passe, déconnexion de tous les appareils, prénom du profil.
+- Suppression du compte : confirmation écrite obligatoire ; contrôles d'accessibilité (axe) réussis.
+- Vérifié à part : écran d'effacement des anciennes données locales (bouton bloqué sans sauvegarde ni choix explicite ; anciennes bases supprimées).
+
+### Contrôles faits sur la base de production (puis annulés)
+- Le compte principal ne voit aucun objet du compte de test.
+- Le compte de test voit ses 5 419 objets.
+- Un envoi visant un identifiant du compte de test est refusé (statut `rejected`), sans erreur bloquante.
+
+## Tests unitaires (`npm test`) — 143/143 réussis
+
+### 3.11.0
+- L'identifiant serveur dépend du compte.
+- Un identifiant d'un autre compte est refusé sans bloquer la synchronisation, puis renvoyé sous l'identifiant du compte.
+- Salutation : Bonjour avant 12 h, Bon après-midi à partir de 12 h, Bonsoir à partir de 18 h.
 
 ### 3.10.2 (6)
 - Profils : nom de base par compte et pour l'invité ; l'ancienne base reliée à un compte reste à ce compte ; identifiant invalide traité comme invité.

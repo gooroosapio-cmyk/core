@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 export type IconName =
@@ -68,28 +68,24 @@ export function Dialog({ title, onClose, children, footer, wide }: { title: stri
 
 export interface MenuItem { label: string; icon?: IconName; onSelect: () => void; danger?: boolean; disabled?: boolean }
 
-/** Menu contextuel léger, ancré sous son bouton. */
-export function Menu({ label, items, icon = 'more', className }: { label: string; items: (MenuItem | null | false)[]; icon?: IconName; className?: string }) {
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number; up: boolean }>({ top: 0, left: 0, up: false });
-  const btn = useRef<HTMLButtonElement>(null);
-  const list = items.filter(Boolean) as MenuItem[];
+/** Menus enregistrés par leur bouton : un appui long (ou clic droit) sur l'élément ouvre le même menu à l'endroit pressé. */
+export const menuRegistry = new WeakMap<HTMLElement, { label: string; items: () => MenuItem[] }>();
+
+/** Panneau de menu (portail) : à un point (appui long) ou sous un bouton. */
+export function MenuPanel({ label, items, at, onClose, anchor }: { label: string; items: MenuItem[]; at: { x: number; y: number; bottom?: number; right?: number }; onClose: (refocus?: boolean) => void; anchor?: HTMLElement | null }) {
   useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => { if (!(e.target as HTMLElement).closest?.('.byk-menu')) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus(); } };
+    const close = (e: Event) => { const t = e.target as HTMLElement; if (!t.closest?.('.byk-menu') && !(anchor && anchor.contains(t))) onClose(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(true); };
+    const resize = () => onClose();
     document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', esc);
-    window.addEventListener('resize', () => setOpen(false), { once: true });
-    setTimeout(() => document.querySelector<HTMLElement>('.byk-menu [role=menuitem]')?.focus(), 0);
-    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', esc); };
-  }, [open]);
-  const toggle = () => {
-    const r = btn.current!.getBoundingClientRect();
-    const up = r.bottom + 48 * list.length + 16 > window.innerHeight && r.top > window.innerHeight / 2;
-    setPos({ top: up ? r.top : r.bottom, left: Math.max(8, Math.min(r.right - 248, window.innerWidth - 256)), up });
-    setOpen((o) => !o);
-  };
+    window.addEventListener('resize', resize);
+    const id = setTimeout(() => document.querySelector<HTMLElement>('.byk-menu [role=menuitem]')?.focus(), 0);
+    return () => { clearTimeout(id); document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', esc); window.removeEventListener('resize', resize); };
+  }, [anchor, onClose]);
+  const below = at.bottom ?? at.y;
+  const up = below + 48 * items.length + 16 > window.innerHeight && at.y > window.innerHeight / 2;
+  const left = Math.max(8, Math.min((at.right ?? at.x + 248) - 248, window.innerWidth - 256));
   const onKeyNav = (e: React.KeyboardEvent) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
@@ -97,22 +93,44 @@ export function Menu({ label, items, icon = 'more', className }: { label: string
     const i = els.indexOf(document.activeElement as HTMLElement);
     els[(i + (e.key === 'ArrowDown' ? 1 : -1) + els.length) % els.length]?.focus();
   };
+  return createPortal(
+    <div className={`byk-menu ${up ? 'is-up' : ''}`} role="menu" aria-label={label} style={up ? { bottom: window.innerHeight - at.y + 4, left } : { top: below + 4, left }} onKeyDown={onKeyNav}>
+      {items.map((it) => (
+        <button key={it.label} type="button" role="menuitem" className={`byk-menu__item ${it.danger ? 'is-danger' : ''}`} disabled={it.disabled}
+          onClick={() => { onClose(); it.onSelect(); }}>
+          {it.icon ? <Icon name={it.icon} size={20} /> : <span className="byk-menu__sp" />}<span>{it.label}</span>
+        </button>
+      ))}
+    </div>,
+    document.body,
+  );
+}
+
+/** Menu contextuel léger, ancré sous son bouton. */
+export function Menu({ label, items, icon = 'more', className }: { label: string; items: (MenuItem | null | false)[]; icon?: IconName; className?: string }) {
+  const [at, setAt] = useState<{ x: number; y: number; bottom: number; right: number } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const list = items.filter(Boolean) as MenuItem[];
+  const latest = useRef(list);
+  latest.current = list;
+  useEffect(() => {
+    const el = btn.current;
+    if (!el) return;
+    menuRegistry.set(el, { label, items: () => latest.current });
+    return () => { menuRegistry.delete(el); };
+  }, [label]);
+  const close = useCallback((refocus?: boolean) => { setAt(null); if (refocus) btn.current?.focus(); }, []);
+  const toggle = () => {
+    if (at) { setAt(null); return; }
+    const r = btn.current!.getBoundingClientRect();
+    setAt({ x: r.left, y: r.top, bottom: r.bottom, right: r.right });
+  };
   return (
     <>
-      <button ref={btn} type="button" className={`byk-iconbtn ${className ?? ''}`} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
+      <button ref={btn} type="button" className={`byk-iconbtn ${className ?? ''}`} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={!!at} data-ctx-main={icon === 'more' ? '' : undefined} onClick={toggle}>
         <Icon name={icon} size={22} />
       </button>
-      {open && createPortal(
-        <div className={`byk-menu ${pos.up ? 'is-up' : ''}`} role="menu" aria-label={label} style={pos.up ? { bottom: window.innerHeight - pos.top + 4, left: pos.left } : { top: pos.top + 4, left: pos.left }} onKeyDown={onKeyNav}>
-          {list.map((it) => (
-            <button key={it.label} type="button" role="menuitem" className={`byk-menu__item ${it.danger ? 'is-danger' : ''}`} disabled={it.disabled}
-              onClick={() => { setOpen(false); it.onSelect(); }}>
-              {it.icon ? <Icon name={it.icon} size={20} /> : <span className="byk-menu__sp" />}<span>{it.label}</span>
-            </button>
-          ))}
-        </div>,
-        document.body,
-      )}
+      {at && <MenuPanel label={label} items={list} at={at} onClose={close} anchor={btn.current} />}
     </>
   );
 }

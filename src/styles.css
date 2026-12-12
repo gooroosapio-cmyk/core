@@ -2104,3 +2104,13 @@ li:nth-child(4n+4) > .byk-kpi, li:nth-child(4n+4) > .byk-pkpi, li:nth-child(4n+4
 .byk-back { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; margin-bottom: 2px; }
 .byk-center { text-align: center; }
 @media (max-width: 640px) { .byk-reshub { grid-template-columns: 1fr; } .byk-reshub__big { min-height: 0; } .byk-resrep__cols { grid-template-columns: 1fr; } }
+
+/* 3.9.3 — menu contextuel de l'app : pas de menu natif ni de sélection au long appui */
+body { -webkit-touch-callout: none; }
+input, textarea, [contenteditable="true"], [contenteditable=""] { -webkit-touch-callout: default; }
+button, a, [role="button"], [role="tab"], .byk-nav__row, .byk-task, .byk-tile, summary { -webkit-user-select: none; user-select: none; }
+/* « ⋯ » toujours visible sur écran tactile, même si le navigateur annonce un survol (certains navigateurs Android) */
+@media (hover: none), (pointer: coarse), (any-pointer: coarse) {
+  .byk-nav__more { position: static; opacity: 1; width: 40px; }
+  .byk-sidebar__lists .byk-nav__more { right: auto; }
+}

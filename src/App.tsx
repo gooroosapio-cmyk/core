@@ -6,6 +6,7 @@ import { useDays, useGroups, useLists, useNow, useSaveState, useSettings, useTas
 import { SYSTEM_LIST_ID, type TaskList } from './data/types';
 import { filterSmart, isLive, myDayEntries } from './domain/views';
 import { ListDialogs, listMenu, type ListDialog } from './ui/ListDialogs';
+import { ContextMenuLayer } from './ui/ContextMenu';
 import { Icon, IconButton, Menu, Toasts, type IconName } from './ui/primitives';
 import { TaskDetail } from './ui/TaskDetail';
 import { useOpenTask, viewPath } from './ui/nav';
@@ -162,6 +163,7 @@ export function App() {
       )}
       <PremiumPrompt />
       <FullscreenManager />
+      <ContextMenuLayer />
       <Toasts />
     </div>
   );

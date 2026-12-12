@@ -1,5 +1,11 @@
 # Fonctionnalités, limites et suite
 
+## v3.9.3 — menu contextuel et suppression des listes (12 décembre 2026)
+
+- Menu contextuel de l'app : un appui long (tactile) ou un clic droit sur un élément ouvre son propre menu (le même que son bouton « ⋯ » : tâche, liste, groupe, note, fiche, journal…), affiché à l'endroit pressé. Sans menu propre : menu général (Ouvrir, Copier le lien, Copier le texte, Rechercher, Ma journée, Retour). Le menu du navigateur n'apparaît plus, sauf dans les champs de saisie et sur un texte sélectionné (copier-coller conservés). Le relâchement après un appui long n'ouvre pas l'élément.
+- Suppression des listes : le bouton « ⋯ » des listes et des groupes était invisible sur certains téléphones Android (navigateur annonçant un survol à la souris) ; il est désormais toujours visible sur écran tactile, et l'appui long sur une liste ouvre aussi ses options.
+- Compte de test : le jeu de simulation de 6 mois (tâches, journées, revues, objectifs, habitudes, journaux, finances, 153 pièces jointes) a été ajouté au compte de test uniquement, sans rien supprimer de ses données existantes. Les données de Profil et de finances n'arrivent sur un appareil que si leur synchronisation y est activée.
+
 ## v3.9.2 — vérifications finales (12 décembre 2026)
 
 - Sécurité serveur : RLS actif sur les 7 tables ; aucune lecture anonyme ; chaque ligne et chaque pièce jointe est réservée à son propriétaire (`owner_id = auth.uid()`, dossier = identifiant du compte) ; bucket privé, 10 Mo par fichier ; fonctions serveur à `search_path` figé ; statistiques d'administration agrégées et refusées hors administrateur.

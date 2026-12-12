@@ -85,6 +85,28 @@ try {
   await qa.fill('Module 1 : bases'); await qa.press('Enter');
   await page.getByRole('button', { name: 'Ouvrir « Module 1 : bases »' }).waitFor({ timeout: 5000 }).then(() => check('Liste personnalisée + ajout', true), () => check('Liste personnalisée + ajout', false));
 
+  // menu contextuel de l'app (clic droit / appui long) à la place de celui du navigateur
+  await page.getByRole('button', { name: 'Ouvrir « Module 1 : bases »' }).click({ button: 'right' });
+  check('Clic droit sur une tâche → menu de la tâche', await page.getByRole('menu', { name: 'Actions pour « Module 1 : bases »' }).waitFor({ timeout: 3000 }).then(() => true, () => false));
+  await page.keyboard.press('Escape');
+  check('Champ de saisie : menu natif conservé', await qa.evaluate((el) => !el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) === false));
+  await page.getByRole('heading', { name: /Formation/ }).click({ button: 'right' });
+  check('Clic droit sur l’en-tête → options de la liste', await page.getByRole('menuitem', { name: 'Supprimer la liste…' }).waitFor({ timeout: 3000 }).then(() => true, () => false));
+  await page.keyboard.press('Escape');
+  // suppression d'une liste depuis la navigation, par le menu contextuel
+  await page.getByRole('button', { name: 'Ouvrir la navigation' }).click();
+  await page.getByRole('button', { name: 'Nouvelle liste' }).click();
+  await page.getByPlaceholder(/Ex\./).fill('Brouillon');
+  await page.getByRole('button', { name: 'Créer la liste' }).click();
+  await page.getByRole('heading', { name: /Brouillon/ }).waitFor();
+  await page.getByRole('button', { name: 'Ouvrir la navigation' }).click();
+  await page.waitForTimeout(400);
+  await page.getByRole('link', { name: /Brouillon/ }).first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Supprimer la liste…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Supprimer' }).click();
+  await page.waitForTimeout(500);
+  check('Suppression d’une liste (menu contextuel de la navigation)', await page.getByText('Brouillon').count() === 0);
+
   // vue Planifié
   await page.goto(`${BASE}/planifie`);
   await page.getByRole('heading', { name: 'Demain' }).waitFor();

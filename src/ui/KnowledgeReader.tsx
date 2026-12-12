@@ -9,6 +9,7 @@ import { longDay } from '../domain/dates';
 import { MASTERY_LABEL } from '../domain/review';
 import { Annotated, type AnnotationApi } from './JournalReader';
 import { KBlockRead } from './KnowledgeBlocks';
+import { tagTone } from './tagTone';
 import { IconButton } from './primitives';
 
 /**
@@ -54,7 +55,7 @@ export function KnowledgeReader({ k, onClose }: { k: Knowledge; onClose: () => v
         <div className="byk-jbook__page">
           <header className="byk-jbook__phead">
             <span className="byk-jbook__date">{k.title}</span>
-            <span className="byk-jbook__meta"><span>Apprise le {longDay(k.learnedOn).toLowerCase()}</span><span>{MASTERY_LABEL[k.mastery]}</span>{k.tags.slice(0, 4).map((t) => <span key={t}>#{t}</span>)}</span>
+            <span className="byk-jbook__meta"><span>Apprise le {longDay(k.learnedOn).toLowerCase()}</span><span>{MASTERY_LABEL[k.mastery]}</span>{k.tags.slice(0, 4).map((t) => <span key={t} className="byk-hash" data-tone={tagTone(t)}>#{t}</span>)}</span>
           </header>
           <Annotated anns={k.annotations ?? []} api={api} className="byk-kread">
             {(m) => (

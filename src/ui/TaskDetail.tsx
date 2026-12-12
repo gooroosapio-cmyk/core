@@ -13,6 +13,7 @@ import { TaskKnowledge } from './TaskKnowledge';
 import { TaskResources } from './TaskResources';
 import { useNavigate } from 'react-router-dom';
 import { useGoals } from '../data/useGoals';
+import { tagTone } from './tagTone';
 import { goalChangeMessage } from '../domain/goals';
 
 export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; today: string; tz: string; onClose: () => void; onOpen: (id: string) => void }) {
@@ -263,7 +264,7 @@ function Tags({ task: t }: { task: Task }) {
       <span className="byk-field__label">Tags</span>
       <div className="byk-tags">
         {t.tags.map((g) => (
-          <span key={g} className="byk-chip">#{g}
+          <span key={g} className="byk-chip byk-chip--tag" data-tone={tagTone(g)}>#{g}
             <button type="button" aria-label={`Retirer le tag ${g}`} onClick={() => void A.editTags(t.id, (cur) => cur.filter((x) => x !== g))}><Icon name="close" size={14} /></button>
           </span>
         ))}

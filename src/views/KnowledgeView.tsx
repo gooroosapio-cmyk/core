@@ -14,6 +14,7 @@ import { AutoField, Dialog, EmptyState, Icon, IconButton, Menu, toast } from '..
 import { ReviewBadge } from './AtlasView';
 import { KBlockRead, KBlocksEditor } from '../ui/KnowledgeBlocks';
 import { KnowledgeReader } from '../ui/KnowledgeReader';
+import { tagTone } from '../ui/tagTone';
 import { KnowledgeLinks } from '../ui/KnowledgeLinks';
 
 export function KnowledgeView() {
@@ -50,7 +51,7 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
       <header className={`byk-viewhead byk-kdomainhead byk-kdomainhead--${k.domain || 'none'}`}>
         <div className="byk-viewhead__row">
           <IconButton icon="arrow-left" label="Retour aux savoirs" onClick={() => nav('/savoirs')} />
-          <div>
+          <div className="byk-khead__main">
             <AutoField value={k.title} label="Titre de la connaissance" className="byk-ktitle byk-hand" onSave={(v) => v.trim() && up({ title: v.trim() })} />
             <p className="byk-viewhead__date">Créée le {new Date(k.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })} à {new Date(k.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · apprise le {longDay(k.learnedOn).toLowerCase()} · <ReviewBadge k={k} today={today} />{k.archived ? ' · archivée' : ''}</p>
           </div>
@@ -83,7 +84,7 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
           </div>
           <div className="byk-field"><span className="byk-field__label">Tags</span>
             <div className="byk-tags">
-              {k.tags.map((g) => <span key={g} className="byk-chip">#{g}<button type="button" aria-label={`Retirer le tag ${g}`} onClick={() => void K.editKnowledge(k.id, (x) => ({ tags: x.tags.filter((t) => t !== g) }))}><Icon name="close" size={14} /></button></span>)}
+              {k.tags.map((g) => <span key={g} className="byk-chip byk-chip--tag" data-tone={tagTone(g)}>#{g}<button type="button" aria-label={`Retirer le tag ${g}`} onClick={() => void K.editKnowledge(k.id, (x) => ({ tags: x.tags.filter((t) => t !== g) }))}><Icon name="close" size={14} /></button></span>)}
               <input className="byk-input byk-tags__input" value={tagText} placeholder="#ajouter" aria-label="Ajouter des tags" onChange={(e) => setTagText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); const add = tagText.split(/[\s,]+/).map((x) => x.replace(/^#/, '').toLowerCase()).filter(Boolean); if (add.length) void K.editKnowledge(k.id, (x) => ({ tags: [...new Set([...x.tags, ...add])] })); setTagText(''); } }} />
             </div>

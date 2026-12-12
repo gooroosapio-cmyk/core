@@ -1,5 +1,12 @@
 # Fonctionnalités, limites et suite
 
+## v3.10.1 — Ma journée complète, tags colorés (12 décembre 2026)
+
+- Ma journée : plus de liste limitée aux tâches ajoutées à la main. Toutes les tâches ouvertes à échéance aujourd'hui y figurent d'office (sauf celles retirées de la journée), avec celles ajoutées ; les importantes passent en tête. Les tâches en retard sont regroupées dans une section repliée « En retard ». Le compteur de la navigation suit la même règle.
+- Tags : trois couleurs douces (bleu, vert, violet), jamais de rouge pour ne pas se confondre avec les retards ; un même tag (ex. #finance) garde toujours la même couleur.
+- Navigation : Profil, Corbeille, Paramètres et À propos restent toujours en bas, même quand Mémoire ou Mes listes sont repliées.
+- Récapitulatif des ressources sur téléphone : la valeur passe sous le libellé, plus de chevauchement. Fiche de savoir : le titre garde la largeur, les boutons passent dessous sur écran étroit.
+
 ## v3.10.0 — lecture, filtres, graphiques, Savoirs, récurrences (12 décembre 2026)
 
 - Journaux : icône « Lire » à côté de l'étoile (et sur chaque journal de l'étagère) : toutes les pages du journal défilent en continu dans un lecteur plein écran, de la plus ancienne à la plus récente, avec à chaque nouvelle page son numéro, sa date, l'humeur, le nombre de mots et d'annotations. Reprise à la dernière page lue, flèches page précédente / suivante, Échap pour fermer. Annotations visibles et possibles dans le lecteur.

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Task } from '../data/types';
 import { completeTask, reopenTask, toggleImportant } from '../data/actions';
 import { relDay } from '../domain/dates';
+import { tagTone } from './tagTone';
 import { Icon, Menu, StarFilled, toast, type MenuItem } from './primitives';
 
 export interface RowCtx {
@@ -54,7 +55,7 @@ export function TaskRow({ task: t, ctx }: { task: Task; ctx: RowCtx }) {
           {t.reminderAt && !done && <span className="byk-meta-ico" title="Rappel"><Icon name="bell" size={14} /><span className="byk-sr">Rappel</span></span>}
           {t.recurrence && <span className="byk-meta-ico" title="Récurrente"><Icon name="repeat" size={14} /><span className="byk-sr">Récurrente</span></span>}
           {!!ctx.notesCount && <span className="byk-meta-ico"><Icon name="edit" size={14} />{ctx.notesCount} note{ctx.notesCount > 1 ? 's' : ''}</span>}
-          {t.tags.slice(0, 3).map((g) => <span key={g} className="byk-hash">#{g}</span>)}
+          {t.tags.slice(0, 3).map((g) => <span key={g} className="byk-hash" data-tone={tagTone(g)}>#{g}</span>)}
         </span>
       </button>
       <button type="button" className={`byk-star ${t.important ? 'is-on' : ''}`} aria-pressed={t.important}

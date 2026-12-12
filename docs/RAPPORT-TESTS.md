@@ -1,6 +1,10 @@
-# Rapport de tests — v3.10.0 (version pilote)
+# Rapport de tests — v3.10.1 (version pilote)
 
-## Tests unitaires (`npm test`) — 134/134 réussis
+## Tests unitaires (`npm test`) — 136/136 réussis
+
+### 3.10.1 (2)
+- Ma journée : tâches ajoutées et à échéance du jour, importantes en tête, tâche retirée exclue.
+- Tags : couleur stable (insensible à la casse et au #), 3 couleurs.
 
 ### 3.10 (8)
 - Récurrences : le 31 devient le dernier jour du mois sans dérive (31 janv. → 28 févr. → 31 mars) ; jours programmés (lun, mer, ven) ; date fixe : un paiement en retard ne décale pas la date suivante ; après réalisation : la suivante part du jour de clôture ; une seule occurrence ouverte, la manquée passe à l'historique (idempotent) et la vue Récurrentes n'a qu'une ligne par série ; « cette occurrence » : la suivante reprend le modèle et le calendrier de la série.

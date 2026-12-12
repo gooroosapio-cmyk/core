@@ -2243,3 +2243,20 @@ button, a, [role="button"], [role="tab"], .byk-nav__row, .byk-task, .byk-tile, s
 .byk-serieshist__dot.is-done { background: #2f9e6b; }
 .byk-serieshist__dot.is-missed { background: var(--line-strong); }
 .byk-tag--quiet { opacity: .75; }
+/* 3.10.1 — tags : 3 couleurs stables, jamais de rouge (réservé aux retards) */
+.byk-hash[data-tone], .byk-chip--tag[data-tone] { --tag: #3b78d8; color: color-mix(in srgb, var(--tag) 78%, var(--ink)); background: color-mix(in srgb, var(--tag) 13%, transparent) !important; }
+.byk-hash[data-tone] { padding: 1px 7px; border-radius: 99px; }
+[data-tone="b"].byk-hash, [data-tone="b"].byk-chip--tag { --tag: #2f9e6b; }
+[data-tone="c"].byk-hash, [data-tone="c"].byk-chip--tag { --tag: #7a5bd1; }
+/* 3.10.1 — Profil, Corbeille, Paramètres, À propos : toujours en pied de la navigation, même sections repliées */
+.byk-sidebar__foot { margin-top: auto; flex: none; }
+.byk-resrep__row { display: grid; grid-template-columns: 36px minmax(110px, 1fr) minmax(0, auto) 10px 16px; grid-template-areas: "ico lbl val dot go"; column-gap: 12px; }
+.byk-resrep__ico { grid-area: ico; } .byk-resrep__lbl { grid-area: lbl; } .byk-resrep__val { grid-area: val; max-width: none; } .byk-resrep__dot { grid-area: dot; } .byk-resrep__go { grid-area: go; }
+@media (max-width: 560px) {
+  .byk-resrep__row { grid-template-columns: 36px minmax(0, 1fr) 10px 16px; grid-template-areas: "ico lbl dot go" "ico val dot go"; row-gap: 2px; padding: 8px; }
+  .byk-resrep__val { text-align: left; font-size: 15px; }
+}
+/* Fiche de savoir : le titre garde la largeur, les boutons passent dessous sur écran étroit */
+.byk-khead__main { flex: 1 1 240px; min-width: 0; }
+.byk-kdomainhead .byk-viewhead__row { flex-wrap: wrap; }
+@media (max-width: 600px) { .byk-kdomainhead .byk-viewhead__tools { flex-basis: 100%; justify-content: flex-end; margin-left: 0; } }

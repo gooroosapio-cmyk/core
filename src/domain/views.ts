@@ -69,6 +69,20 @@ export function myDayEntries(entries: DayEntry[], date: string): DayEntry[] {
   return entries.filter((e) => e.date === date && !e.removed).sort((a, b) => a.order - b.order);
 }
 
+/**
+ * Tâches de Ma journée : celles ajoutées à la journée et, d'office, toutes les tâches ouvertes dont l'échéance est aujourd'hui
+ * (sauf si l'utilisateur les a retirées de la journée). Les importantes passent en tête, puis l'ordre de la journée.
+ */
+export function myDayTasks(tasks: Task[], entries: DayEntry[], today: string, liveListIds: Set<string>): Task[] {
+  const day = entries.filter((e) => e.date === today);
+  const removed = new Set(day.filter((e) => e.removed).map((e) => e.taskId));
+  const order = new Map(myDayEntries(entries, today).map((e, i) => [e.taskId, i]));
+  const picked = tasks.filter((t) => isLive(t) && t.status !== 'cancelled' && !removed.has(t.id)
+    && (order.has(t.id) || (t.status === 'todo' && t.dueDate === today && liveListIds.has(t.listId))));
+  const rank = (t: Task) => order.get(t.id) ?? 1e6 + (t.startTime ? Number(t.startTime.replace(':', '')) : 2400);
+  return picked.sort((a, b) => Number(b.important) - Number(a.important) || rank(a) - rank(b) || a.title.localeCompare(b.title, 'fr'));
+}
+
 export type SuggestionKind = 'yesterday' | 'due' | 'overdue' | 'important' | 'goal' | 'recurring' | 'recent';
 export const SUGGESTION_LABEL: Record<SuggestionKind, string> = {
   yesterday: 'Non terminées hier', due: "Échéance aujourd'hui", overdue: 'En retard',

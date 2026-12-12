@@ -9,6 +9,7 @@ import { categoriesFor, DOMAIN_ICON, DOMAIN_LABEL, DOMAINS, EMPTY_FILTER, filter
 import { relDay } from '../domain/dates';
 import { dueState, isDue, MASTERY_LABEL, STEP_LABEL } from '../domain/review';
 import { KnowledgeDialog } from '../ui/KnowledgeDialog';
+import { tagTone } from '../ui/tagTone';
 import { EmptyState, Icon } from '../ui/primitives';
 
 const SORTS: Record<KnowledgeSort, string> = { learned: "Date d'apprentissage", next: 'Prochaine révision', title: 'Titre', updated: 'Dernière modification' };
@@ -33,7 +34,7 @@ export function KnowledgeRow({ k, today, onOpen }: { k: Knowledge; today: string
             {k.category && <span className="byk-ktag">{k.category}</span>}
             <span>{MASTERY_LABEL[k.mastery]}</span>
             <ReviewBadge k={k} today={today} />
-            {k.tags.slice(0, 3).map((t) => <span key={t} className="byk-hash">#{t}</span>)}
+            {k.tags.slice(0, 3).map((t) => <span key={t} className="byk-hash" data-tone={tagTone(t)}>#{t}</span>)}
           </span>
         </span>
       </button>

@@ -5,7 +5,7 @@ import * as A from './data/actions';
 import { db } from './data/db';
 import { useDays, useGroups, useLists, useNow, useSaveState, useSettings, useTasks, useToday } from './data/hooks';
 import { SYSTEM_LIST_ID, type TaskList } from './data/types';
-import { filterSmart, isLive, myDayEntries } from './domain/views';
+import { filterSmart, isLive, myDayTasks } from './domain/views';
 import { ListDialogs, listMenu, type ListDialog } from './ui/ListDialogs';
 import { ContextMenuLayer } from './ui/ContextMenu';
 import { Icon, IconButton, Menu, Toasts, type IconName } from './ui/primitives';
@@ -286,10 +286,10 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const reviewDue = knowledge.filter((k) => !k.archived && isDue(k.review, today)).length;
   const liveIds = new Set(lists.filter((l) => !l.archived).map((l) => l.id));
   const live = tasks.filter(isLive);
-  const myDayIds = new Set(myDayEntries(days, today).map((e) => e.taskId));
+  const reportedToday = new Set(days.filter((e) => e.date === today && e.decision === 'reported').map((e) => e.taskId));
   const todo = (k: Exclude<SmartKey, 'myday'>) => filterSmart(k, tasks, SYSTEM_LIST_ID, liveIds, today).filter((t) => t.status === 'todo').length;
   const counts: Record<SmartKey, number> = {
-    myday: live.filter((t) => t.status === 'todo' && myDayIds.has(t.id)).length,
+    myday: myDayTasks(tasks, days, today, liveIds).filter((t) => t.status === 'todo' && !reportedToday.has(t.id)).length,
     important: todo('important'), planned: todo('planned'), overdue: todo('overdue'), recurring: todo('recurring'),
     all: todo('all'), completed: 0, tasks: todo('tasks'),
   };

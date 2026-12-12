@@ -89,3 +89,28 @@ describe('3.10 : objectifs incomplets', () => {
     expect(isTracked(g)).toBe(false);
   });
 });
+
+describe('3.10.1 : Ma journée et tags', () => {
+  it('Ma journée montre toutes les tâches du jour (ajoutées et échéance du jour), importantes en tête', async () => {
+    const { myDayTasks } = await import('../src/domain/views');
+    const a = await A.createTask('Ajoutée', { myDay: '2026-12-12' });
+    const b = await A.createTask('Échéance du jour');
+    await A.setDue(b.id, '2026-12-12');
+    const c = await A.createTask('Importante du jour');
+    await A.setDue(c.id, '2026-12-12');
+    await A.updateTask(c.id, { important: true });
+    const d = await A.createTask('Retirée');
+    await A.setDue(d.id, '2026-12-12');
+    await A.addToMyDay([d.id], '2026-12-12');
+    await A.removeFromMyDay(d.id, '2026-12-12');
+    const got = myDayTasks(await db.tasks.toArray(), await db.days.toArray(), '2026-12-12', new Set(['tasks']));
+    expect(got.map((t) => t.title)).toEqual(['Importante du jour', 'Ajoutée', 'Échéance du jour']);
+    expect(got.some((t) => t.id === a.id)).toBe(true);
+  });
+  it('un tag garde toujours la même couleur parmi 3', async () => {
+    const { tagTone } = await import('../src/ui/tagTone');
+    expect(tagTone('finance')).toBe(tagTone('#Finance'));
+    expect(new Set(['finance', 'sante', 'projet', 'maison', 'sport', 'lecture', 'travail'].map(tagTone)).size).toBeGreaterThan(1);
+    expect(['a', 'b', 'c']).toContain(tagTone('x'));
+  });
+});

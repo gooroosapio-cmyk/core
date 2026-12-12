@@ -4,7 +4,7 @@ import * as A from '../data/actions';
 import { useArbitrations, useDays, useLists, useNotes, useNow, useSettings, useTasks, useToday } from '../data/hooks';
 import { SYSTEM_LIST_ID, type Task } from '../data/types';
 import { addDays, longDay, relDay, timeOf } from '../domain/dates';
-import { arbitrationCandidates, arbitrationDue, isLive, myDayEntries, suggestions, SUGGESTION_LABEL } from '../domain/views';
+import { arbitrationCandidates, arbitrationDue, isLive, myDayEntries, myDayTasks, suggestions, SUGGESTION_LABEL } from '../domain/views';
 import { Dialog, EmptyState, Icon, Menu, toast } from '../ui/primitives';
 import { QuickAdd } from '../ui/QuickAdd';
 import { TaskRow } from '../ui/TaskRow';
@@ -37,7 +37,11 @@ export function MyDay() {
   const noteCount = useMemo(() => { const m = new Map<string, number>(); for (const n of notes) if (!n.archived) m.set(n.taskId, (m.get(n.taskId) ?? 0) + 1); return m; }, [notes]);
 
   const entries = myDayEntries(days, today);
-  const selected = entries.map((e) => byId.get(e.taskId)).filter((t): t is Task => !!t && isLive(t));
+  const inDay = new Set(entries.map((e) => e.taskId));
+  const selected = myDayTasks(tasks, days, today, liveIds);
+  const shown = new Set(selected.map((t) => t.id));
+  const overdueTasks = tasks.filter((t) => isLive(t) && t.status === 'todo' && !!t.dueDate && t.dueDate < today && liveIds.has(t.listId) && !shown.has(t.id))
+    .sort((a, b) => Number(b.important) - Number(a.important) || (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
   const reportedIds = new Set(entries.filter((e) => e.decision === 'reported').map((e) => e.taskId));
   const openTasks = selected.filter((t) => t.status === 'todo' && !reportedIds.has(t.id));
   const reportedTasks = selected.filter((t) => t.status === 'todo' && reportedIds.has(t.id));
@@ -51,8 +55,9 @@ export function MyDay() {
       today, onOpen: (id) => open(id), notesCount: noteCount.get(t.id),
       listName: listName.get(t.listId),
       menu: [
-        t.status === 'todo' && i > 0 && { label: 'Monter', icon: 'arrow-left', onSelect: () => void A.moveInMyDay(today, t.id, -1) },
-        t.status === 'todo' && i < openTasks.length - 1 && { label: 'Descendre', icon: 'arrow-right', onSelect: () => void A.moveInMyDay(today, t.id, 1) },
+        !inDay.has(t.id) && t.status === 'todo' && { label: 'Garder dans Ma journée', icon: 'sun', onSelect: () => void A.addToMyDay([t.id], today) },
+        inDay.has(t.id) && t.status === 'todo' && i > 0 && { label: 'Monter', icon: 'arrow-left', onSelect: () => void A.moveInMyDay(today, t.id, -1) },
+        inDay.has(t.id) && t.status === 'todo' && i < openTasks.length - 1 && { label: 'Descendre', icon: 'arrow-right', onSelect: () => void A.moveInMyDay(today, t.id, 1) },
         { label: 'Retirer de Ma journée', icon: 'sun', onSelect: () => { void A.removeFromMyDay(t.id, today); toast('Retirée de Ma journée. La tâche reste dans sa liste.', [{ label: 'Annuler', run: () => void A.addToMyDay([t.id], today) }]); } },
         { label: "Ouvrir la liste d'origine", icon: 'inbox', onSelect: () => nav(t.listId === SYSTEM_LIST_ID ? viewPath.tasks : viewPath.list(t.listId)) },
         { label: 'Mettre à la corbeille', icon: 'trash', danger: true, onSelect: () => { void A.trashTask(t.id); toast('Tâche placée dans la corbeille.', [{ label: 'Annuler', run: () => void A.restoreTask(t.id) }]); } },
@@ -107,6 +112,13 @@ export function MyDay() {
           <EmptyState title={doneTasks.length ? 'Tout est fait pour aujourd’hui' : 'Une page blanche pour aujourd’hui'}>
             {doneTasks.length ? 'Belle journée.' : <>Ajoute une tâche ci-dessous ou pioche dans les <button type="button" className="byk-link" onClick={() => setDialog('suggest')}>suggestions</button>.</>}
           </EmptyState>
+        )}
+
+        {overdueTasks.length > 0 && (
+          <details className="byk-section byk-details">
+            <summary className="byk-section__toggle">En retard <span className="byk-count">{overdueTasks.length}</span></summary>
+            <ul className="byk-tasks">{overdueTasks.map(row)}</ul>
+          </details>
         )}
 
         {reportedTasks.length > 0 && (

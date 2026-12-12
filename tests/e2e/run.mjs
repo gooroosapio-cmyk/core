@@ -1104,6 +1104,7 @@ try {
     await axe(p3, 'accueil');
     await p3.getByRole('button', { name: 'Commencer' }).click();
     await p3.waitForURL(/\/connexion$/);
+    await p3.locator('.byk-pill--google').first().waitFor();
     check('Connexion : page dédiée, Google en premier', (await p3.locator('.byk-pill--google').count()) === 1);
     await p3.waitForTimeout(300);
     await p3.screenshot({ path: `${SHOTS}/412-connexion.png` });

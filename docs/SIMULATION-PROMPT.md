@@ -1,6 +1,6 @@
 # Prompt : jeu de données de simulation (compte de test, 6 mois)
 
-À copier tel quel dans l'outil qui écrira le script de génération. Le fichier produit sera **validé** (`node scripts/validate-simulation.mjs <fichier>`) avant d'être importé, **uniquement** dans le compte de test `gooroosapio@gmail.com`, jamais dans le compte principal.
+À copier tel quel dans l'outil qui écrira le script de génération. Le fichier produit sera **validé** (`node scripts/validate-simulation.mjs <fichier>`) avant d'être importé, **uniquement** dans le compte de test `[adresse du compte de test]`, jamais dans le compte principal.
 
 ---
 

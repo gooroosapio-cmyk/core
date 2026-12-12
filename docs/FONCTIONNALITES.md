@@ -1,5 +1,13 @@
 # Fonctionnalités, limites et suite
 
+## v3.9.2 — vérifications finales (12 décembre 2026)
+
+- Sécurité serveur : RLS actif sur les 7 tables ; aucune lecture anonyme ; chaque ligne et chaque pièce jointe est réservée à son propriétaire (`owner_id = auth.uid()`, dossier = identifiant du compte) ; bucket privé, 10 Mo par fichier ; fonctions serveur à `search_path` figé ; statistiques d'administration agrégées et refusées hors administrateur.
+- Performance : `auth.uid()` évalué une seule fois par requête dans les règles d'accès ; index ajouté sur `push_subscriptions.owner_id`.
+- Application publiée : seule la clé publique Supabase y figure ; aucune adresse e-mail, aucune clé secrète ; en-têtes CSP, HSTS, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy.
+- Dépendances : passage à React Router 7 (corrige des failles de redirection et de ReDoS) ; 0 vulnérabilité dans les dépendances de production.
+- Données : 2 comptes confirmés ; les objets synchronisés appartiennent tous au compte de test ; aucun objet ni fichier orphelin ; aucun conflit ouvert.
+
 ## v3.9.1
 
 - Tableau de bord : retour à la présentation de la 3.8 (Indicateurs, Argent, Raccourcis), sans le bloc « Synthèse des abonnements » ajouté en 3.9. La synthèse des abonnements reste la carte Abonnements et le graphique par catégorie.

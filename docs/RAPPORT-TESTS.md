@@ -1,4 +1,4 @@
-# Rapport de tests — v3.9.1 (version pilote)
+# Rapport de tests — v3.9.2 (version pilote)
 
 ## Tests unitaires (`npm test`) — 126/126 réussis
 

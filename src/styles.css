@@ -2244,7 +2244,7 @@ button, a, [role="button"], [role="tab"], .byk-nav__row, .byk-task, .byk-tile, s
 .byk-serieshist__dot.is-missed { background: var(--line-strong); }
 .byk-tag--quiet { opacity: .75; }
 /* 3.10.1 — tags : 3 couleurs stables, jamais de rouge (réservé aux retards) */
-.byk-hash[data-tone], .byk-chip--tag[data-tone] { --tag: #3b78d8; color: color-mix(in srgb, var(--tag) 78%, var(--ink)); background: color-mix(in srgb, var(--tag) 13%, transparent) !important; }
+.byk-hash[data-tone], .byk-chip--tag[data-tone] { --tag: #3b78d8; color: color-mix(in srgb, var(--tag) 50%, var(--ink)); background: color-mix(in srgb, var(--tag) 11%, transparent) !important; }
 .byk-hash[data-tone] { padding: 1px 7px; border-radius: 99px; }
 [data-tone="b"].byk-hash, [data-tone="b"].byk-chip--tag { --tag: #2f9e6b; }
 [data-tone="c"].byk-hash, [data-tone="c"].byk-chip--tag { --tag: #7a5bd1; }

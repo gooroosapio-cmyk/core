@@ -117,12 +117,13 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 .byk-switch { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
 .byk-switch input, .byk-pick__label input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; margin: 0; }
 
-/* ---------- Disposition (Fold7 : < 600 / 600–999 / ≥ 1000) ---------- */
+/* ---------- Disposition (Fold7 : < 600 / 600–1199 / ≥ 1200) ---------- */
 .byk-app { height: 100dvh; display: grid; overflow: hidden; }
 .byk-app--narrow { grid-template-columns: 1fr; }
 .byk-app--medium { grid-template-columns: 296px minmax(0, 1fr); }
 .byk-app--medium.has-detail { grid-template-columns: minmax(0, 1fr) minmax(340px, 46%); }
-.byk-app--wide { grid-template-columns: 296px minmax(0, 1fr) minmax(360px, 34%); }
+.byk-app--wide { grid-template-columns: 296px minmax(0, 1fr); }
+.byk-app--wide.has-detail { grid-template-columns: 296px minmax(0, 1fr) minmax(360px, 32%); }
 .byk-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .byk-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .byk-page { flex: 1; overflow-y: auto; padding: 0 16px 24px; scrollbar-gutter: stable; }
@@ -780,7 +781,10 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 @media (pointer: coarse) { .byk-group__toggle { min-height: 44px; } }
 .byk-newlist { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; margin-top: 4px; padding: 0 10px; border: 1px dashed var(--line-strong); border-radius: 10px; background: none; color: var(--muted); font-size: 13.5px; }
 .byk-newlist:hover { color: var(--ink); background: var(--sheet); }
-.byk-sidebar__foot { list-style: none; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 4px 8px calc(6px + env(safe-area-inset-bottom)) 0; border-top: 1px solid var(--line); }
+.byk-sidebar__foot { list-style: none; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 4px 8px calc(6px + env(safe-area-inset-bottom)) 0; border-top: 1px solid var(--line); }
+.byk-dashlink { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 4px 6px 0 0; padding: 0 12px; border-radius: 12px; color: var(--ink); text-decoration: none; font-weight: 500; font-size: 14.5px; background: var(--sheet); border: 1px solid var(--line); }
+.byk-dashlink:hover { border-color: var(--line-strong); }
+.byk-dashlink.active { background: var(--accent-soft, color-mix(in srgb, var(--accent) 14%, var(--sheet))); border-color: var(--accent); color: var(--accent-ink); }
 .byk-footlink { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 44px; border-radius: 10px; color: var(--muted); text-decoration: none; font-size: 11px; }
 .byk-footlink:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); }
 .byk-footlink.active { color: var(--accent-ink); background: var(--paper); }
@@ -1048,7 +1052,10 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 
 /* ---------- 3.0 : Planner heure par heure ---------- */
 .byk-modes { margin: 8px 0 0; }
-.byk-plan { --pl: #5FAE72; padding-top: 8px; }
+.byk-plan { --pl: #5FAE72; padding-top: 8px; container: plan / inline-size; }
+.byk-plan__at { display: none; }
+.byk-plan__cols { display: grid; gap: 0 28px; align-items: start; }
+.byk-plan__title, .byk-plan__untimed .byk-link { overflow-wrap: break-word; word-break: normal; hyphens: auto; }
 [data-theme='graphite'] .byk-plan, [data-theme='midnight'] .byk-plan, [data-theme='forest'] .byk-plan { --pl: #6CC383; }
 .byk-plan__week { display: flex; align-items: center; gap: 4px; }
 .byk-plan__days { flex: 1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
@@ -1073,7 +1080,7 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 .byk-plan__clock { position: relative; z-index: 1; }
 .byk-plan__body { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 0; border: 0; background: none; text-align: left; color: var(--ink); }
 .byk-plan__range { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.byk-plan__title { font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.byk-plan__title { font-size: 16px; font-weight: 500; }
 .byk-plan__item.is-done .byk-plan__title { text-decoration: line-through; color: var(--muted); }
 .byk-plan__live { align-self: flex-start; font-size: 11px; font-weight: 600; color: var(--pl); text-transform: uppercase; letter-spacing: .06em; }
 .byk-plan__check { align-self: center; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--pl); background: none; color: transparent; display: grid; place-items: center; transition: background .2s var(--ease), transform .2s var(--ease); }
@@ -1104,6 +1111,24 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
   .byk-plan__day { padding: 6px 0 9px; }
   .byk-plan__week .byk-iconbtn { width: 32px; min-width: 32px; }
 }
+/* Assez de place : frise et « Sans horaire » côte à côte. */
+@container plan (min-width: 860px) {
+  .byk-plan__cols { grid-template-columns: minmax(0, 1fr) minmax(240px, 34%); }
+  .byk-plan__untimed { margin-top: 0; position: sticky; top: 8px; }
+}
+/* Peu de place : on empile et on retire la colonne horaire (l'heure reste lisible dans la carte). */
+@container plan (max-width: 460px) {
+  .byk-plan__item { grid-template-columns: 34px minmax(0, 1fr) 34px !important; gap: 8px !important; }
+  .byk-plan__time { display: none; }
+  .byk-plan__at { display: inline; }
+  .byk-plan__node { border-radius: 17px; padding-top: 9px; }
+  .byk-plan__check { width: 32px; height: 32px; }
+  .byk-plan__gap { margin-left: 0 !important; padding-left: 26px !important; }
+  .byk-plan__gap::before { left: 16px !important; }
+  .byk-plan__title { font-size: 15px; }
+  .byk-plan__days { gap: 2px; }
+  .byk-plan__day strong { font-size: 15px; }
+}
 
 /* ---------- 3.0 : navigation — Objectifs/Ressources puis Savoirs · Tracker · Journal ---------- */
 .byk-tools { list-style: none; margin: 6px 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
@@ -1119,6 +1144,19 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 .byk-chart g[tabindex]:nth-child(n) .byk-chart__bar { animation-delay: calc(var(--i, 0) * 30ms); }
 .byk-hbar__track i, .byk-gbar__track i, .byk-kpi__meter i { transform-origin: 0 50%; animation: byk-grow-x .7s var(--ease) both; }
 .byk-kpis > li { animation: byk-rise .4s var(--ease) both; }
+/* 3.8 : tableau de bord en trois blocs — indicateurs, argent, raccourcis */
+.byk-dash__label { margin: 4px 2px 8px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.byk-dash__row2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; margin-top: 18px; align-items: start; }
+.byk-kpis--two { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.byk-shortcuts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.byk-shortcut { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--sheet); color: var(--ink); text-align: left; }
+.byk-shortcut:hover { border-color: var(--line-strong); }
+.byk-shortcut > span { display: flex; flex-direction: column; min-width: 0; }
+.byk-shortcut strong { font-weight: 600; font-size: 14.5px; }
+.byk-shortcut small { color: var(--muted); font-size: 12.5px; }
+.byk-shortcut.is-alert { border-color: var(--late); }
+.byk-shortcut.is-alert small { color: var(--late); }
+@media (max-width: 760px) { .byk-dash__row2 { grid-template-columns: 1fr; } }
 .byk-kpis > li:nth-child(2) { animation-delay: 40ms; } .byk-kpis > li:nth-child(3) { animation-delay: 80ms; } .byk-kpis > li:nth-child(4) { animation-delay: 120ms; }
 .byk-kpis > li:nth-child(5) { animation-delay: 160ms; } .byk-kpis > li:nth-child(6) { animation-delay: 200ms; } .byk-kpis > li:nth-child(7) { animation-delay: 240ms; } .byk-kpis > li:nth-child(8) { animation-delay: 280ms; }
 .byk-dcard { animation: byk-rise .45s var(--ease) both; }
@@ -1844,7 +1882,7 @@ li:nth-child(4n+4) > .byk-kpi, li:nth-child(4n+4) > .byk-pkpi, li:nth-child(4n+4
 .byk-vcard__exp.is-soon { color: #b45309; font-weight: 600; } .byk-vcard__exp.is-late { color: var(--late); font-weight: 600; }
 .byk-fab { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); z-index: 30; width: 60px; height: 60px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--accent); color: var(--bg); box-shadow: 0 14px 28px -10px color-mix(in srgb, var(--accent) 80%, #000); transition: transform .2s var(--ease); }
 .byk-fab:hover { transform: scale(1.06) rotate(90deg); }
-.byk-app--wide .byk-fab { right: calc(max(360px, 34vw) + 24px); }
+.byk-app--wide.has-detail .byk-fab { right: calc(max(360px, 32vw) + 24px); }
 .byk-vault__drop { width: 100%; min-height: 88px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px; border: 2px dashed var(--line-strong); border-radius: 16px; background: none; color: var(--muted); margin-bottom: 12px; }
 .byk-vault__drop.is-small { min-height: 100%; aspect-ratio: auto; margin: 0; flex-direction: column; }
 .byk-vault__kinds { display: flex; flex-wrap: wrap; gap: 6px; }

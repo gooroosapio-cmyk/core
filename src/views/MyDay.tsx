@@ -81,7 +81,7 @@ export function MyDay() {
         </div>
         <div className="byk-tabs byk-tabs--sm byk-modes" role="tablist" aria-label="Affichage de Ma journée">
           <button type="button" role="tab" aria-selected={mode === 'list'} className={`byk-tabbtn ${mode === 'list' ? 'is-on' : ''}`} onClick={() => setMode('list')}><Icon name="list" size={15} />Liste</button>
-          <button type="button" role="tab" aria-selected={mode === 'planner'} className={`byk-tabbtn ${mode === 'planner' ? 'is-on' : ''}`} onClick={() => setMode('planner')}><Icon name="planner" size={15} />Planner</button>
+          <button type="button" role="tab" aria-selected={mode === 'planner'} className={`byk-tabbtn ${mode === 'planner' ? 'is-on' : ''}`} onClick={() => setMode('planner')}><Icon name="planner" size={15} />Planning</button>
         </div>
       </header>
 

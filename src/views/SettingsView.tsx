@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as A from '../data/actions';
 import { exportCsv, exportJson, parseBackup, resetDevice, restoreBackup, type Backup } from '../data/backup';
 import * as S from '../sync/controller';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useFullscreen } from '../ui/fullscreen';
 import { useSettings } from '../data/hooks';
 import type { AccentKey, ThemeKey, ToneMode } from '../data/types';
@@ -46,6 +46,12 @@ export function SettingsView() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Backup | null>(null);
   const nav = useNavigate();
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    const el = document.getElementById(hash.slice(1));
+    if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); }
+  }, [hash]);
   const fs = useFullscreen();
   const [storage, setStorage] = useState<{ persisted: boolean | null; usage?: number; quota?: number }>({ persisted: null });
   const perm = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
@@ -107,7 +113,7 @@ export function SettingsView() {
             ))}
           </div>
           <h3 className="byk-set__sub" id="set-tones">Couleurs secondaires</h3>
-          <p className="byk-muted byk-set__hint">Teintes des espaces, des listes, du tracker et des pastilles. « Selon le thème » : vives en Écran clair, douces sur papier.</p>
+          <p className="byk-muted byk-set__hint">Teintes des espaces, des listes, des habitudes et des pastilles. « Selon le thème » : vives en Écran clair, douces sur papier.</p>
           <div className="byk-tonemodes" role="radiogroup" aria-labelledby="set-tones">
             {TONE_MODES.map((t) => {
               const on = (s.tones ?? 'auto') === t.key;
@@ -208,7 +214,7 @@ export function SettingsView() {
           </div>
         </section>
 
-        <section className="byk-set">
+        <section className="byk-set" id="a-propos" tabIndex={-1}>
           <h2 className="byk-set__title">À propos</h2>
           <p className="byk-muted">B.I.KUGAN {__APP_VERSION__} · <strong>Version pilote</strong> — Think. Act. Remember. Evolve.<br />© {new Date().getFullYear()} B.I.KUGAN. Propulsé par gooroo · Patrick Dali. Tous droits réservés.<br />Local d'abord : tout fonctionne sans compte. Avec un compte, la synchronisation est facultative et se fait appareil par appareil.</p>
         </section>
@@ -219,7 +225,7 @@ export function SettingsView() {
           <button type="button" className="byk-btn" onClick={() => setWipe(null)}>Annuler</button>
           <button type="button" className="byk-btn byk-btn--danger" disabled={wipe.word.trim().toUpperCase() !== 'EFFACER'} onClick={() => void doWipe()}>Télécharger la sauvegarde puis effacer</button>
         </>}>
-          <p><strong>Toutes les données de cet appareil seront effacées</strong> : tâches, listes, notes, pièces jointes, Savoirs, objectifs, ressources, tracker, journaux, vision board, profil et finances. Les réglages (thème, fuseau, notifications) sont conservés.</p>
+          <p><strong>Toutes les données de cet appareil seront effacées</strong> : tâches, listes, notes, pièces jointes, Savoirs, objectifs, ressources, habitudes, journaux, vision board, profil et finances. Les réglages (thème, fuseau, notifications) sont conservés.</p>
           <p className="byk-muted">Une sauvegarde complète est d’abord téléchargée : tu pourras tout restaurer avec « Restaurer une sauvegarde… ». Rien n’est effacé sur le serveur.</p>
           <label className="byk-switch"><input type="checkbox" checked={wipe.vault} onChange={(e) => setWipe({ ...wipe, vault: e.target.checked })} /> Effacer aussi le Coffre (il sera alors inclus dans la sauvegarde téléchargée)</label>
           <label className="byk-field"><span>Pour confirmer, écris EFFACER</span><input className="byk-input" value={wipe.word} onChange={(e) => setWipe({ ...wipe, word: e.target.value })} autoComplete="off" /></label>

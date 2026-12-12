@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { db } from '../data/db';
-import { authMessage, getClient, hasSessionHint, supabaseRemote, syncConfigured } from './client';
+import { authMessage, getClient, hasSessionHint, supabaseRemote, syncConfigured, urlAuthError } from './client';
 import { bindAccount, resetCursor, SYNC_TABLES, syncMeta, syncOnce, type SyncReport } from './engine';
 
 /**
@@ -87,9 +87,14 @@ async function attach() {
     if (event === 'SIGNED_OUT') stopLoop();
     if (event === 'SIGNED_IN' && state.enabled) void bindAccount(session!.user.id).then(startLoop);
   });
-  const { data } = await c.auth.getSession();
+  // Retour de Google ou d'un lien e-mail : l'erreur éventuelle est affichée, jamais avalée.
+  const urlErr = urlAuthError();
+  const hadCode = new URLSearchParams(location.search).has('code');
+  const { data, error } = await c.auth.getSession();
   set({ user: toUser(data.session?.user), ready: true });
-  if (/[?&](code|error_description)=/.test(location.search)) history.replaceState(null, '', location.pathname);
+  if (urlErr) set({ error: authMessage(urlErr) });
+  else if (hadCode && !data.session) set({ error: authMessage(error ?? new Error('code verifier')) });
+  if (urlErr || /[?&](code|error|error_description)=/.test(location.search)) history.replaceState(null, '', location.pathname);
   if (state.user && state.enabled) { await bindAccount(state.user.id); startLoop(); }
 }
 
@@ -112,6 +117,7 @@ export async function signUp(email: string, password: string): Promise<'confirm'
 }
 export const sendReset = (email: string) => run((c) => c.auth.resetPasswordForEmail(email, { redirectTo: redirect() }));
 export async function setNewPassword(password: string) { await run((c) => c.auth.updateUser({ password })); set({ recovery: false }); }
+export const resendConfirmation = (email: string) => run((c) => c.auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirect() } }));
 export const signInGoogle = () => run((c) => c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirect() } }));
 export async function signOut() {
   stopLoop();

@@ -85,18 +85,36 @@ const SEEN_KEY = 'byk-pro-prompted';
 export const PROMPT_DELAY = 2 * 60 * 1000;
 
 /** Présente l'offre une seule fois par appareil, 2 minutes après l'ouverture de l'application (jamais par-dessus un dialogue). */
+/**
+ * Vrai si l'utilisateur est occupé : une fenêtre est déjà ouverte (une seule fenêtre principale à la fois),
+ * un éditeur ou une fiche est affiché, un champ a le focus, ou une touche a été frappée il y a moins de 20 s.
+ */
+export function userIsBusy(lastKey: number, now = Date.now()): boolean {
+  if (now - lastKey < 20_000) return true;
+  if (document.querySelector('[role="dialog"], [role="alertdialog"], [aria-modal="true"], .byk-editor, .byk-detail:not(.byk-detail--empty), .byk-jeditor')) return true;
+  const a = document.activeElement as HTMLElement | null;
+  return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+}
+
 export function PremiumPrompt() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     let seen = true;
     try { seen = !!localStorage.getItem(SEEN_KEY); } catch { /* stockage indisponible : on ne dérange pas */ }
     if (seen) return;
-    const t = setTimeout(() => {
-      if (document.querySelector('[role="dialog"]')) return; // ne coupe jamais une saisie en cours
+    let lastKey = 0;
+    const onKey = () => { lastKey = Date.now(); };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('input', onKey, true);
+    let t = 0;
+    const tryOpen = () => {
+      // Mise en attente pendant une saisie ou tant qu'une autre fenêtre est ouverte : on réessaie plus tard.
+      if (userIsBusy(lastKey)) { t = window.setTimeout(tryOpen, 15_000); return; }
       try { localStorage.setItem(SEEN_KEY, new Date().toISOString()); } catch { /* indisponible */ }
       setOpen(true);
-    }, PROMPT_DELAY);
-    return () => clearTimeout(t);
+    };
+    t = window.setTimeout(tryOpen, PROMPT_DELAY);
+    return () => { clearTimeout(t); window.removeEventListener('keydown', onKey, true); window.removeEventListener('input', onKey, true); };
   }, []);
   if (!open) return null;
   return <Dialog title="Découvre B.I.KUGAN Pro" onClose={() => setOpen(false)}><PremiumOffer compact onLater={() => setOpen(false)} /></Dialog>;

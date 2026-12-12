@@ -19,7 +19,6 @@ import { useHabits, useTrackLogs } from './data/tracker';
 import { dayState, logMap, trackItems } from './domain/tracker';
 import { ListView } from './views/ListView';
 
-const COPY_YEAR = new Date().getFullYear();
 import { MyDay } from './views/MyDay';
 import { PremiumPrompt, PremiumView } from './views/PremiumView';
 import { LoginView, WelcomeView, wasWelcomed } from './views/WelcomeView';
@@ -52,9 +51,9 @@ const NotificationsView = lazy(() => import('./views/NotificationsView').then((m
 function LegacyKnowledge() { const { id } = useParams(); return <Navigate to={`/savoirs/${id ?? ''}`} replace />; }
 
 export type Layout = 'narrow' | 'medium' | 'wide';
-const layoutOf = (w: number): Layout => (w < 600 ? 'narrow' : w < 1000 ? 'medium' : 'wide');
+const layoutOf = (w: number): Layout => (w < 600 ? 'narrow' : w < 1200 ? 'medium' : 'wide');
 
-/** Disposition suivant la largeur réelle (Fold7 plié ≈ 412 px, déplié ≈ 832 px, tablette/PC ≥ 1000 px). */
+/** Disposition suivant la largeur réelle (Fold7 plié ≈ 412 px, déplié ≈ 832 px, PC ≥ 1200 px). */
 function useLayout(): Layout {
   const [l, setL] = useState(() => layoutOf(window.innerWidth));
   useEffect(() => {
@@ -156,15 +155,6 @@ export function App() {
 
       {detailOpen && (
         <TaskDetail key={openId} id={openId!} today={today} tz={settings.timeZone} onClose={() => open(null)} onOpen={(id) => open(id)} />
-      )}
-      {!detailOpen && layout === 'wide' && (
-        <aside className="byk-detail byk-detail--empty" aria-label="Fiche de la tâche">
-          <div className="byk-detail__blank">
-            <BrandLogo height={56} />
-            <p className="byk-hand">Choisis une tâche</p>
-            <p className="byk-muted">Sa fiche s'ouvre ici : étapes, échéance, rappel, notes.</p>
-          </div>
-        </aside>
       )}
       <PremiumPrompt />
       <FullscreenManager />
@@ -305,19 +295,18 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
     { to: '/ressources', label: 'Ressources', icon: 'wallet', tone: 'lin', badge: renewSoon, title: renewSoon ? `Ressources · ${renewSoon} renouvellement(s) dans les 7 jours` : resCount ? `Ressources · ${resCount}` : 'Ressources' },
     { to: '/coffre', label: 'Coffre', icon: 'vault', tone: 'graphite', title: 'Coffre : pièces d’identité, papiers, factures' },
     { to: '/savoirs', label: 'Savoirs', icon: 'savoirs', tone: 'sauge', badge: reviewDue, title: knowledgeCount ? `${knowledgeCount} fiche(s), ${reviewDue} révision(s) due(s)` : 'Savoirs' },
-    { to: '/tracker', label: 'Tracker', icon: 'tracker', tone: 'ciel', badge: trackPending, title: `${trackPending} habitude(s) à pointer aujourd'hui` },
-    { to: '/journaux', label: 'Journal', icon: 'journal', tone: 'rose', title: 'Journaux' },
+    { to: '/tracker', label: 'Habitudes', icon: 'tracker', tone: 'ciel', badge: trackPending, title: `${trackPending} habitude(s) à pointer aujourd'hui` },
+    { to: '/journaux', label: 'Journaux', icon: 'journal', tone: 'rose', title: 'Journaux' },
   ];
 
   return (
     <nav ref={ref} className="byk-sidebar" aria-label="Navigation principale">
       <div className="byk-sidebar__brand">
-        <NavLink to="/tableau-de-bord" className="byk-brand" aria-label="Tableau de bord" title="Ouvrir le tableau de bord">
-          <BrandLogo variant="full" height={28} className="byk-brand__logo" />
-          <Icon name="dashboard" size={16} className="byk-brand__hint" />
-        </NavLink>
+        <span className="byk-brand"><BrandLogo variant="full" height={28} className="byk-brand__logo" title="B.I.KUGAN" /></span>
         {onClose && <IconButton icon="close" label="Fermer la navigation" onClick={onClose} className="byk-sidebar__close" />}
       </div>
+
+      <NavLink to="/tableau-de-bord" className="byk-dashlink"><Icon name="dashboard" size={18} /><span>Tableau de bord</span></NavLink>
 
       <p className="byk-navhead" id="byk-nav-views">Tâches</p>
       <ul className="byk-tiles" aria-labelledby="byk-nav-views">
@@ -408,8 +397,8 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
         <li><NavLink to="/profil" className="byk-footlink" title="Profil : mes ressources personnelles"><Icon name="user" size={18} /><span>Profil</span></NavLink></li>
         <li><NavLink to="/corbeille" className="byk-footlink" title="Corbeille"><Icon name="trash" size={18} /><span>Corbeille</span></NavLink></li>
         <li><NavLink to="/parametres" className="byk-footlink" title="Paramètres"><Icon name="settings" size={18} /><span>Paramètres</span></NavLink></li>
+        <li><NavLink to="/parametres#a-propos" className="byk-footlink" title="À propos, version et crédits"><Icon name="info" size={18} /><span>À propos</span></NavLink></li>
       </ul>
-      <p className="byk-copy"><span>© {COPY_YEAR} B.I.KUGAN · <b>Version pilote</b> {__APP_VERSION__}</span><span>Propulsé par gooroo · Patrick Dali</span></p>
       <ListDialogs dialog={dialog} setDialog={setDialog} onCreated={(l) => nav(viewPath.list(l.id))} />
     </nav>
   );

@@ -121,7 +121,7 @@ export function DashboardView() {
 
       <div className="byk-page byk-dash">
         <section aria-labelledby="dash-kpi" className="byk-dash__sec">
-          <h2 id="dash-kpi" className="byk-sr">Indicateurs clés</h2>
+          <h2 id="dash-kpi" className="byk-dash__label">Indicateurs</h2>
           <ul className="byk-kpis">
             <Kpi icon="sun" tone="lin" label="Ma journée" value={d.myDay ? `${d.myDone}/${d.myDay}` : '0'} sub={d.myDay ? `${pct((d.myDone / d.myDay) * 100)} accompli` : 'rien de prévu'} meter={d.myDay ? d.myDone / d.myDay : undefined} onClick={() => nav('/')} />
             <Kpi icon="overdue" tone="late" label="En retard" value={String(d.overdue.length)} sub={d.overdue.length ? 'à replanifier' : 'aucun retard'} alert={d.overdue.length > 0} onClick={() => nav(viewPath.overdue)} />
@@ -129,14 +129,27 @@ export function DashboardView() {
             <Kpi icon="check-double" tone="sauge" label="Terminées (7 j)" value={String(d.last7)} sub={trend === 0 ? 'comme la semaine passée' : `${trend > 0 ? '+' : '−'}${Math.abs(trend)} vs 7 j précédents`} trend={trend} onClick={() => nav(viewPath.completed)} />
             <Kpi icon="target" tone="lavande" label="Objectifs en cours" value={String(d.ongoing.length)} sub={d.avgResult === null ? 'résultat non mesuré' : `résultat moyen ${pct(d.avgResult)}`} meter={d.avgResult === null ? undefined : d.avgResult / 100} onClick={() => nav('/objectifs')} />
             <Kpi icon="brain" tone="rose" label="Révisions dues" value={String(d.reviewDue)} sub={d.kn.length ? `${d.kn.length} connaissance${d.kn.length > 1 ? 's' : ''}` : 'aucune connaissance'} alert={d.reviewDue > 0} onClick={() => nav('/reviser')} />
-            <Kpi icon="wallet" tone="lin" label="Abonnements" value={money.main} sub={`par mois · ${d.renewals.length ? `${d.renewals.length} échéance${d.renewals.length > 1 ? 's' : ''} sous 7 j` : money.note}`} small onClick={() => nav('/ressources')} />
             <Kpi icon="flame" tone="lin" label="Série" value={`${extra.gs.current} j`} sub={extra.habits ? `record ${extra.gs.best} j · ${extra.gs.keptToday ? 'journée tenue' : 'à entretenir aujourd’hui'}` : 'aucune habitude suivie'} alert={!!extra.habits && !extra.gs.keptToday && extra.gs.current > 0} onClick={() => nav('/tracker')} />
-            <Kpi icon="bank" tone="ciel" label="Patrimoine estimé" value={extra.net[0] ? fmtMoney(extra.net[0].amount, extra.net[0].currency) : '—'} sub={extra.net.length > 1 ? `+ ${extra.net.length - 1} autre${extra.net.length > 2 ? 's' : ''} devise${extra.net.length > 2 ? 's' : ''} (non additionnées)` : extra.net.length ? 'comptes, biens, créances − dettes' : 'ajoute tes comptes'} small onClick={() => nav('/ressources/finances')} />
-            <Kpi icon="vault" tone="graphite" label="Coffre" value={String(vault.length)} sub={extra.soon.length ? `${extra.soon.length} document${extra.soon.length > 1 ? 's' : ''} à renouveler` : vault.length ? 'documents à jour' : 'pièces et papiers importants'} alert={extra.soon.length > 0} onClick={() => nav('/coffre')} />
-            <Kpi icon="report" tone="lavande" label="Rapport" value="PDF" sub="bilan par période, JSON pour IA" small onClick={() => nav('/rapport')} />
             <Kpi icon="savoirs" tone="sauge" label="Maîtrise" value={d.mastered === null ? '—' : pct(d.mastered)} sub={d.kn.length ? 'connaissances maîtrisées' : 'ajoute une connaissance'} meter={d.mastered === null ? undefined : d.mastered / 100} onClick={() => nav('/savoirs')} />
           </ul>
         </section>
+
+        <div className="byk-dash__row2">
+          <section aria-labelledby="dash-money" className="byk-dash__sec">
+            <h2 id="dash-money" className="byk-dash__label">Argent</h2>
+            <ul className="byk-kpis byk-kpis--two">
+              <Kpi icon="wallet" tone="lin" label="Abonnements" value={money.main} sub={`par mois · ${d.renewals.length ? `${d.renewals.length} échéance${d.renewals.length > 1 ? 's' : ''} sous 7 j` : money.note}`} small onClick={() => nav('/ressources')} />
+              <Kpi icon="bank" tone="ciel" label="Patrimoine estimé" value={extra.net[0] ? fmtMoney(extra.net[0].amount, extra.net[0].currency) : '—'} sub={extra.net.length > 1 ? `+ ${extra.net.length - 1} autre${extra.net.length > 2 ? 's' : ''} devise${extra.net.length > 2 ? 's' : ''} (non additionnées)` : extra.net.length ? 'comptes, biens, créances − dettes' : 'ajoute tes comptes'} small onClick={() => nav('/ressources/finances')} />
+            </ul>
+          </section>
+          <section aria-labelledby="dash-short" className="byk-dash__sec">
+            <h2 id="dash-short" className="byk-dash__label">Raccourcis</h2>
+            <ul className="byk-shortcuts">
+              <li><button type="button" className="byk-shortcut" onClick={() => nav('/rapport')}><Icon name="report" size={18} /><span><strong>Rapport PDF</strong><small>bilan par période, JSON pour IA</small></span></button></li>
+              <li><button type="button" className={`byk-shortcut ${extra.soon.length ? 'is-alert' : ''}`} onClick={() => nav('/coffre')}><Icon name="vault" size={18} /><span><strong>Coffre{vault.length ? ` · ${vault.length}` : ''}</strong><small>{extra.soon.length ? `${extra.soon.length} document${extra.soon.length > 1 ? 's' : ''} à renouveler` : vault.length ? 'documents à jour' : 'pièces et papiers importants'}</small></span></button></li>
+            </ul>
+          </section>
+        </div>
 
         <Flourish />
 

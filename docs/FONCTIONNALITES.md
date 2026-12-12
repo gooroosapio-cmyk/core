@@ -1,5 +1,15 @@
 # Fonctionnalités, limites et suite
 
+## v3.8.0
+
+- Disposition : la colonne « Choisis une tâche » disparaît ; la fiche s'ouvre à droite seulement quand une tâche est sélectionnée. Trois colonnes à partir de 1 200 px, sinon la fiche remplace la navigation.
+- Planning (ex-Planner) : s'adapte à la largeur réelle de sa zone. Étroit : colonne horaire retirée, l'heure reste dans la carte. Large : frise et « Sans horaire » côte à côte.
+- Une seule fenêtre principale : l'offre Pro attend qu'aucune fenêtre, fiche ou éditeur ne soit ouvert et qu'aucune saisie ne soit en cours.
+- Tableau de bord : Indicateurs (8), Argent (abonnements, patrimoine), Raccourcis (Rapport PDF, Coffre).
+- Recherche : le titre n'apparaît qu'une fois ; l'extrait vient du champ où le mot a été trouvé, avec son emplacement.
+- Noms : Habitudes, Planning, Journaux ; lien « Tableau de bord » en haut de la navigation ; version et crédits déplacés dans Paramètres › À propos.
+- Connexion : erreurs de retour Google ou de lien e-mail affichées clairement (lien expiré, ouvert dans un autre navigateur, accès refusé par Google, échange de code impossible) ; bouton « Renvoyer l'e-mail de confirmation ».
+
 ## v3.7.6
 
 - Correctif : la pastille rouge « En retard » du menu affichait un nombre invisible (règle globale `.is-late` prioritaire). Le validateur de simulation accepte désormais les échéances à venir (occurrences récurrentes suivantes, tâches planifiées). Jeu de démonstration de 6 mois validé et importé avec succès dans une copie locale.

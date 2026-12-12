@@ -54,7 +54,7 @@ export function Planner({ tasks, days, today, nowMin, onOpen }: { tasks: Task[];
           {running && dur > 0 && <i className="byk-plan__fill" style={{ height: `${((nowMin - s) / dur) * 100}%` }} />}
         </span>
         <button type="button" className="byk-plan__body" onClick={() => onOpen(t.id)}>
-          {dur > 0 && <span className="byk-plan__range">{t.startTime} – {fromMin(e)} · {fmtDur(dur)}</span>}
+          {dur > 0 ? <span className="byk-plan__range">{t.startTime} – {fromMin(e)} · {fmtDur(dur)}</span> : <span className="byk-plan__range byk-plan__at">{t.startTime}</span>}
           <span className="byk-plan__title">{t.title}</span>
           {running && <span className="byk-plan__live">En cours</span>}
         </button>
@@ -83,8 +83,9 @@ export function Planner({ tasks, days, today, nowMin, onOpen }: { tasks: Task[];
         <IconButton icon="arrow-right" label="Semaine suivante" size={18} onClick={() => setDate(addDays(date, 7))} />
       </div>
       <p className="byk-plan__date">{relDay(date, today)} · {longDay(date)}{date !== today && <> · <button type="button" className="byk-link" onClick={() => setDate(today)}>revenir à aujourd'hui</button></>}</p>
+      <div className="byk-plan__cols">
       {timed.length ? <ol className="byk-plan__line">{rows}</ol> : (
-        <p className="byk-plan__empty">Aucun créneau horaire ce jour-là. Ouvre une tâche et renseigne <strong>Horaire (planner)</strong> pour la placer sur la frise.</p>
+        <p className="byk-plan__empty">Aucun créneau horaire ce jour-là. Ouvre une tâche et renseigne <strong>Horaire (planning)</strong> pour la placer sur la frise.</p>
       )}
       {untimed.length > 0 && (
         <section className="byk-plan__untimed">
@@ -97,6 +98,7 @@ export function Planner({ tasks, days, today, nowMin, onOpen }: { tasks: Task[];
           ))}</ul>
         </section>
       )}
+      </div>
     </div>
   );
 }

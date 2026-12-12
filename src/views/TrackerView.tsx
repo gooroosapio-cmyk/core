@@ -54,7 +54,7 @@ export function TrackerView() {
       <header className="byk-viewhead">
         <div className="byk-viewhead__row">
           <div>
-            <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Tracker</span></h1>
+            <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Habitudes</span></h1>
             <p className="byk-viewhead__date">{longDay(today)} · {todayItems.length ? `${doneToday}/${todayItems.length} pointé${doneToday > 1 ? 's' : ''} aujourd'hui` : "rien de programmé aujourd'hui"}</p>
           </div>
         </div>

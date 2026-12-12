@@ -136,7 +136,13 @@ export function search(query: string, data: { tasks: Task[]; notes: Note[]; list
     if (arch && !includeArchived) continue;
     const origin = listName.get(t.listId) ?? 'Liste supprimée';
     const blob = [t.title, t.description, t.expected, t.result, t.tags.map((x) => '#' + x).join(' ')].join('\n');
-    if (has(blob)) hits.push({ kind: 'task', id: t.id, taskId: t.id, title: t.title, excerpt: excerpt(has(t.title) ? t.description || t.title : blob, words[0]), origin: `${origin}${t.status === 'done' ? ' · terminée' : ''}`, archived: arch });
+    if (has(blob)) {
+      // Le titre n'est affiché qu'une fois : l'extrait vient du champ où le mot a été trouvé, sinon de la description.
+      const fields: [string, string][] = [['description', t.description], ['résultat attendu', t.expected], ['résultat', t.result], ['tags', t.tags.map((x) => '#' + x).join(' ')]];
+      const found = fields.find(([, v]) => v && words.some((w) => normalize(v).includes(w)));
+      const [where, text] = found ?? ['', t.description];
+      hits.push({ kind: 'task', id: t.id, taskId: t.id, title: t.title, excerpt: text ? excerpt(text, words.find((w) => normalize(text).includes(w)) ?? words[0]) : '', origin: `${origin}${t.status === 'done' ? ' · terminée' : ''}${where ? ` · trouvé dans ${where}` : ''}`, archived: arch });
+    }
     for (const s of t.steps) if (has(s.title)) hits.push({ kind: 'step', id: `${t.id}:${s.id}`, taskId: t.id, title: s.title, excerpt: `Étape de « ${t.title} »`, origin, archived: arch });
   }
   for (const n of data.notes) {
@@ -149,19 +155,19 @@ export function search(query: string, data: { tasks: Task[]; notes: Note[]; list
   for (const k of data.knowledge ?? []) {
     if (k.archived && !includeArchived) continue;
     const blob = [k.title, k.category, k.tags.map((x) => '#' + x).join(' '), k.definition, k.explanation, k.examples, k.application, k.sources, k.question, k.answer].join('\n');
-    if (has(blob)) hits.push({ kind: 'knowledge', id: k.id, title: k.title, excerpt: excerpt(k.definition || k.explanation || blob, words[0]), origin: `Savoirs${k.category ? ` · ${k.category}` : ''}`, archived: k.archived });
+    if (has(blob)) hits.push({ kind: 'knowledge', id: k.id, title: k.title, excerpt: excerpt(k.definition || k.explanation || blob.slice(k.title.length + 1), words[0]), origin: `Savoirs${k.category ? ` · ${k.category}` : ''}`, archived: k.archived });
   }
   for (const g of data.goals ?? []) {
     const arch = g.state === 'archived';
     if (arch && !includeArchived) continue;
     const blob = goalText(g);
-    if (has(blob)) hits.push({ kind: 'goal', id: g.id, title: g.title, excerpt: excerpt(g.specific || g.description || blob, words[0]), origin: `Objectif · ${STATE_LABEL[g.state].toLowerCase()}`, archived: arch });
+    if (has(blob)) hits.push({ kind: 'goal', id: g.id, title: g.title, excerpt: excerpt(g.specific || g.description || blob.slice(g.title.length + 1), words[0]), origin: `Objectif · ${STATE_LABEL[g.state].toLowerCase()}`, archived: arch });
   }
   const RES_KIND = { tool: 'Outil', account: 'Compte', subscription: 'Abonnement' } as const;
   for (const r of data.resources ?? []) {
     if (r.archived && !includeArchived) continue;
     const blob = [r.name, RES_KIND[r.kind], r.category, r.description, r.utility, r.comment, r.website, r.accountId, r.email, r.sub?.plan ?? ''].join('\n');
-    if (has(blob)) hits.push({ kind: 'resource', id: r.id, title: r.name, excerpt: excerpt(r.utility || r.description || blob, words[0]), origin: `Ressource · ${RES_KIND[r.kind].toLowerCase()}${r.category ? ` · ${r.category}` : ''}${r.archived ? ' · archivée' : ''}`, archived: r.archived });
+    if (has(blob)) hits.push({ kind: 'resource', id: r.id, title: r.name, excerpt: excerpt(r.utility || r.description || blob.slice(r.name.length + 1), words[0]), origin: `Ressource · ${RES_KIND[r.kind].toLowerCase()}${r.category ? ` · ${r.category}` : ''}${r.archived ? ' · archivée' : ''}`, archived: r.archived });
   }
   for (const p of data.pages ?? []) {
     if (p.archived && !includeArchived) continue;
@@ -172,6 +178,8 @@ export function search(query: string, data: { tasks: Task[]; notes: Note[]; list
     if (l.archived && !includeArchived) continue;
     if (has(`${l.title}\n${l.description}`)) hits.push({ kind: 'list', id: l.id, title: l.title, excerpt: l.description, origin: l.goalId && goalName.has(l.goalId) ? `Liste · objectif « ${goalName.get(l.goalId)} »` : 'Liste', archived: l.archived });
   }
+  // Jamais deux fois le même texte : un extrait identique au titre est retiré.
+  for (const h of hits) if (h.excerpt && normalize(h.excerpt.replace(/…/g, '')).trim() === normalize(h.title).trim()) h.excerpt = '';
   return hits;
 }
 

@@ -95,7 +95,7 @@ export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; tod
             ]} />
           <div className={`byk-prop byk-prop--slot ${t.startTime ? 'is-set' : ''}`}>
             <Icon name="planner" size={20} />
-            <span className="byk-prop__text">{t.startTime ? `Planner : ${fmtSlot(t.startTime, t.durationMin)}` : 'Horaire (planner)'}</span>
+            <span className="byk-prop__text">{t.startTime ? `Planning : ${fmtSlot(t.startTime, t.durationMin)}` : 'Horaire (planning)'}</span>
             <input type="time" className="byk-input byk-slot__time" aria-label="Heure de début" value={t.startTime ?? ''} onChange={(e) => void A.updateTask(t.id, { startTime: e.target.value || null, durationMin: e.target.value ? t.durationMin ?? 30 : t.durationMin })} />
             <select className="byk-input byk-slot__dur" aria-label="Durée" value={t.durationMin ?? ''} disabled={!t.startTime} onChange={(e) => void A.updateTask(t.id, { durationMin: e.target.value ? Number(e.target.value) : null })}>
               <option value="">Durée</option>{DURATIONS.map((m) => <option key={m} value={m}>{fmtDur(m)}</option>)}
@@ -108,8 +108,8 @@ export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; tod
             t.recurrence && { label: 'Ne plus répéter', icon: 'close', danger: true, onSelect: () => void A.setRecurrence(t, null, today) },
           ]} />
           {t.recurrence && (
-            <div className="byk-seg byk-seg--sm" role="radiogroup" aria-label="Pointage dans le tracker">
-              <span className="byk-seg__lead"><Icon name="tracker" size={16} />Tracker</span>
+            <div className="byk-seg byk-seg--sm" role="radiogroup" aria-label="Pointage dans les habitudes">
+              <span className="byk-seg__lead"><Icon name="tracker" size={16} />Habitudes</span>
               {([['check', 'Oui / non'], ['measure', 'Mesure %']] as const).map(([k, l]) => (
                 <label key={k} className={`byk-seg__opt ${(t.trackKind ?? 'check') === k ? 'is-on' : ''}`}><input type="radio" name={`tk-${t.id}`} checked={(t.trackKind ?? 'check') === k} onChange={() => void A.updateTask(t.id, { trackKind: k })} />{l}</label>
               ))}

@@ -1,6 +1,10 @@
-# Rapport de tests — v3.7.6 (version pilote)
+# Rapport de tests — v3.8.0 (version pilote)
 
-## Tests unitaires (`npm test`) — 120/120 réussis
+## Tests unitaires (`npm test`) — 123/123 réussis
+
+### 3.8 (3)
+- Recherche : titre affiché une seule fois, extrait tiré du champ trouvé et emplacement indiqué.
+- Connexion : messages clairs pour lien expiré, accès refusé par Google, échange de code impossible, e-mail non confirmé.
 
 ### 3.7 (6)
 - Série globale : jours tenus d'affilée, jours libres sans perte, aujourd'hui en cours ne casse rien ; série en retard signalée.
@@ -8,7 +12,8 @@
 - Rapport : période, synthèse, JSON `byakugan-report/1`, Markdown, annotations reprises.
 - Icône des biens déduite de la catégorie.
 
-## Bout en bout (`npm run test:e2e`) — 217/217
+## Bout en bout (`npm run test:e2e`) — 219/219
+- 3.8 : offre Pro mise en attente pendant une saisie puis affichée ; tableau de bord en blocs (8 indicateurs, 2 repères d'argent, raccourcis) ; lien « Tableau de bord » ; À propos (version et crédits) hors de la barre latérale ; libellés Habitudes, Planning, Journaux.
 - 3.7 : accueil puis connexion (Google en premier, « Continuer sans compte », une seule fois) ; tracker (case sur la ligne du titre, flamme 7 jours) ; journal (mode lecture, annotation surlignée, taille d'autocollant) ; coffre (ajout photo, grille, bouton flottant, alerte d'expiration) ; pièce jointe de tâche visible dans les médias de la liste (compléments 2 × 2) ; Savoirs (3 lignes, loupe repliable, autres filtres) ; rapport (synthèse, JSON pour IA, version imprimable) ; paramètres (compte en premier, notifications 3 × 2, reprise V1 retirée, plein écran) ; audits axe sur chaque écran nouveau.
 
 

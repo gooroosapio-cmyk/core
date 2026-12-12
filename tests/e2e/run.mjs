@@ -537,8 +537,8 @@ try {
   await page.goto(`${BASE}/`);
   await page.getByRole('link', { name: 'Tableau de bord' }).click();
   await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
-  check('Logo → tableau de bord', page.url().endsWith('/tableau-de-bord'));
-  check('Tableau de bord : 12 indicateurs (dont série, patrimoine, coffre, rapport)', (await page.locator('.byk-kpi').count()) === 12);
+  check('Lien « Tableau de bord » visible dans la navigation', page.url().endsWith('/tableau-de-bord'));
+  check('Tableau de bord : 8 indicateurs, 2 repères d’argent, raccourcis Rapport et Coffre séparés', (await page.locator('#dash-kpi + .byk-kpis .byk-kpi').count()) === 8 && (await page.locator('.byk-kpis--two .byk-kpi').count()) === 2 && (await page.locator('.byk-shortcut').count()) === 2);
   check('Tableau de bord : graphique des 14 jours', (await page.locator('.byk-chart svg g[tabindex]').count()) === 14);
   await page.locator('.byk-chart svg g[tabindex]').last().hover();
   check('Graphique : info-bulle au survol', await page.locator('.byk-chart__tip').isVisible());
@@ -554,7 +554,7 @@ try {
   await page.getByRole('heading', { name: 'Récurrentes' }).waitFor();
   check('Vue Récurrentes accessible depuis la navigation', true);
   const b_mem = await page.locator('.byk-tools .byk-tool__label').allTextContents();
-  check('Mémoire : grille Objectifs · Ressources · Coffre / Savoirs · Tracker · Journal', b_mem.map((t) => t.split(' (')[0]).join('|') === 'Objectifs|Ressources|Coffre|Savoirs|Tracker|Journal', b_mem.join('|'));
+  check('Mémoire : grille Objectifs · Ressources · Coffre / Savoirs · Habitudes · Journaux', b_mem.map((t) => t.split(' (')[0]).join('|') === 'Objectifs|Ressources|Coffre|Savoirs|Habitudes|Journaux', b_mem.join('|'));
   check('Pied de navigation : Profil à la place de Historique', (await page.locator('.byk-sidebar__foot').getByRole('link', { name: 'Profil' }).count()) === 1 && (await page.locator('.byk-sidebar__foot').getByRole('link', { name: 'Historique' }).count()) === 0);
   await page.screenshot({ path: `${SHOTS}/1280-navigation.png`, clip: { x: 0, y: 0, width: 330, height: 800 } });
   await page.goto(`${BASE}/atlas`);
@@ -585,8 +585,8 @@ try {
   // --- 3.0 lot A : tracker, planner, thèmes papier ---
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${BASE}/`);
-  await page.getByRole('link', { name: /^Tracker/ }).click();
-  await page.getByRole('heading', { name: 'Tracker' }).waitFor();
+  await page.getByRole('link', { name: /^Habitudes/ }).click();
+  await page.getByRole('heading', { name: 'Habitudes' }).waitFor();
   await page.getByRole('button', { name: 'Nouvelle habitude' }).click();
   let hd = page.getByRole('dialog', { name: 'Nouvelle habitude' });
   await hd.getByRole('textbox', { name: 'Nom' }).fill("Boire 2 L d'eau");
@@ -632,10 +632,10 @@ try {
   await firstOpen.click();
   await page.getByLabel('Heure de début').fill('09:30');
   await page.getByLabel('Durée', { exact: true }).selectOption('60');
-  await page.getByText('Planner : 09:30 – 10:30 · 1 h').waitFor();
+  await page.getByText('Planning : 09:30 – 10:30 · 1 h').waitFor();
   check('Fiche : horaire du planner (début + durée)', true);
   await page.getByRole('button', { name: 'Fermer la fiche' }).click();
-  await page.getByRole('tab', { name: 'Planner' }).click();
+  await page.getByRole('tab', { name: 'Planning' }).click();
   await page.locator('.byk-plan__item').first().waitFor();
   check('Planner : la tâche horodatée est placée sur la frise', (await page.locator('.byk-plan__item').filter({ hasText: firstTitle }).count()) === 1);
   check('Planner : tâches sans horaire listées à part', (await page.locator('.byk-plan__untimed li').count()) >= 1);
@@ -671,7 +671,7 @@ try {
 
   await page.setViewportSize({ width: 412, height: 960 });
   await page.goto(`${BASE}/`);
-  await page.getByRole('tab', { name: 'Planner' }).waitFor();
+  await page.getByRole('tab', { name: 'Planning' }).waitFor();
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/412-planner.png` });
   await axe(page, 'planner 412');
@@ -686,7 +686,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 800 });
   const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   await page.goto(`${BASE}/`);
-  await page.getByRole('link', { name: /^Journal/ }).click();
+  await page.getByRole('link', { name: /^Journaux/ }).click();
   await page.getByRole('heading', { name: 'Journaux' }).waitFor();
   await page.getByRole('button', { name: 'Nouveau journal' }).click();
   let b_jd = page.getByRole('dialog', { name: 'Nouveau journal' });
@@ -916,8 +916,13 @@ try {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${BASE}/profil`);
   await page.locator('.byk-pkpi').first().waitFor();
-  const c_copy = await page.locator('.byk-copy').textContent();
-  check('Copyright : « Propulsé par gooroo · Patrick Dali » et « Version pilote »', /©\s*\d{4} B\.I\.KUGAN/.test(c_copy) && c_copy.includes('Propulsé par gooroo · Patrick Dali') && c_copy.includes('Version pilote'), c_copy);
+  await page.getByRole('link', { name: 'À propos' }).click();
+  await page.locator('#a-propos').waitFor();
+  const c_copy = await page.locator('#a-propos').textContent();
+  check('Barre latérale allégée : pas de version permanente', (await page.locator('.byk-sidebar .byk-copy').count()) === 0);
+  check('À propos : « Propulsé par gooroo · Patrick Dali » et « Version pilote »', /©\s*\d{4} B\.I\.KUGAN/.test(c_copy) && c_copy.includes('Propulsé par gooroo · Patrick Dali') && c_copy.includes('Version pilote'), c_copy);
+  await page.goto(`${BASE}/profil`);
+  await page.locator('.byk-pkpi').first().waitFor();
   await page.getByRole('button', { name: /^Poids :/ }).click();
   const c_line = await page.locator('.byk-mchart__line').first().getAttribute('d');
   check('Courbes arrondies (Bézier) dans les graphiques', /C/.test(c_line) && !/L/.test(c_line), c_line.slice(0, 60));
@@ -1030,9 +1035,17 @@ try {
     await p2.goto(`${BASE}/`);
     await p2.locator('.byk-dayhero').waitFor();
     check('Pro : pas d’ouverture avant 2 minutes', (await p2.getByRole('dialog').count()) === 0);
+    const p2in = p2.locator('.byk-main input:visible, .byk-main textarea:visible').first();
+    await p2in.click();
+    await p2.keyboard.type('a');
     await p2.clock.fastForward(121000);
+    await p2.waitForTimeout(300);
+    check('Pro : mis en attente pendant une saisie', (await p2.getByRole('dialog').count()) === 0);
+    await p2in.fill('');
+    await p2.evaluate(() => document.activeElement?.blur());
+    await p2.clock.fastForward(40000);
     await p2.getByRole('dialog', { name: 'Découvre B.I.KUGAN Pro' }).waitFor({ timeout: 5000 });
-    check('Pro : ouverture automatique après 2 minutes', true);
+    check('Pro : ouverture automatique après 2 minutes, une fois la saisie terminée', true);
     await p2.getByRole('button', { name: 'Plus tard' }).click();
     await p2.reload();
     await p2.locator('.byk-dayhero').waitFor();

@@ -152,7 +152,7 @@ export function AuthForm({ onDone }: { onDone?: () => void } = {}) {
       else if (mode === 'up') {
         if (pw.length < 8) { setInfo('Mot de passe : au moins 8 caractères.'); return; }
         const r = await S.signUp(email.trim(), pw);
-        if (r === 'confirm') setInfo('Compte créé. Ouvre le lien reçu par e-mail pour le confirmer, puis connecte-toi.');
+        if (r === 'confirm') setInfo('Compte créé. Ouvre le lien reçu par e-mail (de préférence dans ce même navigateur) pour le confirmer, puis connecte-toi.');
       } else { await S.sendReset(email.trim()); setInfo('Si un compte existe, un lien pour choisir un nouveau mot de passe vient d’être envoyé.'); }
     } catch { /* message affiché via l'état */ } finally { setBusy(false); }
   };
@@ -165,7 +165,7 @@ export function AuthForm({ onDone }: { onDone?: () => void } = {}) {
         <h3 className="byk-login__title">{mode === 'in' ? 'Bon retour' : mode === 'up' ? 'Crée ton compte' : 'Mot de passe oublié'}</h3>
         <p className="byk-login__sub">{mode === 'reset' ? 'Reçois un lien pour en choisir un nouveau' : 'Retrouve tes données sur tous tes appareils'}</p>
         {mode !== 'reset' && <>
-          <button type="button" className="byk-pill byk-pill--btn byk-pill--google" disabled={busy} onClick={() => void S.signInGoogle().catch(() => undefined)}>
+          <button type="button" className="byk-pill byk-pill--btn byk-pill--google" disabled={busy} onClick={() => { setBusy(true); setInfo('Redirection vers Google…'); void S.signInGoogle().catch(() => { setBusy(false); setInfo(''); }); }}>
             {GOOGLE}<span className="byk-pill__text">Continuer avec Google</span><span className="byk-pill__arrow" aria-hidden><Icon name="arrow-right" size={16} /></span>
           </button>
           <div className="byk-login__or"><span>ou avec ton e-mail</span></div>
@@ -184,6 +184,12 @@ export function AuthForm({ onDone }: { onDone?: () => void } = {}) {
             <button type="submit" className="byk-pill__go" aria-label={action} title={action} disabled={busy}><Icon name="arrow-right" size={18} /></button></label>
         )}
         {(s.error || info) && <p className={s.error && !info ? 'byk-auth__err' : 'byk-login__info'} role="alert">{info || s.error}</p>}
+        {!info && s.error && /Confirme d’abord|expiré/.test(s.error) && (
+          <button type="button" className="byk-login__link" disabled={busy || !/@/.test(email)} title={/@/.test(email) ? undefined : 'Saisis d’abord ton e-mail'}
+            onClick={() => { setBusy(true); void S.resendConfirmation(email.trim()).then(() => setInfo('E-mail de confirmation renvoyé : utilise uniquement le plus récent, dans ce même navigateur si possible.')).catch(() => undefined).finally(() => setBusy(false)); }}>
+            Renvoyer l’e-mail de confirmation{/@/.test(email) ? '' : ' (saisis ton e-mail)'}
+          </button>
+        )}
         {mode === 'in' && <button type="button" className="byk-login__link" onClick={() => { setMode('reset'); setInfo(''); }}>Mot de passe oublié ?</button>}
         {mode === 'reset' && <button type="button" className="byk-login__link" onClick={() => setMode('in')}>Retour à la connexion</button>}
         <p className="byk-login__foot">{mode === 'up' ? <>Déjà un compte ? <button type="button" className="byk-login__link" onClick={() => setMode('in')}>Se connecter</button></> : <>Pas encore de compte ? <button type="button" className="byk-login__link" onClick={() => setMode('up')}>Créer un compte</button></>}</p>

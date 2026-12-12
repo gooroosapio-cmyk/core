@@ -24,7 +24,16 @@ export function hasSessionHint(): boolean {
     if (localStorage.getItem(`sb-${REF}-auth-token`)) return true;
   } catch { /* stockage indisponible */ }
   const q = new URLSearchParams(location.search), h = location.hash;
-  return q.has('code') || q.has('error_description') || /access_token|type=recovery/.test(h);
+  return q.has('code') || q.has('error_description') || q.has('error') || /access_token|type=recovery|error=/.test(h);
+}
+
+/** Erreur renvoyée dans l'adresse par Supabase ou Google (?error=… ou #error=…), sinon null. */
+export function urlAuthError(): string | null {
+  const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const get = (k: string) => q.get(k) ?? h.get(k);
+  const code = get('error_code') ?? get('error');
+  const desc = get('error_description');
+  return code || desc ? `${code ?? ''} ${desc ?? ''}`.trim() : null;
 }
 
 export function supabaseRemote(c: SupabaseClient, uid: string): Remote {
@@ -57,7 +66,12 @@ export function supabaseRemote(c: SupabaseClient, uid: string): Remote {
 export function authMessage(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   if (/Invalid login credentials/i.test(m)) return 'E-mail ou mot de passe incorrect.';
-  if (/Email not confirmed/i.test(m)) return 'Confirme d’abord ton adresse e-mail grâce au lien reçu.';
+  if (/Email not confirmed|email_not_confirmed/i.test(m)) return 'Confirme d’abord ton adresse e-mail grâce au lien reçu (tu peux le renvoyer ci-dessous).';
+  if (/otp_expired|invalid or has expired|One-time token/i.test(m)) return 'Ce lien a expiré ou a déjà servi (un nouvel e-mail annule le précédent). Renvoie l’e-mail de confirmation ou connecte-toi.';
+  if (/code verifier|code_verifier|flow_state|bad_code_verifier/i.test(m)) return 'Lien ouvert dans un autre navigateur que celui de l’inscription : ton adresse est bien confirmée, connecte-toi ici avec ton e-mail et ton mot de passe.';
+  if (/access_denied/i.test(m)) return 'Connexion Google annulée ou refusée par Google. Si tu n’as rien annulé, l’application est sans doute encore « en test » dans Google Cloud.';
+  if (/server_error|unexpected_failure|Unable to exchange external code/i.test(m)) return 'Google a refusé l’échange avec le serveur : vérifie l’ID client et le code secret Google saisis dans Supabase.';
+  if (/you can only request this after/i.test(m)) return 'Patiente une minute avant de redemander un e-mail.';
   if (/already registered|already exists/i.test(m)) return 'Un compte existe déjà avec cet e-mail : connecte-toi.';
   if (/provider is not enabled|Unsupported provider/i.test(m)) return 'La connexion Google n’est pas encore activée sur le serveur.';
   if (/Password should be|weak/i.test(m)) return 'Mot de passe trop faible : au moins 8 caractères, mélange lettres et chiffres.';

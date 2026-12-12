@@ -65,8 +65,8 @@ export function EvolutionsView() {
         </div>
       </header>
       <div className="byk-page byk-evo">
-        <Card title="Tracker : pointage par semaine" note="Jours programmés seulement ; un jour non programmé ne compte jamais comme manqué.">
-          {track.some((t) => t.scheduled) ? <BarChart data={track.map((b) => ({ label: b.label, value: b.value, hint: `${b.scheduled} jour${b.scheduled > 1 ? 's' : ''} programmé${b.scheduled > 1 ? 's' : ''}` }))} fmt={(v) => `${v} %`} max={100} title="Taux de pointage du tracker par semaine" />
+        <Card title="Habitudes : pointage par semaine" note="Jours programmés seulement ; un jour non programmé ne compte jamais comme manqué.">
+          {track.some((t) => t.scheduled) ? <BarChart data={track.map((b) => ({ label: b.label, value: b.value, hint: `${b.scheduled} jour${b.scheduled > 1 ? 's' : ''} programmé${b.scheduled > 1 ? 's' : ''}` }))} fmt={(v) => `${v} %`} max={100} title="Taux de pointage des habitudes par semaine" />
             : <p className="byk-muted">Aucun jour programmé sur la période.</p>}
         </Card>
         <h2 className="byk-hand byk-section__title">Moi (Profil)</h2>

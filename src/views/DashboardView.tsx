@@ -6,7 +6,7 @@ import { useKnowledge } from '../data/useAtlas';
 import { useResources } from '../data/useResources';
 import { SYSTEM_LIST_ID, type Mastery } from '../data/types';
 import { addDays, dayOf, longDay, relDay } from '../domain/dates';
-import { actionProgress, isOngoing, resultProgress } from '../domain/goals';
+import { actionProgress, isTracked, resultProgress } from '../domain/goals';
 import { costSummary, fmtMoney, MAIN_CURRENCY, upcomingRenewals } from '../domain/resources';
 import { isDue, MASTERY_LABEL } from '../domain/review';
 import { filterSmart, isLive, myDayEntries } from '../domain/views';
@@ -71,7 +71,7 @@ export function DashboardView() {
     const byList = [...lists.filter((l) => !l.archived).map((l) => ({ id: l.id, label: l.id === SYSTEM_LIST_ID ? 'Tâches' : `${l.icon ? l.icon + ' ' : ''}${l.title}`, n: open.filter((t) => t.listId === l.id).length }))]
       .filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
 
-    const ongoing = goals.filter(isOngoing);
+    const ongoing = goals.filter(isTracked);
     const goalRows = ongoing.map((g) => {
       const r = resultProgress(g, measures);
       const a = actionProgress(g, lists, tasks, today);

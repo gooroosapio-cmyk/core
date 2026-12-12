@@ -1,6 +1,6 @@
 import { db, nowIso, uid } from './db';
 import { saving } from './save';
-import { SYSTEM_LIST_ID, type Attachment, type Knowledge, type Rating, type ReviewLog, type Task } from './types';
+import { SYSTEM_LIST_ID, type Annotation, type Attachment, type KBlock, type KBlockType, type KLink, type Knowledge, type Rating, type ReviewLog, type Task } from './types';
 import { applyRating, newPlan, restartPlan, togglePlan, type RatingOutcome } from '../domain/review';
 import { putDay } from './actions';
 
@@ -18,6 +18,7 @@ export function blankKnowledge(d: KnowledgeDraft, today: string, reviewEnabled: 
     mastery: d.mastery ?? 'new', learnedOn, originTaskId: d.originTaskId ?? null, originNoteId: d.originNoteId ?? null,
     taskIds: [...new Set([...(d.taskIds ?? []), ...(d.originTaskId ? [d.originTaskId] : [])])],
     review: newPlan(learnedOn, reviewEnabled), archived: false, createdAt: now, updatedAt: now,
+    ...(d.links?.length ? { links: d.links } : {}), ...(d.blocks?.length ? { blocks: d.blocks } : {}),
   };
 }
 
@@ -47,8 +48,9 @@ export const setLearnedOn = (id: string, day: string) => editKnowledge(id, (k) =
 }));
 
 export const deleteKnowledge = (id: string) => saving(async () => {
-  await db.transaction('rw', db.knowledge, db.reviews, async () => {
+  await db.transaction('rw', db.knowledge, db.reviews, db.files, async () => {
     await db.reviews.where('knowledgeId').equals(id).delete();
+    await db.files.filter((f) => f.knowledgeId === id).delete();
     await db.knowledge.delete(id);
   });
 });
@@ -118,3 +120,71 @@ export const addAttachment = (noteId: string, taskId: string, file: { name: stri
   return a;
 });
 export const deleteAttachment = (id: string) => saving(async () => { await db.files.delete(id); });
+
+// ---------- Blocs, annotations et rattachements d'une fiche ----------
+
+export const KBLOCK_LABEL: Record<KBlockType, string> = {
+  text: 'Texte', heading: 'Titre', quote: 'Citation', list: 'Liste', image: 'Image', file: 'Pièce jointe',
+  example: 'Exemple personnel', question: 'Question de rappel', table: 'Tableau', formula: 'Formule', code: 'Code',
+};
+
+export function newKBlock(type: KBlockType): KBlock {
+  const id = uid();
+  switch (type) {
+    case 'quote': return { id, type, text: '', source: '' };
+    case 'list': return { id, type, items: [''], ordered: false };
+    case 'image': case 'file': return { id, type, fileId: null, caption: '' };
+    case 'question': return { id, type, q: '', a: '' };
+    case 'table': return { id, type, rows: [['', ''], ['', '']] };
+    case 'code': return { id, type, text: '', lang: '' };
+    default: return { id, type, text: '' };
+  }
+}
+
+const editBlocks = (id: string, fn: (b: KBlock[]) => KBlock[]) => editKnowledge(id, (k) => ({ blocks: fn(k.blocks ?? []) }));
+export const addKBlock = (id: string, type: KBlockType) => editBlocks(id, (bs) => [...bs, newKBlock(type)]);
+export const updateKBlock = (id: string, blockId: string, patch: Partial<KBlock>) =>
+  editBlocks(id, (bs) => bs.map((b) => (b.id === blockId ? ({ ...b, ...patch } as KBlock) : b)));
+export const moveKBlock = (id: string, blockId: string, dir: -1 | 1) => editBlocks(id, (bs) => {
+  const i = bs.findIndex((b) => b.id === blockId), j = i + dir;
+  if (i < 0 || j < 0 || j >= bs.length) return bs;
+  const n = [...bs]; [n[i], n[j]] = [n[j], n[i]]; return n;
+});
+export const removeKBlock = (id: string, blockId: string) => saving(async () => {
+  await db.transaction('rw', db.knowledge, db.files, async () => {
+    const k = await db.knowledge.get(id);
+    if (!k) return;
+    const b = (k.blocks ?? []).find((x) => x.id === blockId);
+    if (b && (b.type === 'image' || b.type === 'file') && b.fileId) await db.files.delete(b.fileId);
+    await db.knowledge.update(id, { blocks: (k.blocks ?? []).filter((x) => x.id !== blockId), annotations: (k.annotations ?? []).filter((a) => a.blockId !== blockId), updatedAt: nowIso() });
+  });
+});
+
+/** Image ou pièce jointe d'un bloc : stockée dans les pièces jointes (synchronisées comme celles des tâches). */
+export const setKBlockFile = (id: string, blockId: string, file: Blob & { name: string; type: string; size: number }) => {
+  if (file.size > MAX_FILE) return Promise.reject(new Error(`« ${file.name} » dépasse 20 Mo.`));
+  return saving(async () => {
+    await db.transaction('rw', db.knowledge, db.files, async () => {
+      const k = await db.knowledge.get(id);
+      const b = (k?.blocks ?? []).find((x) => x.id === blockId);
+      if (!k || !b || (b.type !== 'image' && b.type !== 'file')) return;
+      if (b.type === 'image' && !file.type.startsWith('image/')) throw new Error(`« ${file.name} » n'est pas une image.`);
+      const a: Attachment = { id: uid(), noteId: '', taskId: '', knowledgeId: id, name: file.name || 'fichier', type: file.type || 'application/octet-stream', size: file.size, blob: file, createdAt: nowIso() };
+      await db.files.add(a);
+      if (b.fileId) await db.files.delete(b.fileId);
+      await db.knowledge.update(id, { blocks: (k.blocks ?? []).map((x) => (x.id === blockId ? { ...x, fileId: a.id } as KBlock : x)), updatedAt: nowIso() });
+    });
+  });
+};
+
+export const addKAnnotation = (id: string, a: Omit<Annotation, 'id' | 'createdAt'>) => {
+  const quote = a.quote.trim().slice(0, 400), text = a.text.trim().slice(0, 2000);
+  if (!quote) throw new Error('Sélectionne un passage à annoter.');
+  return editKnowledge(id, (k) => ({ annotations: [...(k.annotations ?? []), { ...a, quote, text, id: uid(), createdAt: nowIso() }] }));
+};
+export const updateKAnnotation = (id: string, aid: string, patch: Partial<Pick<Annotation, 'text' | 'color'>>) =>
+  editKnowledge(id, (k) => ({ annotations: (k.annotations ?? []).map((a) => (a.id === aid ? { ...a, ...patch } : a)) }));
+export const removeKAnnotation = (id: string, aid: string) => editKnowledge(id, (k) => ({ annotations: (k.annotations ?? []).filter((a) => a.id !== aid) }));
+
+export const addKLink = (id: string, l: KLink) => editKnowledge(id, (k) => ({ links: [...(k.links ?? []).filter((x) => !(x.kind === l.kind && x.id === l.id)), l] }));
+export const removeKLink = (id: string, l: KLink) => editKnowledge(id, (k) => ({ links: (k.links ?? []).filter((x) => !(x.kind === l.kind && x.id === l.id)) }));

@@ -4,9 +4,9 @@ import { useNavigate } from 'react-router-dom';
 import { useSettings, useToday } from '../data/hooks';
 import { useResources } from '../data/useResources';
 import type { Resource, ResourceKind } from '../data/types';
-import { relDay } from '../domain/dates';
+import { daysBetween, relDay } from '../domain/dates';
 import { costSummary, fmtMoney, fmtPrice, KIND_LABEL, MAIN_CURRENCY, KIND_PLURAL, latestEvaluation, searchResources, STATUS_LABEL, SUB_STATUS_LABEL, upcomingRenewals, upcomingText } from '../domain/resources';
-import { EmptyState, Icon } from '../ui/primitives';
+import { EmptyState, Icon, type IconName } from '../ui/primitives';
 import { useDebtors, useFinAccounts, useFinBalances, useFinItems } from '../data/finance';
 import { pointDates, wealthAt } from '../domain/finance';
 import { ResourceDialog } from '../ui/ResourceDialog';
@@ -114,6 +114,9 @@ function ResourceCard({ r, today, soonText, onOpen }: { r: Resource; today: stri
   );
 }
 
+type Dot = 'ok' | 'warn' | 'bad' | 'none';
+const DOT_LABEL: Record<Dot, string> = { ok: 'à jour', warn: 'à surveiller', bad: 'à traiter', none: 'aucune donnée' };
+
 /** Ressources : deux grandes entrées (financières, matérielles) et un petit rapport. */
 export function ResourcesView() {
   const nav = useNavigate();
@@ -135,6 +138,21 @@ export function ResourcesView() {
     };
   }, [resources, accounts, balances, items, debtors, rates, today]);
   const money = (xs: { amount: number; currency: string }[]) => (xs.length ? xs.map((x) => fmtMoney(x.amount, x.currency)).join(' · ') : '—');
+  const fin = () => nav('/ressources/finances');
+  const mat = (tab?: string) => () => { if (tab) sessionStorage.setItem('byk-res-tab', tab); nav('/ressources/materielles'); };
+  const age = r.lastPoint ? daysBetween(r.lastPoint, today) : null;
+  const late = r.soon.some((x) => x.date < today);
+  const rows: { label: string; group: string; icon: IconName; tone: string; value: string; status: Dot; go: () => void }[] = [
+    { label: 'Patrimoine estimé', group: 'Financières', icon: 'wallet', tone: 'green', value: money(r.net), status: r.net.some((x) => x.amount < 0) ? 'bad' : r.net.length ? 'ok' : 'none', go: fin },
+    { label: 'Comptes suivis', group: 'Financières', icon: 'bank', tone: 'blue', value: `${r.finAccounts}${r.without ? ` (${r.without} sans solde)` : ''}`, status: r.without ? 'warn' : r.finAccounts ? 'ok' : 'none', go: fin },
+    { label: 'Créances attendues', group: 'Financières', icon: 'handshake', tone: 'teal', value: `${money(r.claims)}${r.debtorsCount ? ` · ${r.debtorsCount} débiteur${r.debtorsCount > 1 ? 's' : ''}` : ''}`, status: r.claims.length ? 'warn' : 'none', go: fin },
+    { label: 'Dettes', group: 'Financières', icon: 'debt', tone: 'red', value: money(r.debts), status: r.debts.length ? 'bad' : 'ok', go: fin },
+    { label: 'Dernier point', group: 'Financières', icon: 'calendar', tone: 'violet', value: r.lastPoint ? relDay(r.lastPoint, today) : 'aucun', status: age === null ? 'none' : age <= 7 ? 'ok' : age <= 14 ? 'warn' : 'bad', go: fin },
+    { label: 'Outils · comptes', group: 'Matérielles', icon: 'box', tone: 'amber', value: `${r.tools} · ${r.accts}`, status: r.tools + r.accts ? 'ok' : 'none', go: mat() },
+    { label: 'Abonnements actifs', group: 'Matérielles', icon: 'repeat', tone: 'blue', value: String(r.subs), status: r.subs ? 'ok' : 'none', go: mat('subscription') },
+    { label: 'Coût mensuel estimé', group: 'Matérielles', icon: 'coins', tone: 'amber', value: money(r.monthly), status: r.monthly.length ? 'ok' : 'none', go: mat('subscription') },
+    { label: 'Échéances sous 30 j', group: 'Matérielles', icon: 'bell', tone: 'violet', value: r.soon.length ? `${r.soon.length} · ${r.soon[0].resource.name} ${relDay(r.soon[0].date, today).toLowerCase()}` : 'aucune', status: late ? 'bad' : r.soon.length ? 'warn' : 'ok', go: mat('subscription') },
+  ];
   return (
     <div className="byk-view">
       <header className="byk-viewhead">
@@ -159,25 +177,19 @@ export function ResourcesView() {
 
         <section className="byk-sheet byk-resrep" aria-labelledby="resrep-h">
           <h2 id="resrep-h" className="byk-hand byk-sheet__title">Récapitulatif</h2>
-          <div className="byk-resrep__cols">
-            <div>
-              <h3 className="byk-resrep__head">Financières</h3>
-              <dl>
-              <div><dt>Patrimoine estimé</dt><dd>{money(r.net)}</dd></div>
-              <div><dt>Comptes suivis</dt><dd>{r.finAccounts}{r.without ? ` (${r.without} sans solde)` : ''}</dd></div>
-              <div><dt>Créances attendues</dt><dd>{money(r.claims)}{r.debtorsCount ? ` · ${r.debtorsCount} débiteur${r.debtorsCount > 1 ? 's' : ''}` : ''}</dd></div>
-              <div><dt>Dettes</dt><dd>{money(r.debts)}</dd></div>
-              <div><dt>Dernier point</dt><dd>{r.lastPoint ? relDay(r.lastPoint, today) : 'aucun'}</dd></div>
-            </dl></div>
-            <div>
-              <h3 className="byk-resrep__head">Matérielles</h3>
-              <dl>
-              <div><dt>Outils · comptes</dt><dd>{r.tools} · {r.accts}</dd></div>
-              <div><dt>Abonnements actifs</dt><dd>{r.subs}</dd></div>
-              <div><dt>Coût mensuel estimé</dt><dd>{money(r.monthly)}</dd></div>
-              <div><dt>Échéances sous 30 j</dt><dd>{r.soon.length ? `${r.soon.length} · ${r.soon[0].resource.name} ${relDay(r.soon[0].date, today).toLowerCase()}` : 'aucune'}</dd></div>
-            </dl></div>
-          </div>
+          <ul className="byk-plain byk-resrep__list">
+            {rows.map((x) => (
+              <li key={x.label}>
+                <button type="button" className={`byk-resrep__row is-${x.tone}`} onClick={x.go}>
+                  <span className="byk-resrep__ico" aria-hidden><Icon name={x.icon} size={18} /></span>
+                  <span className="byk-resrep__lbl">{x.label}<small>{x.group}</small></span>
+                  <span className="byk-resrep__val">{x.value}</span>
+                  <span className={`byk-resrep__dot is-${x.status}`} title={DOT_LABEL[x.status]}><span className="byk-sr">{DOT_LABEL[x.status]}</span></span>
+                  <Icon name="chevron-right" size={16} className="byk-resrep__go" />
+                </button>
+              </li>
+            ))}
+          </ul>
           <p className="byk-hint">Montants en devises différentes jamais additionnés ; conversions uniquement avec tes taux saisis (non actualisés).</p>
         </section>
       </div>

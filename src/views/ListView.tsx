@@ -34,6 +34,7 @@ export function ListView({ kind }: { kind: Kind }) {
   const nav = useNavigate();
   const [dialog, setDialog] = useState<ListDialog>(null);
   const [showDoneSection, setShowDoneSection] = useState(false);
+  const [showCancelled, setShowCancelled] = useState(false);
   const goals = useGoals();
 
   const list = listId ? lists.find((l) => l.id === listId) : undefined;
@@ -50,7 +51,9 @@ export function ListView({ kind }: { kind: Kind }) {
 
   const base: Task[] = kind === 'list' ? tasks.filter((t) => isLive(t) && t.listId === listId) : filterSmart(kind as Exclude<SmartView, 'myday'>, tasks, SYSTEM_LIST_ID, liveIds, today);
   const sorted = sortTasks(base, pref.sort, { myDayIds });
-  const openTasks = kind === 'completed' ? [] : sorted.filter((t) => t.status === 'todo' || t.status === 'cancelled');
+  const openTasks = kind === 'completed' ? [] : sorted.filter((t) => t.status === 'todo');
+  // Annulées : jamais mêlées aux tâches actives, rangées dans un historique replié.
+  const cancelledTasks = kind === 'completed' ? [] : sorted.filter((t) => t.status === 'cancelled');
   const doneTasks = kind === 'completed' ? [...base].sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? '')) : sorted.filter((t) => t.status === 'done');
   const manualReorder = pref.sort === 'manual' && (kind === 'list' || kind === 'tasks');
   const title = list ? list.title : SMART_TITLES[kind as SmartView];
@@ -79,7 +82,7 @@ export function ListView({ kind }: { kind: Kind }) {
     <div className="byk-view">
       <header className={`byk-viewhead byk-accent--${list?.color || 'none'}`}>
         <div className="byk-viewhead__row">
-          <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">{list?.icon ? `${list.icon} ` : ''}{title}</span></h1>
+          <h1 className="byk-hand byk-viewhead__title" title={title}><span className="byk-highlight">{list?.icon ? `${list.icon} ` : ''}{title}</span></h1>
           <div className="byk-viewhead__tools">
             {kind !== 'completed' && (
               <Menu label={`Trier : ${SORT_LABEL[pref.sort]}`} icon="sort" items={(Object.keys(SORT_LABEL) as SortKey[]).map((k) => ({ label: `${pref.sort === k ? '✓ ' : ''}${SORT_LABEL[k]}`, onSelect: () => setPref({ sort: k }) }))} />
@@ -101,6 +104,7 @@ export function ListView({ kind }: { kind: Kind }) {
         {(() => { const g = list?.goalId ? goals.find((x) => x.id === list.goalId) : undefined; return g ? (
           <p className="byk-viewhead__goal"><Icon name="target" size={16} />Objectif : <button type="button" className="byk-link" onClick={() => nav(`/objectifs/${g.id}`)}>{g.title}</button></p>
         ) : null; })()}
+        {kind !== 'completed' && kind !== 'planned' && <p className="byk-viewhead__count">{openTasks.length} active{openTasks.length > 1 ? 's' : ''}{doneTasks.length + cancelledTasks.length > 0 && <> · {doneTasks.length + cancelledTasks.length} dans l'historique</>}</p>}
         {pref.sort !== 'manual' && kind !== 'completed' && <p className="byk-viewhead__sort">Trié par : {SORT_LABEL[pref.sort].toLowerCase()} · <button type="button" className="byk-link" onClick={() => setPref({ sort: kind === 'planned' || kind === 'overdue' ? 'due' : 'manual' })}>réinitialiser</button></p>}
       </header>
 
@@ -135,6 +139,14 @@ export function ListView({ kind }: { kind: Kind }) {
                   <Icon name={showDoneSection ? 'chevron-down' : 'chevron-right'} size={18} /> Terminées <span className="byk-count">{doneTasks.length}</span>
                 </button>
                 {showDoneSection && <ul className="byk-tasks">{doneTasks.map((t) => row(t, doneTasks))}</ul>}
+              </section>
+            )}
+            {kind !== 'completed' && cancelledTasks.length > 0 && (
+              <section className="byk-section">
+                <button type="button" className="byk-section__toggle" aria-expanded={showCancelled} onClick={() => setShowCancelled((s) => !s)}>
+                  <Icon name={showCancelled ? 'chevron-down' : 'chevron-right'} size={18} /> {cancelledTasks.some((x) => x.missed) ? 'Annulées et manquées' : 'Annulées'} <span className="byk-count">{cancelledTasks.length}</span>
+                </button>
+                {showCancelled && <ul className="byk-tasks">{cancelledTasks.map((t) => row(t, cancelledTasks))}</ul>}
               </section>
             )}
             {kind !== 'completed' && openTasks.length === 0 && (

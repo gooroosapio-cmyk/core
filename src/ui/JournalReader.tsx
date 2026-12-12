@@ -24,9 +24,18 @@ function marked(text: string, anns: Annotation[], onPick: (a: Annotation) => voi
   return out;
 }
 
-/** Mode lecture : page mise en forme, sélection d'un passage → annotation (surlignage + commentaire). */
-export function JournalReader({ entry, title }: { entry: JournalEntry; title: string }) {
-  const anns = entry.annotations ?? [];
+export interface AnnotationApi {
+  add: (a: Omit<Annotation, 'id' | 'createdAt'>) => unknown;
+  update: (aid: string, patch: Partial<Pick<Annotation, 'text' | 'color'>>) => unknown;
+  remove: (aid: string) => unknown;
+}
+export type Marker = (blockId: string, text: string) => ReactNode;
+
+/**
+ * Lecture annotée générique : le contenu (rendu par `children(txt)`) marque ses passages avec `txt(blockId, texte)` ;
+ * sélection d'un passage → « Annoter » (surlignage + commentaire), liste des annotations à côté.
+ */
+export function Annotated({ anns, api, children, className = '' }: { anns: Annotation[]; api: AnnotationApi; children: (txt: Marker) => ReactNode; className?: string }) {
   const root = useRef<HTMLDivElement>(null);
   const [sel, setSel] = useState<{ blockId: string; quote: string; x: number; y: number } | null>(null);
   const [draft, setDraft] = useState<{ blockId: string; quote: string } | null>(null);
@@ -46,17 +55,12 @@ export function JournalReader({ entry, title }: { entry: JournalEntry; title: st
     return () => document.removeEventListener('selectionchange', on);
   }, []);
 
-  const ofBlock = (id: string) => anns.filter((a) => a.blockId === id);
   const pick = (a: Annotation) => { setFocus(a.id); document.getElementById(`ann-${a.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
-  const txt = (b: JournalBlock, t: string) => <span data-block={b.id}>{marked(t, ofBlock(b.id), pick)}</span>;
+  const txt: Marker = (blockId, t) => <span data-block={blockId}>{marked(t, anns.filter((a) => a.blockId === blockId), pick)}</span>;
 
   return (
-    <div className="byk-reader" ref={root}>
-      <article className="byk-reader__page">
-        {title && <h2 className="byk-reader__title">{title}</h2>}
-        {entry.blocks.map((b) => <ReadBlock key={b.id} b={b} txt={txt} />)}
-        {!entry.blocks.length && <p className="byk-muted">Page vide.</p>}
-      </article>
+    <div className={`byk-reader ${className}`} ref={root}>
+      {children(txt)}
       {sel && (
         <button type="button" className="byk-reader__pop" style={{ left: sel.x, top: sel.y }} onMouseDown={(e) => e.preventDefault()}
           onClick={() => { setDraft({ blockId: sel.blockId, quote: sel.quote }); setSel(null); }}>
@@ -69,19 +73,39 @@ export function JournalReader({ entry, title }: { entry: JournalEntry; title: st
         <ul className="byk-plain">{anns.map((a) => (
           <li key={a.id} id={`ann-${a.id}`} className={`byk-reader__note is-${a.color} ${focus === a.id ? 'is-focus' : ''}`}>
             <q>{a.quote}</q>
-            <EditableNote a={a} onSave={(text) => void J.updateAnnotation(entry.id, a.id, { text })} />
+            <EditableNote a={a} onSave={(text) => void api.update(a.id, { text })} />
             <div className="byk-reader__noteactions">
-              {COLORS.map((c) => <button key={c} type="button" className={`byk-reader__dot is-${c} ${a.color === c ? 'is-on' : ''}`} aria-label={`Couleur ${c}`} aria-pressed={a.color === c} onClick={() => void J.updateAnnotation(entry.id, a.id, { color: c })} />)}
+              {COLORS.map((c) => <button key={c} type="button" className={`byk-reader__dot is-${c} ${a.color === c ? 'is-on' : ''}`} aria-label={`Couleur ${c}`} aria-pressed={a.color === c} onClick={() => void api.update(a.id, { color: c })} />)}
               <span className="byk-grow" />
-              <IconButton icon="trash" size={18} label="Supprimer l'annotation" onClick={() => void J.removeAnnotation(entry.id, a.id)} />
+              <IconButton icon="trash" size={18} label="Supprimer l'annotation" onClick={() => void api.remove(a.id)} />
             </div>
           </li>
         ))}</ul>
       </aside>
       {draft && <AnnotateDialog quote={draft.quote} onClose={() => setDraft(null)} onSave={(text, color) => {
-        try { void J.addAnnotation(entry.id, { blockId: draft.blockId, quote: draft.quote, text, color }); setDraft(null); document.getSelection()?.removeAllRanges(); toast('Annotation ajoutée.'); } catch (e) { toast((e as Error).message); }
+        try { void api.add({ blockId: draft.blockId, quote: draft.quote, text, color }); setDraft(null); document.getSelection()?.removeAllRanges(); toast('Annotation ajoutée.'); } catch (e) { toast((e as Error).message); }
       }} />}
     </div>
+  );
+}
+
+/** Mode lecture d'une page de journal : page mise en forme et annotations. */
+export function JournalReader({ entry, title }: { entry: JournalEntry; title: string }) {
+  const api: AnnotationApi = {
+    add: (a) => J.addAnnotation(entry.id, a),
+    update: (aid, p) => J.updateAnnotation(entry.id, aid, p),
+    remove: (aid) => J.removeAnnotation(entry.id, aid),
+  };
+  return (
+    <Annotated anns={entry.annotations ?? []} api={api}>
+      {(m) => (
+        <article className="byk-reader__page">
+          {title && <h2 className="byk-reader__title">{title}</h2>}
+          {entry.blocks.map((b) => <ReadBlock key={b.id} b={b} txt={(bb, t) => m(bb.id, t)} />)}
+          {!entry.blocks.length && <p className="byk-muted">Page vide.</p>}
+        </article>
+      )}
+    </Annotated>
   );
 }
 
@@ -133,7 +157,7 @@ export function Divider() {
   );
 }
 
-function ReadImage({ id, caption }: { id: string; caption: string }) {
+export function ReadImage({ id, caption }: { id: string; caption: string }) {
   const f = useLiveQuery(() => db.files.get(id), [id]);
   const url = useObjectUrl(f?.blob);
   return url ? <figure className="byk-reader__fig"><img src={url} alt={caption || ''} />{caption && <figcaption>{caption}</figcaption>}</figure> : null;

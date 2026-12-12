@@ -124,6 +124,10 @@ export function actionProgress(g: Goal, lists: TaskList[], tasks: Task[], today:
 // ---------- Échéance et états ----------
 
 export const isOngoing = (g: Goal) => g.state === 'active' || g.state === 'paused';
+/** Objectif actif sans indicateur ni critères SMART (ex. titre « 45 ») : rangé avec les brouillons, hors des indicateurs suivis. */
+export const isIncomplete = (g: Goal) => isOngoing(g) && g.target === null && !smartCheck(g).complete;
+/** Objectif réellement suivi (compté dans les indicateurs). */
+export const isTracked = (g: Goal) => isOngoing(g) && !isIncomplete(g);
 
 /** Information dérivée : l'objectif n'est pas « échoué », il est simplement en retard sur sa date limite. */
 export const isOverdue = (g: Goal, today: string) => isOngoing(g) && !!g.deadline && g.deadline < today;

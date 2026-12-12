@@ -1,6 +1,7 @@
 import type { Goal, Knowledge, Resource, DayEntry, Note, SortKey, Task, TaskList } from '../data/types';
 import { goalText, STATE_LABEL } from './goals';
 import { addDays, daysBetween, periodOf, type Period } from './dates';
+import { onePerSeries } from './recurrence';
 
 /** Tâche visible dans les vues actives (ni supprimée, ni archivée). */
 export const isLive = (t: Task) => !t.deletedAt && t.status !== 'archived';
@@ -19,7 +20,8 @@ export function filterSmart(view: Exclude<SmartView, 'myday'>, tasks: Task[], sy
     case 'important': return tasks.filter((t) => isLive(t) && t.important && t.status !== 'cancelled' && inLiveList(t));
     case 'planned': return tasks.filter((t) => isOpen(t) && !!t.dueDate && inLiveList(t));
     case 'overdue': return tasks.filter((t) => isOpen(t) && !!t.dueDate && !!today && t.dueDate < today && inLiveList(t));
-    case 'recurring': return tasks.filter((t) => isLive(t) && !!t.recurrence && t.status !== 'cancelled' && inLiveList(t));
+    // Une ligne par série : l'occurrence ouverte (l'historique des occurrences reste dans la fiche de la tâche).
+    case 'recurring': return onePerSeries(tasks.filter((t) => isOpen(t) && !!t.recurrence && inLiveList(t)));
     case 'tasks': return tasks.filter((t) => isLive(t) && t.listId === systemListId);
     case 'all': return tasks.filter((t) => isLive(t) && t.status !== 'cancelled' && inLiveList(t));
     case 'completed': return tasks.filter((t) => !t.deletedAt && t.status === 'done');

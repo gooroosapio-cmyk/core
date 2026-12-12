@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { db } from '../data/db';
 import * as A from '../data/actions';
 import type { Recurrence, RecurrenceUnit, Step, Task } from '../data/types';
-import { addDays, dayOf, fmtInstant, longDay, nextMonday, relDay, timeOf } from '../domain/dates';
-import { describeRecurrence, RECURRENCE_LABEL } from '../domain/recurrence';
+import { addDays, dayOf, weekday, fmtInstant, longDay, nextMonday, relDay, timeOf } from '../domain/dates';
+import { describeRecurrence, MODE_HINT, MODE_LABEL, modeOf, RECURRENCE_LABEL, WEEKDAYS_SHORT } from '../domain/recurrence';
 import { AutoField, Dialog, Icon, IconButton, Menu, StarFilled, toast } from './primitives';
 import { completeWithFeedback } from './TaskRow';
 import { NotesSection } from './Notes';
@@ -35,6 +35,10 @@ export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; tod
   const inMyDay = !!entry && !entry.removed;
   const done = t.status === 'done';
   const liveLists = lists.filter((l) => !l.archived || l.id === t.listId);
+  const onlyThis = !!t.recurrence && !!t.seriesTemplate;
+  const setDue = (d: string) => (t.recurrence ? A.setSeriesDue(t, d, onlyThis ? 'this' : 'following') : A.setDue(t.id, d));
+  const rec = t.recurrence;
+  const mode = rec ? modeOf(rec) : 'fixed';
 
   return (
     <aside className="byk-detail" aria-label={`Fiche de la tâche « ${t.title} »`}>
@@ -87,9 +91,9 @@ export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; tod
           ]} />
           <PropMenu icon="calendar" set={!!t.dueDate} late={!!t.dueDate && t.dueDate < today && !done}
             text={t.dueDate ? `Échéance : ${relDay(t.dueDate, today).toLowerCase()}${t.dueDate < today && !done ? ' (en retard)' : ''}` : "Ajouter une date d'échéance"} items={[
-              { label: "Aujourd'hui", onSelect: () => void A.setDue(t.id, today) },
-              { label: 'Demain', onSelect: () => void A.setDue(t.id, addDays(today, 1)) },
-              { label: 'La semaine prochaine (lundi)', onSelect: () => void A.setDue(t.id, nextMonday(today)) },
+              { label: "Aujourd'hui", onSelect: () => void setDue(today) },
+              { label: 'Demain', onSelect: () => void setDue(addDays(today, 1)) },
+              { label: 'La semaine prochaine (lundi)', onSelect: () => void setDue(nextMonday(today)) },
               { label: 'Choisir une date…', icon: 'calendar', onSelect: () => setPicker('due') },
               !!t.dueDate && { label: "Supprimer l'échéance", icon: 'trash', danger: true, onSelect: () => void A.setDue(t.id, null) },
             ]} />
@@ -115,7 +119,32 @@ export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; tod
               ))}
             </div>
           )}
-          {t.recurrence && <p className="byk-hint">À la clôture, l'occurrence suivante est créée avec les étapes remises à zéro. Les modifications faites ici s'appliquent à cette occurrence et aux suivantes.</p>}
+          {rec && <>
+            <div className="byk-seg byk-seg--sm" role="radiogroup" aria-label="Mode de répétition">
+              <span className="byk-seg__lead"><Icon name="repeat" size={16} />Mode</span>
+              {(['fixed', 'after', 'days'] as const).map((m) => (
+                <label key={m} className={`byk-seg__opt ${mode === m ? 'is-on' : ''}`} title={MODE_HINT[m]}><input type="radio" name={`rm-${t.id}`} checked={mode === m}
+                  onChange={() => void A.setRecurrence(t, { ...rec, mode: m, ...(m === 'days' ? { days: rec.days?.length ? rec.days : [weekday(t.dueDate ?? today)] } : {}) }, today)} />{MODE_LABEL[m]}</label>
+              ))}
+            </div>
+            {mode === 'days' && (
+              <div className="byk-wdays" role="group" aria-label="Jours programmés">
+                {[1, 2, 3, 4, 5, 6, 0].map((d) => {
+                  const on = (rec.days ?? []).includes(d);
+                  return <button key={d} type="button" className={`byk-wday ${on ? 'is-on' : ''}`} aria-pressed={on}
+                    onClick={() => { const days = on ? (rec.days ?? []).filter((x) => x !== d) : [...(rec.days ?? []), d]; if (days.length) void A.setRecurrence(t, { ...rec, days }, today); }}>{WEEKDAYS_SHORT[d]}</button>;
+                })}
+              </div>
+            )}
+            <p className="byk-hint">{MODE_HINT[mode]} Une seule occurrence ouverte à la fois{mode !== 'after' ? ' : une occurrence non faite passe à l\'historique (« manquée ») quand la suivante arrive' : ''}.</p>
+            <div className="byk-seg byk-seg--sm" role="radiogroup" aria-label="Portée des modifications">
+              <span className="byk-seg__lead"><Icon name="edit" size={16} />Modifier</span>
+              <label className={`byk-seg__opt ${!onlyThis ? 'is-on' : ''}`}><input type="radio" name={`rs-${t.id}`} checked={!onlyThis} onChange={() => void A.setOccurrenceOnly(t, false)} />Celle-ci et les suivantes</label>
+              <label className={`byk-seg__opt ${onlyThis ? 'is-on' : ''}`}><input type="radio" name={`rs-${t.id}`} checked={onlyThis} onChange={() => void A.setOccurrenceOnly(t, true)} />Cette occurrence</label>
+            </div>
+            {onlyThis && <p className="byk-hint">Les changements (titre, étapes, échéance…) ne valent que pour cette occurrence ; les suivantes reprendront la version précédente et le calendrier de la série.</p>}
+            <SeriesHistory t={t} />
+          </>}
         </section>
 
         <section className="byk-sheet">
@@ -170,7 +199,7 @@ export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; tod
         </p>
       </div>
 
-      {picker === 'due' && <DateDialog title="Date d'échéance" initial={t.dueDate ?? today} onClose={() => setPicker(null)} onSave={(d) => void A.setDue(t.id, d)} />}
+      {picker === 'due' && <DateDialog title="Date d'échéance" initial={t.dueDate ?? today} onClose={() => setPicker(null)} onSave={(d) => void setDue(d)} />}
       {picker === 'reminder' && <ReminderDialog initial={t.reminderAt} tz={tz} today={today} onClose={() => setPicker(null)} onSave={(d, h) => void A.setReminder(t.id, d, h, tz)} />}
       {picker === 'repeat' && <RepeatDialog initial={t.recurrence} onClose={() => setPicker(null)} onSave={(r) => void A.setRecurrence(t, r, today)} />}
     </aside>
@@ -290,5 +319,20 @@ function RepeatDialog({ initial, onClose, onSave }: { initial: Recurrence | null
           </select></label>
       </div>
     </Dialog>
+  );
+}
+
+/** Historique de la série : occurrences faites et manquées (sans rouge). */
+function SeriesHistory({ t }: { t: Task }) {
+  const sid = t.seriesId ?? t.id;
+  const occ = useLiveQuery(() => db.tasks.filter((x) => (x.seriesId ?? x.id) === sid && x.id !== t.id && !x.deletedAt).toArray(), [sid, t.id]) ?? [];
+  const done = occ.filter((x) => x.status === 'done').length, missed = occ.filter((x) => x.missed).length;
+  if (!done && !missed) return null;
+  const last = occ.filter((x) => x.status === 'done' || x.missed).sort((a, b) => (b.dueDate ?? '').localeCompare(a.dueDate ?? '')).slice(0, 6);
+  return (
+    <details className="byk-serieshist">
+      <summary>Historique de la série : {done} faite{done > 1 ? 's' : ''}{missed ? ` · ${missed} manquée${missed > 1 ? 's' : ''}` : ''}</summary>
+      <ul className="byk-plain">{last.map((x) => <li key={x.id}><span className={`byk-serieshist__dot ${x.missed ? 'is-missed' : 'is-done'}`} aria-hidden />{x.dueDate ? new Date(x.dueDate + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : '—'} · {x.missed ? 'manquée' : 'faite'}</li>)}</ul>
+    </details>
   );
 }

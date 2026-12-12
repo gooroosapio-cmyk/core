@@ -9,10 +9,13 @@ import { checkProgress, entryExcerpt, MODEL, MODELS, searchEntries } from '../do
 import { JournalCover } from '../ui/JournalCover';
 import { Dialog, EmptyState, Icon, IconButton, Menu, StarFilled, toast } from '../ui/primitives';
 import { JournalPage } from './JournalPage';
+import { JournalBook } from '../ui/JournalBook';
+import { FilterBar } from '../ui/FilterBar';
 
 /** Journaux : étagère de couvertures, pages d'un journal, éditeur de page. */
 export function JournalsView() {
   const { jid, eid } = useParams();
+  if (jid && eid === 'lire') return <JournalBook journalId={jid} />;
   if (jid && eid) return <JournalPage key={eid} journalId={jid} entryId={eid} />;
   if (jid) return <JournalDetail key={jid} id={jid} />;
   return <Shelf />;
@@ -26,11 +29,13 @@ function Shelf() {
   const nav = useNavigate();
   const today = useToday();
   const [tab, setTab] = useState<Tab>('all');
+  const [model, setModel] = useState<JournalModel | ''>(() => (sessionStorage.getItem('byk-jmodel') as JournalModel) || '');
+  const chooseModel = (m: string) => { setModel(m as JournalModel | ''); sessionStorage.setItem('byk-jmodel', m); };
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
   const pages = (id: string) => entries.filter((e) => e.journalId === id);
   const shown = journals
-    .filter((j) => (tab === 'archived' ? j.archived : !j.archived && (tab !== 'fav' || j.favorite)))
+    .filter((j) => (tab === 'archived' ? j.archived : !j.archived && (tab !== 'fav' || j.favorite)) && (!model || j.model === model))
     .sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.updatedAt.localeCompare(a.updatedAt));
   const favPages = tab === 'fav' ? entries.filter((e) => e.favorite).sort((a, b) => b.date.localeCompare(a.date)) : [];
   const hits = useMemo(() => (q.trim() ? searchEntries(entries, q).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 50) : []), [entries, q]);
@@ -44,14 +49,15 @@ function Shelf() {
         <p className="byk-viewhead__date">{live.length} journa{live.length > 1 ? 'ux' : 'l'} · {entries.length} page{entries.length > 1 ? 's' : ''}</p>
       </header>
       <div className="byk-page">
-        <div className="byk-tabs" role="tablist" aria-label="Journaux affichés">
-          {([['all', 'Tous'], ['fav', 'Favoris'], ['archived', 'Archivés']] as [Tab, string][]).map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} className={`byk-tabbtn ${tab === k ? 'is-on' : ''}`} onClick={() => setTab(k)}>{l}</button>
-          ))}
+        <div className="byk-toolrow">
+          <FilterBar label="Filtres des journaux" count={shown.length} onClearAll={() => { setTab('all'); chooseModel(''); }} families={[
+            { key: 'type', label: 'Type', icon: 'journal', value: model, onChange: chooseModel,
+              options: MODELS.map((m) => ({ value: m.key, label: `${m.motif} ${m.label}`, count: journals.filter((j) => !j.archived && j.model === m.key).length })) },
+            { key: 'show', label: 'Affichage', icon: 'star', value: tab === 'all' ? '' : tab, onChange: (v) => setTab((v || 'all') as Tab),
+              options: [{ value: 'fav', label: 'Favoris' }, { value: 'archived', label: 'Archivés' }] },
+          ]} />
+          {entries.length > 0 && <SearchToggle value={q} onChange={setQ} label="Chercher dans les pages" />}
         </div>
-        {entries.length > 0 && (
-          <div className="byk-toolrow"><SearchToggle value={q} onChange={setQ} label="Chercher dans les pages" /></div>
-        )}
         {q.trim() ? (
           <>
             <p className="byk-muted" role="status">{hits.length} page{hits.length > 1 ? 's' : ''}</p>
@@ -72,6 +78,7 @@ function Shelf() {
                   </button>
                   <div className="byk-shelf__meta">
                     <span><strong>{j.title}</strong><small>{pages(j.id).length} page{pages(j.id).length > 1 ? 's' : ''}</small></span>
+                    {pages(j.id).length > 0 && <IconButton icon="book" size={20} label={`Lire « ${j.title} » en entier`} onClick={() => nav(`/journaux/${j.id}/lire`)} />}
                     <button type="button" className={`byk-iconbtn byk-fav ${j.favorite ? 'is-on' : ''}`} aria-pressed={j.favorite} aria-label={j.favorite ? `Retirer « ${j.title} » des favoris` : `Ajouter « ${j.title} » aux favoris`}
                       onClick={() => void J.updateJournal(j.id, { favorite: !j.favorite })}>{j.favorite ? <StarFilled size={20} /> : <Icon name="star" size={20} />}</button>
                   </div>
@@ -161,6 +168,7 @@ function JournalDetail({ id }: { id: string }) {
             <h1 className="byk-hand byk-viewhead__title">{j.title}</h1>
             <p className="byk-viewhead__date">{MODEL[j.model].label} · {pages.length} page{pages.length > 1 ? 's' : ''}{j.archived ? ' · archivé' : ''}</p>
           </div>
+          {pages.length > 0 && <button type="button" className="byk-btn byk-btn--sm byk-jmode" onClick={() => nav(`/journaux/${id}/lire`)}><Icon name="book" size={18} />Lire</button>}
           <button type="button" className={`byk-iconbtn byk-fav ${j.favorite ? 'is-on' : ''}`} aria-pressed={j.favorite} aria-label={j.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} onClick={() => void J.updateJournal(id, { favorite: !j.favorite })}>
             {j.favorite ? <StarFilled size={22} /> : <Icon name="star" size={22} />}
           </button>

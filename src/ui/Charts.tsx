@@ -38,6 +38,16 @@ export function smoothPath(pts: [number, number][]): string {
   return d;
 }
 
+/** Graduations entières (2 à 4) entre lo et hi. */
+export function intTicks(lo: number, hi: number): number[] {
+  const a = Math.ceil(lo), b = Math.floor(hi);
+  if (b <= a) return [Math.round((lo + hi) / 2)];
+  const step = Math.max(1, Math.ceil((b - a) / 3));
+  const out: number[] = [];
+  for (let v = a; v <= b; v += step) out.push(v);
+  return out;
+}
+
 export interface LinePoint { date: string; value: number; note?: string }
 
 /**
@@ -54,7 +64,9 @@ export function LineChart({ points, fmt, title, refLine, height = 170 }: { point
   let lo = Math.min(...vals), hi = Math.max(...vals);
   if (lo === hi) { lo -= 1; hi += 1; }
   const span = hi - lo; lo -= span * 0.1; hi += span * 0.1;
-  const ticks = [lo + (hi - lo) * 0.1, (lo + hi) / 2, hi - (hi - lo) * 0.1];
+  // Comptages (livres, séances…) : graduations entières, jamais « 11,78 livres ».
+  const ints = vals.every((v) => Number.isInteger(v));
+  const ticks = ints ? intTicks(lo, hi) : [lo + (hi - lo) * 0.1, (lo + hi) / 2, hi - (hi - lo) * 0.1];
   const padL = Math.min(72, 10 + Math.max(...ticks.map((t) => fmt(t).length)) * 6.4);
   const d0 = points[0].date, total = Math.max(1, daysBetween(d0, points[points.length - 1].date));
   const same = daysBetween(d0, points[points.length - 1].date) === 0;
@@ -82,7 +94,7 @@ export function LineChart({ points, fmt, title, refLine, height = 170 }: { point
         <text className="byk-mchart__tick" x={w - padR} y={H - 8} textAnchor="end">{fmtDay(last.date)}</text>
         {refLine && <>
           <line className="byk-mchart__ref" x1={padL} x2={w - padR} y1={y(refLine.value)} y2={y(refLine.value)} />
-          <text className="byk-mchart__reflabel" x={w - padR} y={y(refLine.value) - 6} textAnchor="end">{refLine.label}</text>
+          <text className="byk-mchart__reflabel" x={padL + 4} y={y(refLine.value) - 6}>{refLine.label}</text>
         </>}
         {hover !== null && <line className="byk-mchart__cross" x1={x(hover)} x2={x(hover)} y1={padT - 6} y2={H - padB} />}
         <path className="byk-mchart__area" d={area} fill={`url(#${gid})`} />
@@ -128,7 +140,7 @@ export function BarChart({ data, fmt, title, max: forcedMax, highlightLast, axis
             <g key={i} role="img" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} tabIndex={0} aria-label={`${d.label} : ${fmt(d.value)}${d.hint ? `, ${d.hint}` : ''}`} style={{ ['--i' as string]: i }}>
               <rect x={pad.l + i * bw} y={pad.t} width={bw} height={H - pad.t - pad.b} fill="transparent" />
               {d.value > 0 && <path className={`byk-chart__bar ${hover === i ? 'is-hover' : ''} ${highlightLast && i === data.length - 1 ? 'is-last' : ''}`} d={roundTop(cx - bwid / 2, H - pad.b, bwid, h)} />}
-              {(i % every === 0 || i === data.length - 1) && <text x={cx} y={H - 9} textAnchor="middle" className="byk-chart__axis">{d.label}</text>}
+              {((i % every === 0 && data.length - 1 - i >= Math.max(1, every * 0.6)) || i === data.length - 1) && <text x={cx} y={H - 9} textAnchor="middle" className="byk-chart__axis">{d.label}</text>}
             </g>
           );
         })}

@@ -235,7 +235,7 @@ function ImageBlock({ entryId, b }: { entryId: string; b: Extract<JournalBlock, 
 }
 
 /** Autocollants : glisser (souris, doigt) ou flèches ; Suppr pour retirer, R pour tourner. Position en % de la page. */
-function StickerLayer({ e, readOnly }: { e: JournalEntry; readOnly?: boolean }) {
+export function StickerLayer({ e, readOnly }: { e: JournalEntry; readOnly?: boolean }) {
   const layer = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const pos = (s: Sticker) => (drag?.id === s.id ? drag : s);

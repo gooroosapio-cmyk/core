@@ -7,7 +7,7 @@ import { longDay, relDay } from '../domain/dates';
 import { dayState, dayValue, globalStreak, logMap, scheduleText, seriesHealth, streak, weekRuns, type DayRun, successRate, trackItems, weekGrid, WEEKDAY_SHORT, type DayState, type TrackItem } from '../domain/tracker';
 import { Dialog, EmptyState, Icon, Menu, toast } from '../ui/primitives';
 import { viewPath } from '../ui/nav';
-import { BarChart } from '../ui/Charts';
+import { BucketChart, bucketCount, ChartCard } from '../ui/ChartCard';
 import { doneByWeek } from '../domain/evolutions';
 
 const TONES = ['sauge', 'lavande', 'rose', 'lin', 'ciel', 'graphite'];
@@ -46,8 +46,7 @@ export function TrackerView() {
     if (t) nav(`${t.listId === SYSTEM_LIST_ID ? viewPath.tasks : viewPath.list(t.listId)}?t=${t.id}`);
   };
 
-  const doneWeeks = useMemo(() => doneByWeek(tasks, today, 12), [tasks, today]);
-  const doneTotal = doneWeeks.reduce((a, b) => a + b.value, 0);
+  const firstDone = useMemo(() => tasks.reduce<string | null>((m, t) => (t.completedAt && (!m || t.completedAt.slice(0, 10) < m) ? t.completedAt.slice(0, 10) : m), null), [tasks]);
 
   return (
     <div className="byk-view">
@@ -88,10 +87,11 @@ export function TrackerView() {
             </p>
           </>
         )}
-        <section className="byk-evo__card byk-trk__done" aria-labelledby="trk-done">
-          <header><h2 id="trk-done" className="byk-trk__donetitle">Tâches terminées par semaine</h2><p className="byk-muted">{doneTotal} sur les 12 dernières semaines</p></header>
-          <BarChart data={doneWeeks.map((b) => ({ label: b.label, value: b.value }))} fmt={(v) => String(v)} title="Tâches terminées par semaine" />
-        </section>
+        <div className="byk-trk__done">
+          <ChartCard id="trk-done" title="Tâches terminées par semaine" defaultView="bars" defaultPeriod="3m">
+            {({ period, view }) => <BucketChart view={view} data={doneByWeek(tasks, today, bucketCount(period, 'week', today, firstDone))} fmt={(v) => String(v)} title="Tâches terminées par semaine" />}
+          </ChartCard>
+        </div>
       </div>
       <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => setEditing('new')}><Icon name="plus" size={20} />Nouvelle habitude</button></div>
       {editing && <HabitDialog habit={editing === 'new' ? null : editing} today={today} onClose={() => setEditing(null)} />}

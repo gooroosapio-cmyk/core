@@ -11,12 +11,29 @@ export interface Step {
 export type RecurrenceKind = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly' | 'custom';
 export type RecurrenceUnit = 'day' | 'week' | 'month' | 'year';
 
+/**
+ * Mode de calcul de l'occurrence suivante :
+ * - fixed : date fixe (calendrier) — un retard ne décale jamais la date suivante ;
+ * - after : après réalisation — la suivante part du jour où l'occurrence est terminée ;
+ * - days  : jours programmés de la semaine (`days`).
+ */
+export type RecurrenceMode = 'fixed' | 'after' | 'days';
+
 export interface Recurrence {
   kind: RecurrenceKind;
   /** Fréquence personnalisée : toutes les `interval` `unit`. */
   interval: number;
   unit: RecurrenceUnit;
+  /** Absent = 'fixed' (données antérieures à 3.10). */
+  mode?: RecurrenceMode;
+  /** Mode 'days' : jours de la semaine (0 = dimanche … 6 = samedi). */
+  days?: number[];
+  /** Jour du mois d'ancrage (1–31) pour les répétitions mensuelles ou annuelles ; 31 = dernier jour du mois. */
+  anchorDay?: number;
 }
+
+/** Ce que les occurrences suivantes reprennent quand une modification ne vaut que pour « cette occurrence ». */
+export interface SeriesTemplate { title: string; description: string; important: boolean; expected: string; tags: string[]; steps: string[]; listId: string }
 
 export interface Postpone {
   at: string;        // instant de la décision (ISO)
@@ -37,6 +54,12 @@ export interface Task {
   reminderSeenAt: string | null;
   recurrence: Recurrence | null;
   seriesId: string | null;
+  /** Date théorique de l'occurrence dans la série (sans les décalages propres à « cette occurrence »). */
+  scheduledFor?: string | null;
+  /** Modèle des occurrences suivantes, posé quand une modification ne vaut que pour cette occurrence. */
+  seriesTemplate?: SeriesTemplate | null;
+  /** Occurrence non faite, passée à l'historique quand la suivante est arrivée (jamais affichée en retard). */
+  missed?: boolean;
   steps: Step[];
   tags: string[];
   expected: string;
@@ -173,6 +196,7 @@ export interface Attachment {
   goalId?: string;   // image de visualisation d'un objectif (noteId et taskId vides)
   resourceId?: string; // logo d'une ressource
   entryId?: string;    // image d'une page de journal
+  knowledgeId?: string; // image ou pièce jointe d'un bloc de savoir
   name: string;
   type: string;      // type MIME
   size: number;      // octets
@@ -219,7 +243,26 @@ export interface Knowledge {
   archived: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Espace libre sous l'essentiel : blocs typés (texte, image, tableau, formule…). */
+  blocks?: KBlock[];
+  /** Annotations du mode lecture (blockId = clé du champ ou identifiant du bloc). */
+  annotations?: Annotation[];
+  /** Rattachements à d'autres éléments (listes, objectifs, ressources, journaux) ; les tâches restent dans taskIds. */
+  links?: KLink[];
 }
+
+export type KLinkKind = 'list' | 'goal' | 'resource' | 'journal';
+export interface KLink { kind: KLinkKind; id: string }
+
+export type KBlockType = 'text' | 'heading' | 'quote' | 'list' | 'image' | 'file' | 'example' | 'question' | 'table' | 'formula' | 'code';
+export type KBlock =
+  | { id: string; type: 'text' | 'heading' | 'example' | 'formula'; text: string }
+  | { id: string; type: 'quote'; text: string; source: string }
+  | { id: string; type: 'list'; items: string[]; ordered: boolean }
+  | { id: string; type: 'image' | 'file'; fileId: string | null; caption: string }
+  | { id: string; type: 'question'; q: string; a: string }
+  | { id: string; type: 'table'; rows: string[][] }
+  | { id: string; type: 'code'; text: string; lang: string };
 
 /** Une session de révision d'une connaissance (historique conservé, jamais réécrit). */
 export interface ReviewLog {

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { BrandLogo } from './ui/BrandLogo';
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import * as A from './data/actions';
+import { db } from './data/db';
 import { useDays, useGroups, useLists, useNow, useSaveState, useSettings, useTasks, useToday } from './data/hooks';
 import { SYSTEM_LIST_ID, type TaskList } from './data/types';
 import { filterSmart, isLive, myDayEntries } from './domain/views';
@@ -77,6 +78,8 @@ export function App() {
   useEffect(() => setDrawer(false), [loc.pathname]);
   useEffect(() => { if (layout === 'wide') setDrawer(false); }, [layout]);
   useReminderWatcher();
+  // Séries récurrentes : une seule occurrence ouverte, les occurrences dépassées passent à l'historique (sans rouge).
+  useEffect(() => { const h = setTimeout(() => void A.rollSeries(today), 1200); return () => clearTimeout(h); }, [today]);
   const go = useNavigate();
   // Premier lancement sans compte : l'écran d'accueil précède la page de connexion.
   useEffect(() => { if (!wasWelcomed() && !hasSessionHint() && loc.pathname === '/') go('/bienvenue', { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -244,8 +247,14 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const [dialog, setDialog] = useState<ListDialog>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [grouped, setGroupedState] = useState(readGrouped);
-  const fold = new Set(useSettings().navFold ?? []);
-  const toggleFold = (k: string) => { const n = new Set(fold); if (n.has(k)) n.delete(k); else n.add(k); void A.updateSettings({ navFold: [...n] }); };
+  // Pliages : affichés tout de suite (état local), enregistrés ensuite sans indicateur « Enregistrement… » (réglage d'affichage de l'appareil).
+  const savedFold = useSettings().navFold;
+  const [foldLocal, setFoldLocal] = useState<string[] | null>(null);
+  const fold = new Set(foldLocal ?? savedFold ?? []);
+  const toggleFold = (k: string) => { const n = new Set(fold); if (n.has(k)) n.delete(k); else n.add(k); setFoldLocal([...n]); void db.settings.update('main', { navFold: [...n] }); };
+  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
+  const isCollapsed = (g: { id: string; collapsed?: boolean }) => groupOpen[g.id] === undefined ? !!g.collapsed : !groupOpen[g.id];
+  const setCollapsed = (id: string, collapsed: boolean) => { setGroupOpen((o) => ({ ...o, [id]: !collapsed })); void db.groups.update(id, { collapsed }); };
   const foldHead = (k: string, id: string, label: string, extra?: string) => (
     <button type="button" className="byk-navhead byk-navhead--btn" id={id} aria-expanded={!fold.has(k)} title={fold.has(k) ? `Déplier ${label}` : `Réduire ${label}`} onClick={() => toggleFold(k)}>
       <Icon name={fold.has(k) ? 'chevron-right' : 'chevron-down'} size={14} />{label}{extra && fold.has(k) && <span className="byk-count">{extra}</span>}
@@ -289,8 +298,8 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const active = userLists.filter((l) => !l.archived);
   const archived = userLists.filter((l) => l.archived);
   const liveGroups = groups.filter((g) => !g.archived);
-  const anyOpen = liveGroups.some((g) => !g.collapsed);
-  const foldAll = (collapsed: boolean) => { for (const g of liveGroups) if (!!g.collapsed !== collapsed) void A.updateGroup(g.id, { collapsed }); };
+  const anyOpen = liveGroups.some((g) => !isCollapsed(g));
+  const foldAll = (collapsed: boolean) => { for (const g of liveGroups) if (isCollapsed(g) !== collapsed) setCollapsed(g.id, collapsed); };
 
   const listLink = (l: TaskList) => (
     <li key={l.id} className="byk-nav__row">
@@ -376,8 +385,8 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
               return (
                 <section key={g.id} className="byk-group">
                   <div className="byk-group__head">
-                    <button type="button" className="byk-group__toggle" aria-expanded={!g.collapsed} onClick={() => void A.updateGroup(g.id, { collapsed: !g.collapsed })}>
-                      <Icon name={g.collapsed ? 'chevron-right' : 'chevron-down'} size={16} /><span className="byk-group__title">{g.title}</span>
+                    <button type="button" className="byk-group__toggle" aria-expanded={!isCollapsed(g)} onClick={() => setCollapsed(g.id, !isCollapsed(g))}>
+                      <Icon name={isCollapsed(g) ? 'chevron-right' : 'chevron-down'} size={16} /><span className="byk-group__title">{g.title}</span>
                       <span className="byk-count" title={`${inGroup.length} liste(s), ${n} tâche(s) à faire`}>{inGroup.length}</span>
                     </button>
                     <Menu label={`Options du groupe ${g.title}`} className="byk-nav__more" items={[
@@ -386,7 +395,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
                       { label: 'Dissoudre le groupe…', icon: 'trash', danger: true, onSelect: () => setDialog({ kind: 'delete-group', group: g }) },
                     ]} />
                   </div>
-                  {!g.collapsed && <ul className="byk-nav byk-nav--nested">{inGroup.map(listLink)}{inGroup.length === 0 && <li className="byk-muted byk-group__empty">Groupe vide</li>}</ul>}
+                  {!isCollapsed(g) && <ul className="byk-nav byk-nav--nested">{inGroup.map(listLink)}{inGroup.length === 0 && <li className="byk-muted byk-group__empty">Groupe vide</li>}</ul>}
                 </section>
               );
             })}

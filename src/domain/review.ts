@@ -5,7 +5,9 @@ import { addDays } from './dates';
 export const OFFSETS = [1, 3, 7, 14, 30] as const;
 export const STEP_LABEL = ['J+1', 'J+3', 'J+7', 'J+14', 'J+30'] as const;
 
-export const RATING_LABEL: Record<Rating, string> = { forgotten: 'Oublié', partial: 'Partiellement maîtrisé', mastered: 'Maîtrisé' };
+export const RATING_LABEL: Record<Rating, string> = { forgotten: 'À revoir', partial: 'Moyen', mastered: 'Maîtrisé' };
+/** Effet de chaque niveau sur le cycle, affiché sous les boutons. */
+export const RATING_HINT: Record<Rating, string> = { forgotten: 'nouvelle tentative demain', partial: 'nouvelle tentative demain', mastered: 'étape suivante' };
 export const MASTERY_LABEL: Record<Mastery, string> = { new: 'Nouvelle', learning: 'En cours', partial: 'Partielle', forgotten: 'Oubliée', mastered: 'Maîtrisée' };
 
 /** Date idéale de l'étape `step` du cycle commencé à `j0`. */

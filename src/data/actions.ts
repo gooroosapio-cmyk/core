@@ -2,7 +2,7 @@ import { db, nowIso, uid } from './db';
 import { saving } from './save';
 import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type DayEntry, type ListGroup, type Note, type Recurrence, type Settings, type Step, type Task, type TaskList } from './types';
 import { addDays, dayOf, timeOf, zonedToUtc } from '../domain/dates';
-import { nextDue, occurrenceId } from '../domain/recurrence';
+import { firstOnOrAfter, modeOf, nextAfterCompletion, occurrenceId, rollTarget } from '../domain/recurrence';
 import { parseTags } from '../domain/views';
 
 // ---------- Réglages ----------
@@ -61,25 +61,57 @@ export const completeTask = (id: string, today: string) => saving(async () => {
     let next: Task | null = null;
     if (t.recurrence) {
       const seriesId = t.seriesId ?? t.id;
-      const base = t.dueDate ?? today;
-      let due = nextDue(t.recurrence, base);
-      while (due < today && t.dueDate) due = nextDue(t.recurrence, due); // pas d'occurrences passées en rafale
+      const due = nextAfterCompletion(t, today);
       const nid = occurrenceId(seriesId, due);
       const exists = await db.tasks.get(nid);
       if (!exists) {
-        let reminderAt: string | null = null;
-        if (t.reminderAt && t.dueDate) reminderAt = new Date(new Date(t.reminderAt).getTime() + (Date.parse(due) - Date.parse(t.dueDate))).toISOString();
-        next = {
-          ...t, id: nid, seriesId, status: 'todo', dueDate: due, reminderAt, reminderSeenAt: null,
-          steps: t.steps.map((s) => ({ id: uid(), title: s.title, done: false })),
-          result: '', completedAt: null, postpones: [], createdAt: now, updatedAt: now, deletedAt: null,
-        };
+        next = nextOccurrence(t, seriesId, due, now);
         await db.tasks.add(next);
       }
       if (!t.seriesId) await db.tasks.update(id, { seriesId });
     }
     return { next, openSteps: t.steps.filter((s) => !s.done).length };
   });
+});
+
+/** Occurrence suivante d'une série : reprend le modèle de la série s'il existe (modifications « cette occurrence » non reportées). */
+function nextOccurrence(t: Task, seriesId: string, due: string, now: string): Task {
+  const tpl = t.seriesTemplate;
+  const base = t.scheduledFor ?? t.dueDate;
+  let reminderAt: string | null = null;
+  if (t.reminderAt && base) reminderAt = new Date(new Date(t.reminderAt).getTime() + (Date.parse(due) - Date.parse(base))).toISOString();
+  return {
+    ...t, id: nid(seriesId, due), seriesId, status: 'todo', dueDate: due, scheduledFor: due, reminderAt, reminderSeenAt: null,
+    ...(tpl ? { title: tpl.title, description: tpl.description, important: tpl.important, expected: tpl.expected, tags: [...tpl.tags], listId: tpl.listId } : {}),
+    steps: (tpl ? tpl.steps : t.steps.map((s) => s.title)).map((title) => ({ id: uid(), title, done: false })),
+    seriesTemplate: null, missed: false, result: '', completedAt: null, postpones: [], createdAt: now, updatedAt: now, deletedAt: null,
+  };
+}
+const nid = occurrenceId;
+
+/**
+ * Une seule occurrence ouverte par série : les occurrences dépassées par la date suivante du calendrier
+ * passent à l'historique comme « manquées » (jamais en rouge), et l'occurrence du jour échu le plus récent est ouverte.
+ * Idempotent et sans conflit entre appareils (identifiants déterministes).
+ */
+export const rollSeries = (today: string) => saving(async () => {
+  const open = await db.tasks.filter((t) => !!t.recurrence && t.status === 'todo' && !t.deletedAt && !!t.dueDate && t.dueDate < today).toArray();
+  let rolled = 0;
+  for (const t of open) {
+    const due = rollTarget(t, today);
+    if (!due) continue;
+    const now = nowIso();
+    const seriesId = t.seriesId ?? t.id;
+    await db.transaction('rw', db.tasks, async () => {
+      const cur = await db.tasks.get(t.id);
+      if (!cur || cur.status !== 'todo') return;
+      await db.tasks.update(t.id, { status: 'cancelled', missed: true, seriesId, updatedAt: now });
+      const id = occurrenceId(seriesId, due);
+      if (!(await db.tasks.get(id))) await db.tasks.add(nextOccurrence(cur, seriesId, due, now));
+    });
+    rolled++;
+  }
+  return rolled;
 });
 
 export const reopenTask = (id: string) => saving(async () => {
@@ -158,11 +190,40 @@ export const newStep = (title: string): Step => ({ id: uid(), title, done: false
 
 // ---------- Échéances et rappels ----------
 
-export const setDue = (id: string, due: string | null) => updateTask(id, { dueDate: due });
+/** Échéance d'une tâche ; pour une occurrence de série, le calendrier de la série est conservé (« cette occurrence »). */
+export const setDue = (id: string, due: string | null) => saving(async () => {
+  const t = await db.tasks.get(id);
+  if (!t) return;
+  await db.tasks.update(id, { dueDate: due, ...(t.recurrence && t.scheduledFor == null && t.dueDate ? { scheduledFor: t.dueDate } : {}), updatedAt: nowIso() });
+});
 export const setReminder = (id: string, day: string | null, time: string, tz: string) =>
   updateTask(id, { reminderAt: day ? zonedToUtc(day, time, tz) : null, reminderSeenAt: null });
-export const setRecurrence = (t: Task, r: Recurrence | null, today: string) =>
-  updateTask(t.id, { recurrence: r, seriesId: r ? (t.seriesId ?? t.id) : t.seriesId, dueDate: r && !t.dueDate ? today : t.dueDate });
+export function setRecurrence(t: Task, r: Recurrence | null, today: string) {
+  if (!r) return updateTask(t.id, { recurrence: null, seriesTemplate: null });
+  const due0 = t.dueDate ?? today;
+  const due = t.status === 'todo' ? firstOnOrAfter(r, due0) : due0;
+  const monthly = r.kind === 'monthly' || r.kind === 'yearly' || (r.kind === 'custom' && (r.unit === 'month' || r.unit === 'year'));
+  const rec: Recurrence = { ...r, mode: r.mode ?? (t.recurrence && modeOf(t.recurrence) !== 'days' ? modeOf(t.recurrence) : 'fixed'), ...(monthly ? { anchorDay: r.anchorDay ?? Number(due.slice(8, 10)) } : { anchorDay: undefined }) };
+  if (rec.mode !== 'days') delete rec.days;
+  if (rec.anchorDay === undefined) delete rec.anchorDay;
+  return updateTask(t.id, { recurrence: rec, seriesId: t.seriesId ?? t.id, dueDate: due, scheduledFor: due });
+}
+
+/** Modèle des occurrences suivantes, figé avant une modification qui ne vaut que pour cette occurrence. */
+export const templateOf = (t: Task) => ({ title: t.title, description: t.description, important: t.important, expected: t.expected, tags: [...t.tags], steps: t.steps.map((s) => s.title), listId: t.listId });
+export const setOccurrenceOnly = (t: Task, only: boolean) =>
+  updateTask(t.id, only ? { seriesTemplate: t.seriesTemplate ?? templateOf(t), scheduledFor: t.scheduledFor ?? t.dueDate } : { seriesTemplate: null });
+
+/**
+ * Échéance d'une occurrence de série : « cette occurrence » garde le calendrier de la série ;
+ * « celle-ci et les suivantes » déplace le calendrier (et le jour d'ancrage mensuel).
+ */
+export function setSeriesDue(t: Task, due: string, scope: 'this' | 'following') {
+  if (scope === 'this') return updateTask(t.id, { dueDate: due, scheduledFor: t.scheduledFor ?? t.dueDate ?? due });
+  const r = t.recurrence;
+  const rec = r && r.anchorDay !== undefined ? { ...r, anchorDay: Number(due.slice(8, 10)) } : r;
+  return updateTask(t.id, { dueDate: due, scheduledFor: due, recurrence: rec });
+}
 
 /** Rappel « aujourd'hui » : 18 h, ou dans une heure si 18 h est passé. */
 export function reminderToday(tz: string, now = new Date()): { day: string; time: string } {

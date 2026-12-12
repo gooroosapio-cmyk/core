@@ -1,17 +1,20 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import * as K from '../data/atlas';
 import { db } from '../data/db';
 import { useTasks, useToday } from '../data/hooks';
 import { useKnowledge, useKnowledgeItem, useReviewLogs } from '../data/useAtlas';
-import type { AtlasDomain, Knowledge, Mastery } from '../data/types';
+import type { AtlasDomain, Knowledge, Mastery, Rating } from '../data/types';
 import { categoriesFor, DOMAINS, KNOWLEDGE_FIELDS } from '../domain/atlas';
 import { longDay, relDay } from '../domain/dates';
-import { dueState, MASTERY_LABEL, RATING_LABEL, STEP_LABEL, timeline } from '../domain/review';
+import { dueState, MASTERY_LABEL, RATING_HINT, RATING_LABEL, STEP_LABEL, timeline } from '../domain/review';
 import { Markdown } from '../ui/Markdown';
 import { AutoField, Dialog, EmptyState, Icon, IconButton, Menu, toast } from '../ui/primitives';
 import { ReviewBadge } from './AtlasView';
+import { KBlockRead, KBlocksEditor } from '../ui/KnowledgeBlocks';
+import { KnowledgeReader } from '../ui/KnowledgeReader';
+import { KnowledgeLinks } from '../ui/KnowledgeLinks';
 
 export function KnowledgeView() {
   const { id } = useParams();
@@ -31,6 +34,9 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
   const [edit, setEdit] = useState(() => !KNOWLEDGE_FIELDS.some((f) => k[f.key].trim()));
   const [confirm, setConfirm] = useState<null | 'delete' | 'restart'>(null);
   const [tagText, setTagText] = useState('');
+  const [params, setParams] = useSearchParams();
+  const reading = params.get('lire') === '1';
+  const setReading = (on: boolean) => setParams(on ? { lire: '1' } : {}, { replace: true });
   const up = (p: Partial<Knowledge>) => void K.updateKnowledge(k.id, p);
   const taskById = new Map(tasks.map((t) => [t.id, t]));
   const originTask = k.originTaskId ? taskById.get(k.originTaskId) : undefined;
@@ -46,10 +52,11 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
           <IconButton icon="arrow-left" label="Retour aux savoirs" onClick={() => nav('/savoirs')} />
           <div>
             <AutoField value={k.title} label="Titre de la connaissance" className="byk-ktitle byk-hand" onSave={(v) => v.trim() && up({ title: v.trim() })} />
-            <p className="byk-viewhead__date">Apprise le {longDay(k.learnedOn).toLowerCase()} · <ReviewBadge k={k} today={today} />{k.archived ? ' · archivée' : ''}</p>
+            <p className="byk-viewhead__date">Créée le {new Date(k.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })} à {new Date(k.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · apprise le {longDay(k.learnedOn).toLowerCase()} · <ReviewBadge k={k} today={today} />{k.archived ? ' · archivée' : ''}</p>
           </div>
           <div className="byk-viewhead__tools">
-            <button type="button" className="byk-btn byk-btn--ghost" aria-pressed={edit} onClick={() => setEdit((e) => !e)}><Icon name={edit ? 'eye' : 'edit'} size={20} />{edit ? 'Lire' : 'Modifier'}</button>
+            <button type="button" className="byk-btn byk-btn--ghost" aria-pressed={edit} onClick={() => setEdit((e) => !e)}><Icon name={edit ? 'eye' : 'edit'} size={20} />{edit ? 'Aperçu' : 'Modifier'}</button>
+            <button type="button" className="byk-btn byk-btn--ghost" onClick={() => setReading(true)}><Icon name="book" size={20} />Lecture</button>
             <Menu label="Options de la fiche" items={[
               { label: 'Copier la fiche', icon: 'copy', onSelect: () => void navigator.clipboard.writeText(`${k.title}\n\n${KNOWLEDGE_FIELDS.filter((f) => k[f.key]).map((f) => `${f.label} :\n${k[f.key]}`).join('\n\n')}`).then(() => toast('Fiche copiée.'), () => toast('Copie impossible.')) },
               { label: k.archived ? 'Désarchiver' : 'Archiver', icon: 'archive', onSelect: () => { up({ archived: !k.archived }); toast(k.archived ? 'Fiche restaurée.' : 'Fiche archivée (filtre « Archives » des savoirs).'); } },
@@ -93,6 +100,12 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
           {!edit && !KNOWLEDGE_FIELDS.some((f) => k[f.key].trim()) && <p className="byk-muted">Fiche vide. <button type="button" className="byk-link" onClick={() => setEdit(true)}>Compléter</button></p>}
         </section>
 
+        {edit ? <KBlocksEditor k={k} /> : (k.blocks ?? []).length > 0 && (
+          <section className="byk-sheet byk-kblocks byk-reader__page" aria-label="Approfondir">
+            {(k.blocks ?? []).map((b) => <KBlockRead key={b.id} b={b} txt={(_id, t) => t} />)}
+          </section>
+        )}
+
         <section className="byk-sheet" aria-labelledby="rev-title">
           <h2 id="rev-title" className="byk-hand byk-sheet__title">Révisions</h2>
           <label className="byk-switch"><input type="checkbox" checked={k.review.enabled} disabled={!!k.review.doneAt} onChange={(e) => void K.setReviewEnabled(k.id, e.target.checked, today)} /> Cycle de révision actif (cycle {k.review.cycle}, J0 = {longDay(k.review.j0).toLowerCase()})</label>
@@ -106,6 +119,15 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
               </li>
             ))}
           </ol>
+          {k.review.enabled && !k.review.doneAt && (
+            <div className="byk-stepcheck" role="group" aria-label={`Cocher l'étape ${STEP_LABEL[Math.min(k.review.step, 4)]}`}>
+              <span className="byk-stepcheck__lbl"><Icon name="check" size={16} />Cocher {STEP_LABEL[Math.min(k.review.step, 4)]} :</span>
+              {(['forgotten', 'partial', 'mastered'] as Rating[]).map((r) => (
+                <button key={r} type="button" className={`byk-btn byk-btn--sm byk-rate__${r}`} title={RATING_HINT[r]}
+                  onClick={() => void K.rateKnowledge(k.id, r, today, '').then(() => toast(`${STEP_LABEL[Math.min(k.review.step, 4)]} cochée : ${RATING_LABEL[r].toLowerCase()} (${RATING_HINT[r]}).`))}>{RATING_LABEL[r]}</button>
+              ))}
+            </div>
+          )}
           {k.review.enabled && !k.review.doneAt && (
             <div className="byk-set__row byk-set__row--wrap">
               <label className="byk-field"><span className="byk-field__label">Prochaine révision{k.review.retry ? ' (nouvelle tentative)' : ''}</span>
@@ -131,6 +153,8 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
           )}
         </section>
 
+        <KnowledgeLinks k={k} />
+
         <section className="byk-sheet" aria-labelledby="links-title">
           <h2 id="links-title" className="byk-hand byk-sheet__title">Origine et tâches associées</h2>
           {k.originTaskId && (
@@ -152,6 +176,7 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
         </section>
       </div>
 
+      {reading && <KnowledgeReader k={k} onClose={() => setReading(false)} />}
       {confirm === 'delete' && (
         <Dialog title="Supprimer la fiche ?" onClose={() => setConfirm(null)} footer={<>
           <button type="button" className="byk-btn" onClick={() => setConfirm(null)}>Annuler</button>

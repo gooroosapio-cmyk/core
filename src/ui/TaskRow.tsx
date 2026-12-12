@@ -29,7 +29,7 @@ export function TaskRow({ task: t, ctx }: { task: Task; ctx: RowCtx }) {
   const done = t.status === 'done';
   const cancelled = t.status === 'cancelled';
   const stepsDone = t.steps.filter((s) => s.done).length;
-  const overdue = !done && !!t.dueDate && t.dueDate < ctx.today;
+  const overdue = !done && !cancelled && !!t.dueDate && t.dueDate < ctx.today;
 
   const toggle = () => {
     if (done) { void reopenTask(t.id); return; }
@@ -46,7 +46,7 @@ export function TaskRow({ task: t, ctx }: { task: Task; ctx: RowCtx }) {
       <button type="button" className="byk-task__main" onClick={() => ctx.onOpen(t.id)} aria-label={`Ouvrir « ${t.title} »`}>
         <span className="byk-task__title">{t.title}</span>
         <span className="byk-task__meta">
-          {cancelled && <span className="byk-tag">Annulée</span>}
+          {cancelled && (t.missed ? <span className="byk-tag byk-tag--quiet">Manquée</span> : <span className="byk-tag">Annulée</span>)}
           {ctx.listName && <span>{ctx.listName}</span>}
           {ctx.inMyDay && <span className="byk-meta-ico"><Icon name="sun" size={14} />Ma journée</span>}
           {t.steps.length > 0 && <span>{stepsDone}/{t.steps.length} étape{t.steps.length > 1 ? 's' : ''}</span>}

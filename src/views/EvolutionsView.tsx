@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../data/db';
 import { useLists, useSettings, useTasks, useToday } from '../data/hooks';
@@ -14,11 +14,10 @@ import { fmtValue, isOngoing, sortMeasures } from '../domain/goals';
 import { KPI_LABEL, kpis } from '../domain/perso';
 import { costSummary, fmtMoney, currencyName } from '../domain/resources';
 import { logMap, trackItems } from '../domain/tracker';
-import { BarChart, LineChart } from '../ui/Charts';
+import { BucketChart, bucketCount, ChartCard, periodFrom, SeriesChart } from '../ui/ChartCard';
 import { fmtKpi } from '../ui/PersoPanel';
 import { DashNav } from '../ui/DashNav';
-
-const RANGES = [{ key: 3, label: '3 mois' }, { key: 6, label: '6 mois' }, { key: 12, label: '12 mois' }] as const;
+import { Icon } from '../ui/primitives';
 
 /** Dash › Évolutions : vues graphiques des tâches, du tracker, des KPI perso, des objectifs, des savoirs et des ressources. */
 export function EvolutionsView() {
@@ -35,19 +34,19 @@ export function EvolutionsView() {
   const knowledge = useKnowledge();
   const reviews = useLiveQuery(() => db.reviews.toArray(), []) ?? [];
   const resources = useResources();
-  const [months, setMonths] = useState<3 | 6 | 12>(() => (Number(sessionStorage.getItem('byk-evo')) as 3 | 6 | 12) || 3);
-  const choose = (m: 3 | 6 | 12) => { setMonths(m); sessionStorage.setItem('byk-evo', String(m)); };
-  const weeks = Math.round((months * 52) / 12);
-  const from = addDays(today, -Math.round(months * 30.4));
-
-  const track = useMemo(() => {
+  const items = useMemo(() => {
     const live = new Set(lists.filter((l) => !l.archived).map((l) => l.id));
-    return trackerByWeek(trackItems(habits, tasks, live, addDays(today, 400)), logMap(logs), today, weeks);
-  }, [habits, tasks, lists, logs, today, weeks]);
-  const ks = useMemo(() => kpis(metrics, today).map((k) => ({ ...k, points: k.points.filter((p) => p.date >= from) })), [metrics, today, from]);
-  const goalSeries = goals.filter((g) => isOngoing(g) || g.state === 'achieved').map((g) => ({ g, ms: sortMeasures(measures.filter((m) => m.goalId === g.id && m.date >= from)) })).filter((x) => x.ms.length >= 1).slice(0, 8);
-  const kn = useMemo(() => knowledgeByMonth(knowledge, reviews, today, months), [knowledge, reviews, today, months]);
-  const pays = useMemo(() => paymentsByMonth(resources, today, months), [resources, today, months]);
+    return trackItems(habits, tasks, live, addDays(today, 400));
+  }, [habits, tasks, lists, today]);
+  const lmap = useMemo(() => logMap(logs), [logs]);
+  const ks = useMemo(() => kpis(metrics, today), [metrics, today]);
+  const goalSeries = goals.filter((g) => isOngoing(g) || g.state === 'achieved').map((g) => ({ g, ms: sortMeasures(measures.filter((m) => m.goalId === g.id)) })).filter((x) => x.ms.length >= 1).slice(0, 8);
+  const first = (ds: string[]) => ds.reduce<string | null>((m, d) => (!m || d < m ? d : m), null);
+  const firstLog = first(logs.map((l) => l.date));
+  const firstKn = first([...knowledge.map((k) => k.createdAt.slice(0, 10)), ...reviews.map((r) => r.date.slice(0, 10))]);
+  const firstPay = first(resources.flatMap((r) => (r.sub?.payments ?? []).map((p) => p.date)));
+  const since = <T extends { date: string }>(xs: T[], from: string | null) => (from ? xs.filter((x) => x.date >= from) : xs);
+  const payCurrencies = useMemo(() => [...new Set(resources.flatMap((r) => (r.sub?.payments ?? []).map((p) => p.currency)))].sort(), [resources]);
   const cost = costSummary(resources, settings.rates);
 
   return (
@@ -60,21 +59,21 @@ export function EvolutionsView() {
           </div>
         </div>
         <DashNav />
-        <div className="byk-seg byk-seg--sm" role="radiogroup" aria-label="Période">
-          {RANGES.map((r) => <label key={r.key} className={`byk-seg__opt ${months === r.key ? 'is-on' : ''}`}><input type="radio" name="evo" checked={months === r.key} onChange={() => choose(r.key)} />{r.label}</label>)}
-        </div>
       </header>
       <div className="byk-page byk-evo">
-        <Card title="Habitudes : pointage par semaine" note="Jours programmés seulement ; un jour non programmé ne compte jamais comme manqué.">
-          {track.some((t) => t.scheduled) ? <BarChart data={track.map((b) => ({ label: b.label, value: b.value, hint: `${b.scheduled} jour${b.scheduled > 1 ? 's' : ''} programmé${b.scheduled > 1 ? 's' : ''}` }))} fmt={(v) => `${v} %`} max={100} title="Taux de pointage des habitudes par semaine" />
-            : <p className="byk-muted">Aucun jour programmé sur la période.</p>}
-        </Card>
+        <ChartCard id="evo-track" title="Habitudes : pointage par semaine" note="Jours programmés seulement ; un jour non programmé ne compte jamais comme manqué." defaultView="bars">
+          {({ period, view }) => {
+            const track = trackerByWeek(items, lmap, today, bucketCount(period, 'week', today, firstLog));
+            return track.some((t) => t.scheduled) ? <BucketChart view={view} data={track.map((b) => ({ ...b, hint: `${b.scheduled} jour${b.scheduled > 1 ? 's' : ''} programmé${b.scheduled > 1 ? 's' : ''}` }))} fmt={(v) => `${v} %`} max={100} title="Taux de pointage des habitudes par semaine" />
+              : <p className="byk-muted">Aucun jour programmé sur la période.</p>;
+          }}
+        </ChartCard>
         <h2 className="byk-hand byk-section__title">Moi (Profil)</h2>
         <div className="byk-evo__grid">
           {ks.map((k) => (
-            <Card key={k.key} title={KPI_LABEL[k.key]} note={k.value === null ? 'Aucune donnée' : `Actuel : ${fmtKpi(k, k.value)}`}>
-              <LineChart points={k.points} fmt={(v) => fmtKpi(k, v)} title={`Évolution : ${KPI_LABEL[k.key]}`} height={140} refLine={k.key === 'bmi' ? { value: 25, label: 'Repère 25' } : undefined} />
-            </Card>
+            <ChartCard key={k.key} id={`evo-kpi-${k.key}`} title={KPI_LABEL[k.key]} note={k.value === null ? 'Aucune donnée' : `Actuel : ${fmtKpi(k, k.value)}`} defaultView="line">
+              {({ period, view }) => <SeriesChart view={view} points={since(k.points, periodFrom(period, today))} fmt={(v) => fmtKpi(k, v)} title={`Évolution : ${KPI_LABEL[k.key]}`} refLine={k.key === 'bmi' ? { value: 25, label: 'Repère 25' } : undefined} />}
+            </ChartCard>
           ))}
         </div>
         <button type="button" className="byk-link" onClick={() => nav('/profil')}>Saisir mes données dans Profil</button>
@@ -82,29 +81,35 @@ export function EvolutionsView() {
           <h2 className="byk-hand byk-section__title">Objectifs</h2>
           <div className="byk-evo__grid">
             {goalSeries.map(({ g, ms }) => (
-              <Card key={g.id} title={g.title} note={g.target !== null ? `Cible ${fmtValue(g.target, g)}` : ''}>
-                <LineChart points={ms.map((m) => ({ date: m.date, value: m.value, note: m.comment }))} fmt={(v) => fmtValue(v, g)} title={`Mesures : ${g.title}`} height={140}
-                  refLine={g.target !== null ? { value: g.target, label: `Cible ${fmtValue(g.target, g)}` } : undefined} />
-              </Card>
+              <ChartCard key={g.id} id={`evo-goal-${g.id}`} title={g.title} note={g.target !== null ? `Cible ${fmtValue(g.target, g)}` : ''} defaultView="line">
+                {({ period, view }) => <SeriesChart view={view} points={since(ms, periodFrom(period, today)).map((m) => ({ date: m.date, value: m.value, note: m.comment }))} fmt={(v) => fmtValue(v, g)} title={`Mesures : ${g.title}`}
+                  refLine={g.target !== null ? { value: g.target, label: `Cible ${fmtValue(g.target, g)}` } : undefined} />}
+              </ChartCard>
             ))}
           </div>
         </>}
         <h2 className="byk-hand byk-section__title">Savoirs</h2>
         <div className="byk-evo__grid">
-          <Card title="Fiches créées par mois"><BarChart data={kn.created} fmt={(v) => String(v)} title="Fiches créées par mois" /></Card>
-          <Card title="Révisions faites par mois"><BarChart data={kn.reviewed} fmt={(v) => String(v)} title="Révisions faites par mois" /></Card>
+          <ChartCard id="evo-kn-created" title="Fiches créées par mois" defaultView="bars" defaultPeriod="6m">
+            {({ period, view }) => <BucketChart view={view} data={knowledgeByMonth(knowledge, reviews, today, bucketCount(period, 'month', today, firstKn)).created} fmt={(v) => String(v)} title="Fiches créées par mois" />}
+          </ChartCard>
+          <ChartCard id="evo-kn-reviewed" title="Révisions faites par mois" defaultView="bars" defaultPeriod="6m">
+            {({ period, view }) => <BucketChart view={view} data={knowledgeByMonth(knowledge, reviews, today, bucketCount(period, 'month', today, firstKn)).reviewed} fmt={(v) => String(v)} title="Révisions faites par mois" />}
+          </ChartCard>
         </div>
         <h2 className="byk-hand byk-section__title">Ressources</h2>
         <Card title="Abonnements actifs" note="Coût mensuel par devise d'origine, jamais additionné entre devises.">
           {cost.monthlyByCurrency.length ? (
             <ul className="byk-plain byk-evo__money">{cost.monthlyByCurrency.map((m) => <li key={m.currency}><strong>{fmtMoney(m.amount, m.currency)}</strong> / mois</li>)}</ul>
           ) : <p className="byk-muted">Aucun abonnement actif.</p>}
-          {cost.converted && <p className="byk-muted">Total converti : {fmtMoney(cost.converted.monthly, 'XOF')} / mois, avec tes taux saisis (pas en temps réel).</p>}
+          {cost.converted && (cost.converted.missing.length === 0
+            ? <p className="byk-muted">Total converti : {fmtMoney(cost.converted.monthly, 'XOF')} / mois, avec tes taux saisis (pas en temps réel).</p>
+            : <p className="byk-evo__warn" role="note"><Icon name="warning" size={16} />Conversion incomplète : {fmtMoney(cost.converted.monthly, 'XOF')} pris en compte ; {cost.monthlyByCurrency.filter((m) => cost.converted!.missing.includes(m.currency)).map((m) => fmtMoney(m.amount, m.currency)).join(' · ')} exclu{cost.converted.missing.length > 1 ? 's' : ''}, taux manquant. <button type="button" className="byk-link" onClick={() => { sessionStorage.setItem('byk-res-tab', 'subscription'); nav('/ressources/materielles'); }}>Compléter le taux</button></p>)}
         </Card>
-        {pays.length ? pays.map((p) => (
-          <Card key={p.currency} title={`Prélèvements confirmés (${currencyName(p.currency)})`}>
-            <BarChart data={p.buckets} fmt={(v) => fmtMoney(v, p.currency)} title={`Prélèvements confirmés par mois en ${currencyName(p.currency)}`} />
-          </Card>
+        {payCurrencies.length ? payCurrencies.map((cur) => (
+          <ChartCard key={cur} id={`evo-pay-${cur}`} title={`Prélèvements confirmés (${currencyName(cur)})`} defaultView="bars" defaultPeriod="6m">
+            {({ period, view }) => <BucketChart view={view} data={paymentsByMonth(resources, today, bucketCount(period, 'month', today, firstPay)).find((p) => p.currency === cur)?.buckets ?? []} fmt={(v) => fmtMoney(v, cur)} title={`Prélèvements confirmés par mois en ${currencyName(cur)}`} />}
+          </ChartCard>
         )) : <Card title="Prélèvements confirmés"><p className="byk-muted">Aucun prélèvement confirmé pour l'instant.</p></Card>}
       </div>
     </div>

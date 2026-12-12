@@ -5,7 +5,7 @@ import { useLists, useTasks, useToday } from '../data/hooks';
 import { useGoals, useMeasures } from '../data/useGoals';
 import type { Goal, GoalState } from '../data/types';
 import { relDay } from '../domain/dates';
-import { actionProgress, isOverdue, PRIORITY_LABEL, resultProgress, smartCheck, STATE_LABEL } from '../domain/goals';
+import { actionProgress, isIncomplete, isOverdue, isTracked, PRIORITY_LABEL, resultProgress, smartCheck, STATE_LABEL } from '../domain/goals';
 import { normalize } from '../domain/views';
 import { GoalCover } from '../ui/GoalImages';
 import { ActionBar, ResultBar } from '../ui/GoalProgress';
@@ -34,13 +34,13 @@ export function GoalsView() {
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
   const choose = (t: Tab) => { setTab(t); sessionStorage.setItem('byk-goals-tab', t); };
-  const count = (t: Tab) => goals.filter((g) => TABS.find((x) => x.key === t)!.states.includes(g.state)).length;
+  const inTab = (g: Goal, t: Tab) => t === 'draft' ? g.state === 'draft' || isIncomplete(g) : t === 'ongoing' ? isTracked(g) : TABS.find((x) => x.key === t)!.states.includes(g.state);
+  const count = (t: Tab) => goals.filter((g) => inTab(g, t)).length;
 
   const shown = useMemo(() => {
-    const states = TABS.find((x) => x.key === tab)!.states;
     const words = normalize(q).split(/\s+/).filter(Boolean);
     return goals
-      .filter((g) => states.includes(g.state) && words.every((w) => normalize(`${g.title} ${g.domain} ${g.specific}`).includes(w)))
+      .filter((g) => inTab(g, tab) && words.every((w) => normalize(`${g.title} ${g.domain} ${g.specific}`).includes(w)))
       .sort((a, b) => PRIO[a.priority] - PRIO[b.priority] || (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999') || a.title.localeCompare(b.title, 'fr'));
   }, [goals, tab, q]);
 
@@ -92,7 +92,7 @@ function GoalCard({ g, today, onOpen, result, actions, lists }: { g: Goal; today
         <span className="byk-gcard__head">
           <span className="byk-gcard__title">{g.title}</span>
           {g.state === 'paused' && <span className="byk-tag">en pause</span>}
-          {g.state === 'draft' && <span className="byk-tag">brouillon</span>}
+          {(g.state === 'draft' || isIncomplete(g)) && <span className="byk-tag">{g.state === 'draft' ? 'brouillon' : 'à compléter'}</span>}
         </span>
         <span className="byk-krow__meta">
           {g.domain && <span>{g.domain}</span>}

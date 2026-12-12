@@ -274,3 +274,19 @@ function stopLoop() {
   if (channel && sb) void sb.removeChannel(channel);
   channel = null;
 }
+
+/** Aperçu du contenu du compte (nombres seulement, lus avec la session de l'utilisateur), pour un appareil pas encore relié. */
+export const PREVIEW_TABLES = [['tasks', 'tâches'], ['journals', 'journaux'], ['entries', 'pages de journal'], ['knowledge', 'fiches de savoir'], ['goals', 'objectifs'], ['habits', 'habitudes'], ['resources', 'ressources'], ['files', 'fichiers']] as const;
+export async function remoteCounts(): Promise<{ table: string; label: string; n: number }[] | null> {
+  if (!state.user) return null;
+  try {
+    const c = await client();
+    const uid = state.user.id;
+    return await Promise.all(PREVIEW_TABLES.map(async ([t, label]) => {
+      const { count, error } = await c.from('objects').select('id', { count: 'exact', head: true }).eq('owner_id', uid).eq('type', `b3_${t}`).eq('deleted', false);
+      if (error) throw error;
+      return { table: t, label, n: count ?? 0 };
+    }));
+  } catch { return null; }
+}
+export const isDeviceEmpty = deviceIsEmpty;

@@ -1,6 +1,11 @@
-# Rapport de tests — v3.9.3 (version pilote)
+# Rapport de tests — v3.10.0 (version pilote)
 
-## Tests unitaires (`npm test`) — 126/126 réussis
+## Tests unitaires (`npm test`) — 134/134 réussis
+
+### 3.10 (8)
+- Récurrences : le 31 devient le dernier jour du mois sans dérive (31 janv. → 28 févr. → 31 mars) ; jours programmés (lun, mer, ven) ; date fixe : un paiement en retard ne décale pas la date suivante ; après réalisation : la suivante part du jour de clôture ; une seule occurrence ouverte, la manquée passe à l'historique (idempotent) et la vue Récurrentes n'a qu'une ligne par série ; « cette occurrence » : la suivante reprend le modèle et le calendrier de la série.
+- Graphiques : début de période et nombre de barres (semaines, mois, « Tout »).
+- Objectifs : un objectif sans cible ni critères complets est un brouillon à compléter, non suivi.
 
 ### 3.9 (3)
 - Apparence : reprise des anciens réglages en Clair/Sombre/Système ; « Système » suit l'appareil avec les styles choisis.
@@ -16,7 +21,8 @@
 - Rapport : période, synthèse, JSON `byakugan-report/1`, Markdown, annotations reprises.
 - Icône des biens déduite de la catégorie.
 
-## Bout en bout (`npm run test:e2e`) — 230/230
+## Bout en bout (`npm run test:e2e`) — 246/246
+- 3.10 : création de fiche (titre et idée principale d'abord, date et heure automatiques, « Plus de détails ») ; fiche : coche de l'étape en 3 niveaux, rattachement, bloc « exemple personnel », mode lecture plein écran ; journaux : filtres sur une ligne, filtre par type avec ×, « Tout effacer », lecture de toutes les pages en continu ; Savoirs : familles de filtres sur une seule ligne défilante, filtre actif en tête ; Évolutions : icônes période et vue sur chaque graphique, vue tableau sur 12 mois, choix retenus après rechargement, plus de zone vide géante ; Ressources : récapitulatif en une liste de 9 lignes ; récurrences : 3 modes, portée des modifications, jours programmés, une ligne par série dans Récurrentes.
 - 3.9.3 : clic droit sur une tâche → menu de la tâche ; clic droit sur l'en-tête d'une liste → ses options ; champ de saisie → menu natif conservé ; suppression d'une liste depuis la navigation par le menu contextuel. Vérifié à part sur téléphone émulé (Galaxy S9+) : appui long tactile → menu de la tâche, sans ouvrir la tâche au relâchement.
 - 3.9 : Clair, Sombre, Système (suit l'appareil) ; styles filtrés selon le mode ; Mémoire et Mes listes réductibles, état conservé ; Ressources en deux entrées et récapitulatif ; plus de synthèse dans la liste des abonnements, synthèse et taux sur le tableau de bord. La déconnexion réelle demande un compte Supabase : elle est couverte par les tests unitaires, pas par le parcours automatisé.
 - 3.8 : offre Pro mise en attente pendant une saisie puis affichée ; tableau de bord en blocs (8 indicateurs, 2 repères d'argent, raccourcis) ; lien « Tableau de bord » ; À propos (version et crédits) hors de la barre latérale ; libellés Habitudes, Planning, Journaux.

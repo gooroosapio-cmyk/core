@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { FilterBar } from '../ui/FilterBar';
 import { SearchToggle } from '../ui/SearchToggle';
 import { useNavigate } from 'react-router-dom';
 import { useTasks, useToday } from '../data/hooks';
@@ -41,7 +42,6 @@ export function KnowledgeRow({ k, today, onOpen }: { k: Knowledge; today: string
 }
 
 const MASTERY_ORDER: Mastery[] = ['new', 'learning', 'partial', 'forgotten', 'mastered'];
-const MASTERY_BARS = [0, 2, 3, 1, 4];
 
 export function AtlasView() {
   const items = useKnowledge();
@@ -57,9 +57,6 @@ export function AtlasView() {
   const originTasks = tasks.filter((t) => items.some((k) => k.originTaskId === t.id || k.taskIds.includes(t.id)));
   const due = items.filter((k) => !k.archived && isDue(k.review, today)).length;
   const count = (d: AtlasDomain | 'all') => items.filter((k) => !k.archived && (d === 'all' || k.domain === d)).length;
-  const filtered = f.category || f.tag || f.mastery || f.taskId || f.due || f.q || f.archived;
-  const advanced = !!(f.tag || f.taskId || f.due || f.archived);
-  const [more, setMore] = useState(advanced);
 
   return (
     <div className="byk-view">
@@ -76,53 +73,22 @@ export function AtlasView() {
       </header>
       <div className="byk-page">
         <div className="byk-toolrow">
-          <div className="byk-frow byk-tabs" role="tablist" aria-label="Groupe">
-            {(['all', ...DOMAINS.map((d) => d.key), ''] as (AtlasDomain | 'all')[]).filter((d) => d !== '' || count('') > 0).map((d) => (
-              <button key={d || 'none'} type="button" role="tab" aria-selected={f.domain === d} className={`byk-tabbtn byk-ktag--${d || 'none'} ${f.domain === d ? 'is-on' : ''}`} onClick={() => set({ domain: d, category: '' })}>
-                {d !== 'all' && <Icon name={DOMAIN_ICON[d]} size={15} />}{d === 'all' ? 'Tous' : DOMAIN_LABEL[d]} <span className="byk-count">{count(d)}</span>
-              </button>
-            ))}
-          </div>
-          <span className="byk-toolrow__sp" />
+          <FilterBar label="Filtres des savoirs" count={shown.length} onClearAll={() => set({ ...EMPTY_FILTER })} families={[
+            { key: 'domain', label: 'Domaine', icon: 'savoirs', value: f.domain === 'all' ? '' : f.domain === '' ? '∅' : f.domain, onChange: (v) => set({ domain: (v === '' ? 'all' : v === '∅' ? '' : v) as AtlasDomain | 'all', category: '' }),
+              options: ([...DOMAINS.map((d) => d.key), ''] as AtlasDomain[]).filter((d) => d !== '' || count('') > 0).map((d) => ({ value: d || '∅', label: DOMAIN_LABEL[d], count: count(d) })) },
+            { key: 'category', label: 'Catégorie', icon: 'layers', value: f.category, onChange: (v) => set({ category: v }),
+              options: categoriesFor(f.domain === 'all' ? '' : f.domain, items).map((c) => ({ value: c, label: c, count: items.filter((k) => !k.archived && k.category === c && (f.domain === 'all' || k.domain === f.domain)).length })) },
+            { key: 'mastery', label: 'Maîtrise', icon: 'chart', value: f.mastery, onChange: (v) => set({ mastery: v as Mastery | '' }),
+              options: MASTERY_ORDER.map((m) => ({ value: m, label: MASTERY_LABEL[m], count: items.filter((k) => !k.archived && k.mastery === m && (f.domain === 'all' || k.domain === f.domain)).length })) },
+            { key: 'due', label: 'Révision', icon: 'brain', value: f.due, onChange: (v) => set({ due: v as KnowledgeFilter['due'] }),
+              options: [{ value: 'overdue', label: 'En retard' }, { value: 'today', label: "Aujourd'hui" }, { value: 'upcoming', label: 'À venir' }, { value: 'done', label: 'Cycle terminé' }, { value: 'off', label: 'Sans révision' }] },
+            { key: 'tag', label: 'Tag', icon: 'filter', value: f.tag, onChange: (v) => set({ tag: v }), options: tags.map((t) => ({ value: t, label: `#${t}` })) },
+            ...(originTasks.length ? [{ key: 'task', label: 'Tâche', icon: 'check' as const, value: f.taskId, onChange: (v: string) => set({ taskId: v }), options: originTasks.map((t) => ({ value: t.id, label: t.title })) }] : []),
+            { key: 'archived', label: 'Archives', icon: 'archive', value: f.archived ? 'on' : '', onChange: (v) => set({ archived: v === 'on' }), options: [{ value: 'on', label: 'Afficher les archives' }] },
+            { key: 'sort', label: 'Tri', icon: 'sort', display: true, value: sort, onChange: (v) => setSort((v || 'learned') as KnowledgeSort), options: Object.entries(SORTS).map(([k, v]) => ({ value: k, label: v })) },
+          ]} />
           <SearchToggle value={f.q} onChange={(q) => set({ q })} label="Chercher dans les savoirs" />
-          <button type="button" className={`byk-iconbtn ${more || advanced ? 'is-on' : ''}`} aria-expanded={more} aria-label={`Autres filtres${advanced ? ' (actifs)' : ''}`} title="Autres filtres" onClick={() => setMore((m) => !m)}><Icon name="filter" size={20} /></button>
         </div>
-        <div className="byk-frow byk-families" role="group" aria-label="Catégories">
-          {categoriesFor(f.domain === 'all' ? '' : f.domain, items).map((c) => {
-            const dom = DOMAINS.find((d) => d.categories.includes(c))?.key ?? items.find((k) => k.category === c)?.domain ?? '';
-            const n = items.filter((k) => !k.archived && k.category === c && (f.domain === 'all' || k.domain === f.domain)).length;
-            return (
-              <button key={c} type="button" aria-pressed={f.category === c} className={`byk-family byk-ktag--${dom || 'none'} ${f.category === c ? 'is-on' : ''}`} onClick={() => set({ category: f.category === c ? '' : c })}>
-                <Icon name={DOMAIN_ICON[dom]} size={13} />{c}{n > 0 && <span className="byk-count">{n}</span>}
-              </button>
-            );
-          })}
-        </div>
-        <div className="byk-frow byk-mastery" role="group" aria-label="Niveau de maîtrise">
-          {MASTERY_ORDER.map((m, i) => {
-            const n = items.filter((k) => !k.archived && k.mastery === m && (f.domain === 'all' || k.domain === f.domain)).length;
-            return (
-              <button key={m} type="button" aria-pressed={f.mastery === m} className={`byk-mchip byk-mchip--${m} ${f.mastery === m ? 'is-on' : ''}`} onClick={() => set({ mastery: f.mastery === m ? '' : m })}>
-                <svg className="byk-mchip__ill" width="22" height="16" viewBox="0 0 22 16" aria-hidden>{[0, 1, 2, 3].map((j) => <rect key={j} x={j * 6} y={12 - j * 3.5} width="4" height={4 + j * 3.5} rx="1.5" className={j < MASTERY_BARS[i] ? 'is-fill' : ''} />)}</svg>
-                {MASTERY_LABEL[m]}<span className="byk-count">{n}</span>
-              </button>
-            );
-          })}
-        </div>
-        {more && (
-          <div className="byk-filters byk-filters--more">
-            <select className="byk-input" aria-label="Tag" value={f.tag} onChange={(e) => set({ tag: e.target.value })}>
-              <option value="">Tous les tags</option>{tags.map((t) => <option key={t} value={t}>#{t}</option>)}</select>
-            <select className="byk-input" aria-label="Révision" value={f.due} onChange={(e) => set({ due: e.target.value as KnowledgeFilter['due'] })}>
-              <option value="">Toute échéance</option><option value="overdue">En retard</option><option value="today">Aujourd'hui</option><option value="upcoming">À venir</option><option value="done">Cycle terminé</option><option value="off">Sans révision</option></select>
-            <select className="byk-input" aria-label="Tâche d'origine" value={f.taskId} onChange={(e) => set({ taskId: e.target.value })}>
-              <option value="">Toutes les tâches</option>{originTasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select>
-            <select className="byk-input" aria-label="Trier" value={sort} onChange={(e) => setSort(e.target.value as KnowledgeSort)}>
-              {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>Tri : {v}</option>)}</select>
-            <label className="byk-switch"><input type="checkbox" checked={f.archived} onChange={(e) => set({ archived: e.target.checked })} /> Archives</label>
-          </div>
-        )}
-        {filtered && <p className="byk-set__row"><button type="button" className="byk-link" onClick={() => set({ ...EMPTY_FILTER, domain: f.domain })}>Effacer les filtres</button></p>}
         {!shown.length && (
           <EmptyState title={items.length ? 'Aucune fiche ne correspond' : 'Bibliothèque vide'}>
             {items.length ? 'Modifie les filtres.' : 'Crée une fiche ci-dessous, ou transforme une note utile depuis la fiche d’une tâche.'}

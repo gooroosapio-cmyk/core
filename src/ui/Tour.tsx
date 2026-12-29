@@ -37,6 +37,12 @@ const SLIDES: { title: string; text: string; tip: string; scene: ReactNode }[] =
     scene: <><Row icon="target" aside="Court">Épargner 600 000 FCFA</Row><span className="byk-tour__bar"><i /></span><Row icon="chart" aside="60 %">360 000 sur 600 000</Row></>,
   },
   {
+    title: 'Pilote tes projets',
+    text: 'Un projet réunit ses tâches, son budget, ses outils, ses personnes et ses documents sur une seule fiche.',
+    tip: 'Garde toujours une prochaine action visible et passe tes projets en revue chaque semaine.',
+    scene: <><Row icon="project" aside="En cours">Lancer ma formation</Row><span className="byk-tour__bar"><i /></span><Row icon="play">Enregistrer la leçon 1</Row></>,
+  },
+  {
     title: 'Retiens ce que tu apprends',
     text: 'Dans Savoirs, crée une fiche par notion. L’application te la fait réviser à J+1, J+3, J+7, J+14 et J+30.',
     tip: 'Relie plusieurs fiches à une Grande question pour comprendre un sujet entier.',

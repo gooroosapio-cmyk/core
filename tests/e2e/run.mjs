@@ -1,61 +1,6 @@
 // Parcours de bout en bout + captures (Fold7 plié 412×960, déplié 832×750, large 1280×800) + audit axe.
 // Usage : npm run build && npm run test:e2e   (lance « vite preview » sur le port 4179)
-import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
-const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-
-const PORT = 4179, BASE = `http://localhost:${PORT}`, SHOTS = 'docs/screenshots';
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-const results = [];
-const check = (name, ok, info = '') => { results.push({ name, ok, info }); console.log(`${ok ? '✓' : '✗'} ${name}${info ? ` — ${info}` : ''}`); };
-
-async function waitServer() {
-  for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE)).ok) return; } catch { /* attente */ } await new Promise((r) => setTimeout(r, 250)); }
-  throw new Error('preview non démarré');
-}
-async function axe(page, label) {
-  await page.addScriptTag({ content: axeSource });
-  const r = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map((v) => `${v.id}(${v.nodes.length}: ${v.nodes.slice(0, 4).map((n) => n.target.join(' ')).join(' ; ')})`));
-  check(`axe ${label}`, r.length === 0, r.join(', '));
-}
-
-// 3.11 : application à compte. Le serveur Supabase est simulé (aucun appel réel) : session de test, lecture vide,
-// envoi accepté, fichiers et temps réel factices.
-const REF = 'jupdwgskmfpgrffbhctt';
-const E2E_UID = 'e2e00000-0000-4000-8000-000000000001';
-const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const FAR = Math.floor(Date.now() / 1000) + 3600 * 24 * 365;
-const JWT = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: E2E_UID, aud: 'authenticated', role: 'authenticated', exp: FAR, aal: 'aal1', amr: [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) }], session_id: 'e2e' })}.c2ln`;
-const USER = { id: E2E_UID, aud: 'authenticated', role: 'authenticated', email: 'e2e@example.test', app_metadata: { provider: 'email', providers: ['email'], plan: 'free' }, user_metadata: { first_name: 'Awa', full_name: 'Awa Test' }, factors: [], created_at: '2026-01-01T00:00:00Z', last_sign_in_at: '2026-12-12T08:00:00Z' };
-const SESSION = { access_token: JWT, token_type: 'bearer', expires_in: 3600 * 24 * 365, expires_at: FAR, refresh_token: 'e2e-refresh', user: USER };
-let lostAnswers = false;
-const pushed = [], pushSubs = [], pushGone = [];
-const PUSH_KEY = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 7)]).toString('base64url');
-async function mockAccount(ctx, { signedIn = true, tourSeen = true } = {}) {
-  let rev = 0;
-  if (signedIn) await ctx.addInitScript(([k, v]) => { try { if (!localStorage.getItem(k) && !localStorage.getItem('byk-e2e-out')) localStorage.setItem(k, v); } catch { /* */ } }, [`sb-${REF}-auth-token`, JSON.stringify(SESSION)]);
-  await ctx.route(/supabase\.co\//, async (route) => {
-    const req = route.request(), url = req.url();
-    const json = (body, status = 200, headers = {}) => route.fulfill({ status, contentType: 'application/json', headers, body: JSON.stringify(body) });
-    if (/\/auth\/v1\/user/.test(url)) return json(USER);
-    if (/\/auth\/v1\/logout/.test(url)) return route.fulfill({ status: 204 });
-    if (/\/auth\/v1\/token/.test(url)) return json({ error: 'invalid_grant', error_description: 'Invalid login credentials', code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
-    if (lostAnswers && /rpc\/byk_pu(sh|ll)/.test(url)) return; // réponse perdue : jamais rendue
-    if (/rpc\/byk_pull/.test(url)) return json(tourSeen && !req.postDataJSON().since ? [{ id: 'e2e00000-0000-4000-8000-0000000000aa', type: 'b3_settings', natural_key: 'settings:main', data: { tourSeen: true }, rev: 1, deleted: false }] : []);
-    if (/rpc\/byk_push(\?|$)/.test(url)) { const { ops } = req.postDataJSON(); pushed.push(...ops); return json({ results: ops.map((o) => ({ op_id: o.op_id, object_id: o.object_id, status: 'applied', rev: ++rev })) }); }
-    if (/rpc\/byk_push_subscribe/.test(url)) { pushSubs.push(req.postDataJSON()); return json(null); }
-    if (/functions\/v1\/byk-notify/.test(url)) return json(req.method() === 'GET' ? { publicKey: PUSH_KEY } : { sent: 1 }, 200, { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' });
-    if (/rest\/v1\/push_subscriptions/.test(url)) { pushGone.push(url); return route.fulfill({ status: 204 }); }
-    if (/rpc\/byk_is_admin/.test(url)) return json(false);
-    if (/\/rest\/v1\/objects/.test(url)) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/0' }, body: '[]' });
-    if (/\/storage\/v1\//.test(url)) return json({ Key: 'ok' });
-    return json({});
-  });
-  await ctx.routeWebSocket(/supabase\.co\/realtime/, () => { /* connexion factice, silencieuse */ });
-}
+import { axe, BASE, check, chromium, E2E_UID, finish, mockAccount, net, pushed, pushGone, pushSubs, SHOTS, waitServer } from './lib.mjs';
 
 try {
   await waitServer();
@@ -687,7 +632,7 @@ try {
   await page.getByRole('button', { name: 'Ouvrir « Payer le loyer »' }).waitFor();
   check('Récurrentes : une ligne par série', (await page.getByRole('button', { name: 'Ouvrir « Payer le loyer »' }).count()) === 1);
   const b_mem = await page.locator('.byk-tools .byk-tool__label').allTextContents();
-  check('Mémoire : grille Objectifs · Ressources · Coffre / Savoirs · Habitudes · Journaux', b_mem.map((t) => t.split(' (')[0]).join('|') === 'Objectifs|Ressources|Coffre|Savoirs|Habitudes|Journaux', b_mem.join('|'));
+  check('Mémoire : grille Objectifs · Ressources · Projets / Savoirs · Habitudes · Journaux', b_mem.map((t) => t.split(' (')[0]).join('|') === 'Objectifs|Ressources|Projets|Savoirs|Habitudes|Journaux', b_mem.join('|'));
   await page.getByRole('button', { name: 'Mémoire', exact: true }).click();
   await page.locator('.byk-tools.is-folded').waitFor();
   await page.waitForTimeout(400);
@@ -1256,7 +1201,7 @@ try {
     check('Présentation : ouverte à la première connexion', true);
     await pt.waitForTimeout(700);
     await axe(pt, 'présentation');
-    for (let i = 0; i < 4; i++) { await dt.getByRole('button', { name: 'Suivant' }).click(); await dt.locator(`.byk-tour__dots button:nth-child(${i + 2})[aria-current]`).waitFor(); await pt.waitForTimeout(400); }
+    for (let i = 0; i < 5; i++) { await dt.getByRole('button', { name: 'Suivant' }).click(); await dt.locator(`.byk-tour__dots button:nth-child(${i + 2})[aria-current]`).waitFor(); await pt.waitForTimeout(400); }
     await axe(pt, 'présentation, fin');
     await dt.getByRole('button', { name: 'Ouvrir Ma journée' }).click();
     await dt.waitFor({ state: 'detached' });
@@ -1557,10 +1502,10 @@ try {
   pushGone.length = 0;
   await page.goto(`${BASE}/notifications`); await page.locator('.byk-notiffoot').waitFor();
   // --- 3.17.1 : une réponse perdue ne bloque plus les envois ---
-  lostAnswers = true;
+  net.lost = true;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(600);
   await page.getByRole('button', { name: /^Terminer : / }).first().click(); await page.waitForTimeout(1500);
-  lostAnswers = false;
+  net.lost = false;
   const lostAt = pushed.length, lostT = Date.now();
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   while (pushed.length === lostAt && Date.now() - lostT < 12000) await page.waitForTimeout(100);
@@ -1586,8 +1531,5 @@ try {
 } catch (e) {
   check('Exécution', false, e.message.split('\n').slice(0, 4).join(' | '));
 } finally {
-  server.kill();
-  const ko = results.filter((r) => !r.ok);
-  console.log(`\n${results.length - ko.length}/${results.length} vérifications réussies`);
-  process.exit(ko.length ? 1 : 0);
+  finish();
 }

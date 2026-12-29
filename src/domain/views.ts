@@ -1,4 +1,5 @@
-import type { Goal, Knowledge, Resource, DayEntry, Note, SortKey, Task, TaskList } from '../data/types';
+import type { Goal, Knowledge, Person, Project, Resource, DayEntry, Note, SortKey, Task, TaskList } from '../data/types';
+import { projectText, PSTATUS_LABEL } from './projects';
 import { goalText, STATE_LABEL } from './goals';
 import { addDays, daysBetween, periodOf, type Period } from './dates';
 import { onePerSeries } from './recurrence';
@@ -128,7 +129,7 @@ export function arbitrationCandidates(tasks: Task[], entries: DayEntry[], date: 
 
 export const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-export interface SearchHit { kind: 'task' | 'step' | 'note' | 'list' | 'tag' | 'knowledge' | 'goal' | 'resource' | 'journal'; id: string; taskId?: string; path?: string; title: string; excerpt: string; origin: string; archived: boolean }
+export interface SearchHit { kind: 'task' | 'step' | 'note' | 'list' | 'tag' | 'knowledge' | 'goal' | 'resource' | 'journal' | 'project'; id: string; taskId?: string; path?: string; title: string; excerpt: string; origin: string; archived: boolean }
 
 function excerpt(text: string, q: string): string {
   const n = normalize(text);
@@ -139,7 +140,7 @@ function excerpt(text: string, q: string): string {
 }
 
 /** Recherche globale insensible aux accents et à la casse ; tous les mots doivent être présents. */
-export function search(query: string, data: { tasks: Task[]; notes: Note[]; lists: TaskList[]; knowledge?: Knowledge[]; goals?: Goal[]; resources?: Resource[]; pages?: { id: string; journalId: string; journal: string; archived: boolean; title: string; text: string }[] }, includeArchived: boolean): SearchHit[] {
+export function search(query: string, data: { tasks: Task[]; notes: Note[]; lists: TaskList[]; knowledge?: Knowledge[]; goals?: Goal[]; resources?: Resource[]; projects?: Project[]; people?: Person[]; pages?: { id: string; journalId: string; journal: string; archived: boolean; title: string; text: string }[] }, includeArchived: boolean): SearchHit[] {
   const words = normalize(query).trim().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const has = (s: string) => { const n = normalize(s); return words.every((w) => n.includes(w)); };
@@ -184,6 +185,11 @@ export function search(query: string, data: { tasks: Task[]; notes: Note[]; list
     if (r.archived && !includeArchived) continue;
     const blob = [r.name, RES_KIND[r.kind], r.category, r.description, r.utility, r.comment, r.website, r.accountId, r.email, r.sub?.plan ?? ''].join('\n');
     if (has(blob)) hits.push({ kind: 'resource', id: r.id, title: r.name, excerpt: excerpt(r.utility || r.description || blob.slice(r.name.length + 1), words[0]), origin: `Ressource · ${RES_KIND[r.kind].toLowerCase()}${r.category ? ` · ${r.category}` : ''}${r.archived ? ' · archivée' : ''}`, archived: r.archived });
+  }
+  for (const p of data.projects ?? []) {
+    if (p.archived && !includeArchived) continue;
+    const blob = projectText(p, data.people ?? []);
+    if (has(blob)) hits.push({ kind: 'project', id: p.id, path: `/projets/${p.id}`, title: p.title, excerpt: excerpt(blob.slice(p.title.length + 1), words[0]), origin: `Projet · ${PSTATUS_LABEL[p.status].toLowerCase()}`, archived: p.archived });
   }
   for (const p of data.pages ?? []) {
     if (p.archived && !includeArchived) continue;

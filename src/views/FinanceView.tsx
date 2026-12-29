@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSettings, useToday } from '../data/hooks';
 import * as F from '../data/finance';
+import { useProjects } from '../data/projects';
 import type { Debtor, FinAccount, FinAccountKind, FinItem, FinItemKind, FinMove, FinMoveKind, RiskLevel } from '../data/types';
 import { addDays } from '../domain/dates';
 import {
@@ -10,6 +11,7 @@ import {
 } from '../domain/finance';
 import { CURRENCIES, fmtMoney, MAIN_CURRENCY, type Money } from '../domain/resources';
 import { BarChart } from '../ui/Charts';
+import { CurrencySelect, Footer, MoveDialog, num, useSubmit } from '../ui/FinForm';
 import { Measure } from '../ui/Measure';
 import { Dialog, EmptyState, Icon, toast, type IconName } from '../ui/primitives';
 
@@ -176,12 +178,13 @@ function SpendLine({ r }: { r: ReturnType<typeof spendBetween>[number] }) {
 }
 
 function MoveRow({ m, accounts, onOpen }: { m: FinMove; accounts: FinAccount[]; onOpen: () => void }) {
+  const project = useProjects().find((p) => p.id === m.projectId);
   const acc = accounts.find((a) => a.id === m.accountId);
   return (
     <li>
       <button type="button" className="byk-fin-move" onClick={onOpen}>
         <span className={`byk-fin-move__ico is-${m.kind}`}><Icon name={m.kind === 'income' ? 'download' : 'receipt'} size={18} /></span>
-        <span className="byk-fin-move__body"><strong>{m.label || m.category || (m.kind === 'income' ? 'Revenu' : 'Dépense')}</strong><small>{fd(m.date)}{m.category && m.label ? ` · ${m.category}` : ''}{acc ? ` · ${acc.name}` : ''}</small></span>
+        <span className="byk-fin-move__body"><strong>{m.label || m.category || (m.kind === 'income' ? 'Revenu' : 'Dépense')}</strong><small>{fd(m.date)}{m.category && m.label ? ` · ${m.category}` : ''}{acc ? ` · ${acc.name}` : ''}{project ? ` · ${project.title}` : ''}</small></span>
         <span className={`byk-fin-move__amt is-${m.kind}`}><Measure text={`${m.kind === 'income' ? '+' : '−'}${fmtMoney(m.amount, m.currency)}`} /></span>
       </button>
     </li>
@@ -358,21 +361,7 @@ function Dialogs({ dialog, close, open, d }: { dialog: Dlg; close: () => void; o
   if ('account' in dialog) return <AccountDialog a={dialog.account === 'new' ? null : dialog.account} d={d} onClose={close} />;
   if ('item' in dialog) return <ItemDialog item={typeof dialog.item === 'string' ? null : dialog.item} kind={typeof dialog.item === 'string' ? dialog.item : dialog.item.kind} debtorId={dialog.debtorId} d={d} onClose={close} />;
   if ('debtor' in dialog) return <DebtorDialog x={dialog.debtor === 'new' ? null : dialog.debtor} d={d} onClose={close} onClaim={(id) => open({ item: 'claim', debtorId: id })} onItem={(i) => open({ item: i })} />;
-  return <MoveDialog m={typeof dialog.move === 'string' ? null : dialog.move} kind={typeof dialog.move === 'string' ? dialog.move : dialog.move.kind} d={d} onClose={close} />;
-}
-
-const num = (s: string) => Number(s.replace(/\s/g, '').replace(',', '.'));
-const useSubmit = <T,>(fn: () => Promise<T>, onDone: (r: T) => void) => {
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  const submit = (e: FormEvent) => { e.preventDefault(); setBusy(true); setErr(''); fn().then(onDone, (x: Error) => setErr(x.message)).finally(() => setBusy(false)); };
-  return { err, busy, submit };
-};
-function Footer({ onClose, busy, label, extra }: { onClose: () => void; busy: boolean; label: string; extra?: ReactNode }) {
-  return <>{extra}<span className="byk-grow" /><button type="button" className="byk-btn" onClick={onClose}>Annuler</button><button type="submit" form="fin-form" className="byk-btn byk-btn--accent" disabled={busy}>{label}</button></>;
-}
-function CurrencySelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return <select className="byk-input" value={value} onChange={(e) => onChange(e.target.value)}>{CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select>;
+  return <MoveDialog m={typeof dialog.move === 'string' ? null : dialog.move} kind={typeof dialog.move === 'string' ? dialog.move : dialog.move.kind} onClose={close} />;
 }
 
 function PointDialog({ d, onClose }: { d: Data; onClose: () => void }) {
@@ -579,42 +568,6 @@ function DebtorDialog({ x, d, onClose, onClaim, onItem }: { x: Debtor | null; d:
           </button></li>
         ))}</ul>
       </section>}
-    </Dialog>
-  );
-}
-
-function MoveDialog({ m, kind: k0, d, onClose }: { m: FinMove | null; kind: FinMoveKind; d: Data; onClose: () => void }) {
-  const today = useToday();
-  const [kind, setKind] = useState<FinMoveKind>(k0);
-  const [date, setDate] = useState(m?.date ?? today);
-  const [amount, setAmount] = useState(m ? String(m.amount) : '');
-  const [currency, setCur] = useState(m?.currency ?? MAIN_CURRENCY);
-  const [category, setCat] = useState(m?.category ?? '');
-  const [label, setLabel] = useState(m?.label ?? '');
-  const [accountId, setAcc] = useState(m?.accountId ?? '');
-  const cats = kind === 'income' ? INCOME_CATEGORIES : MOVE_CATEGORIES;
-  const { err, busy, submit } = useSubmit(async () => {
-    const n = num(amount);
-    if (!Number.isFinite(n) || n <= 0) throw new Error('Montant invalide.');
-    const patch = { kind, date, amount: n, currency, category, label, accountId: accountId || null };
-    if (m) await F.updateMove(m.id, patch); else { await F.createMove(patch); toast(kind === 'income' ? 'Revenu enregistré.' : 'Dépense enregistrée.'); }
-  }, onClose);
-  return (
-    <Dialog title={m ? 'Opération' : kind === 'income' ? 'Nouveau revenu' : 'Nouvelle dépense'} onClose={onClose} footer={<Footer onClose={onClose} busy={busy} label="Enregistrer" extra={m && <button type="button" className="byk-btn byk-btn--danger" onClick={() => void F.deleteMove(m.id).then(() => { toast('Opération supprimée.'); onClose(); })}>Supprimer</button>} />}>
-      <form id="fin-form" onSubmit={submit}>
-        <div className="byk-seg byk-seg--sm" role="radiogroup" aria-label="Type d’opération">
-          {([['expense', 'Dépense'], ['income', 'Revenu']] as const).map(([v, l]) => <label key={v} className={`byk-seg__opt ${kind === v ? 'is-on' : ''}`}><input type="radio" name="mk" checked={kind === v} onChange={() => setKind(v)} />{l}</label>)}
-        </div>
-        <div className="byk-row byk-fin-2">
-          <label className="byk-field byk-grow"><span>Montant</span><input className="byk-input" inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus /></label>
-          <label className="byk-field"><span>Devise</span><CurrencySelect value={currency} onChange={setCur} /></label>
-        </div>
-        <label className="byk-field"><span>Date</span><input type="date" className="byk-input" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></label>
-        <label className="byk-field"><span>Catégorie</span><select className="byk-input" value={category} onChange={(e) => setCat(e.target.value)}><option value="">—</option>{cats.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
-        <label className="byk-field"><span>Libellé</span><input className="byk-input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Marché, carburant, loyer…" /></label>
-        {d.accounts.length > 0 && <label className="byk-field"><span>Compte (facultatif)</span><select className="byk-input" value={accountId} onChange={(e) => setAcc(e.target.value)}><option value="">—</option>{d.accounts.filter((a) => !a.archived || a.id === accountId).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
-        {err && <p className="byk-field__error" role="alert">{err}</p>}
-      </form>
     </Dialog>
   );
 }

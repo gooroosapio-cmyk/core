@@ -5,6 +5,7 @@ import { computeNotifications, groupNotifications } from '../domain/notification
 import { useKnowledge } from '../data/useAtlas';
 import { useGoals, useMeasures } from '../data/useGoals';
 import { useResources } from '../data/useResources';
+import { usePeople, useProjects } from '../data/projects';
 
 export function useNotifications() {
   const tasks = useTasks();
@@ -17,9 +18,10 @@ export function useNotifications() {
   const goals = useGoals();
   const measures = useMeasures();
   const resources = useResources();
+  const projects = useProjects(), people = usePeople();
   const list = useMemo(
-    () => computeNotifications(tasks, days, new Set(arbs.map((a) => a.date)), settings, now, today, timeOf(now, settings.timeZone), knowledge, goals, measures, resources),
-    [tasks, days, arbs, settings, now, today, knowledge, goals, measures, resources],
+    () => computeNotifications(tasks, days, new Set(arbs.map((a) => a.date)), settings, now, today, timeOf(now, settings.timeZone), knowledge, goals, measures, resources, projects, people),
+    [tasks, days, arbs, settings, now, today, knowledge, goals, measures, resources, projects, people],
   );
   const groups = useMemo(() => groupNotifications(list, settings.notifState, now), [list, settings.notifState, now]);
   return { list, groups, settings, now, today };

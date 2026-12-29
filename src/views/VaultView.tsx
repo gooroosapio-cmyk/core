@@ -1,12 +1,14 @@
 import { setIncludeVault, useSync } from '../sync/controller';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { db } from '../data/db';
 import { useToday } from '../data/hooks';
 import type { VaultDoc, VaultKind } from '../data/types';
 import { addVaultFiles, createVaultDoc, deleteVaultDoc, deleteVaultFile, expiring, updateVaultDoc, useVault, useVaultFiles, vaultKind, VAULT_KINDS, type VaultDraft } from '../data/vault';
 import { longDay } from '../domain/dates';
 import { fmtSize, useObjectUrl } from '../ui/Markdown';
+import { ProjectRefs } from '../ui/ProjectParts';
 import { Dialog, EmptyState, Icon, IconButton, toast } from '../ui/primitives';
 
 const dLeft = (d: string, today: string) => Math.round((Date.parse(d) - Date.parse(today)) / 864e5);
@@ -23,7 +25,9 @@ export function VaultView() {
   const today = useToday();
   const [kind, setKind] = useState<VaultKind | 'all'>('all');
   const [adding, setAdding] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const nav = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const [open, setOpen] = useState<string | null>(params.get('doc'));
   const shown = docs.filter((d) => kind === 'all' || d.kind === kind)
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt));
   const soon = expiring(docs, today);
@@ -33,7 +37,8 @@ export function VaultView() {
   return (
     <div className="byk-view">
       <header className="byk-viewhead">
-        <div className="byk-viewhead__row">
+        <div className="byk-viewhead__row byk-vaulthead">
+          <IconButton icon="arrow-left" label="Retour aux ressources" onClick={() => nav('/ressources')} />
           <div>
             <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Coffre</span></h1>
             <p className="byk-viewhead__date">{docs.length} document{docs.length > 1 ? 's' : ''}{soon.length ? ` · ${soon.length} à renouveler` : ''}</p>
@@ -58,7 +63,7 @@ export function VaultView() {
       </div>
       <button type="button" className="byk-fab" aria-label="Ajouter un document au coffre" title="Ajouter un document" onClick={() => setAdding(true)}><Icon name="plus" size={26} /></button>
       {adding && <VaultAdd onClose={() => setAdding(false)} onCreated={(id) => { setAdding(false); setOpen(id); }} />}
-      {cur && <VaultDetail doc={cur} today={today} onClose={() => setOpen(null)} />}
+      {cur && <VaultDetail doc={cur} today={today} onClose={() => { setOpen(null); if (params.has('doc')) setParams({}, { replace: true }); }} />}
     </div>
   );
 }
@@ -153,6 +158,7 @@ function VaultDetail({ doc, today, onClose }: { doc: VaultDoc; today: string; on
           <li><button type="button" className="byk-vault__drop is-small" onClick={() => input.current?.click()}><Icon name="plus" size={20} />Ajouter un fichier</button></li>
         </ul>
         <input ref={input} type="file" accept="image/*,application/pdf" multiple hidden aria-label="Ajouter des fichiers au document" onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ''; if (l.length) void addVaultFiles(doc.id, l).catch((er: Error) => toast(er.message)); }} />
+        <ProjectRefs kind="vault" id={doc.id} plain />
       </>}
     </Dialog>
   );

@@ -22,7 +22,7 @@ export function WelcomeView() {
         <p className="byk-welcome__tag">Think. Act. Remember. Evolve.</p>
         <ul className="byk-welcome__points">
           <li><Icon name="check-double" size={20} /><span><strong>Agir</strong> : tâches, Ma journée, tracker et séries</span></li>
-          <li><Icon name="atlas" size={20} /><span><strong>Retenir</strong> : notes, savoirs, journaux, coffre</span></li>
+          <li><Icon name="atlas" size={20} /><span><strong>Retenir</strong> : projets, notes, savoirs, journaux, coffre</span></li>
           <li><Icon name="evolution" size={20} /><span><strong>Évoluer</strong> : objectifs, finances, tableau de bord</span></li>
         </ul>
         <button type="button" className="byk-btn byk-btn--accent byk-wide byk-welcome__go" onClick={() => { markWelcomed(); nav('/connexion'); }}>Commencer<Icon name="arrow-right" size={18} /></button>

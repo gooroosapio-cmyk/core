@@ -9,6 +9,7 @@ import type { AtlasDomain, BigQuestion, Knowledge, Mastery } from '../data/types
 import { categoriesFor, DOMAIN_ICON, DOMAIN_LABEL, DOMAINS, EMPTY_FILTER, filterKnowledge, type KnowledgeFilter, type KnowledgeSort } from '../domain/atlas';
 import { relDay } from '../domain/dates';
 import { dueState, isDue, MASTERY_LABEL, STEP_LABEL } from '../domain/review';
+import { KnowledgeMap } from '../ui/KnowledgeMap';
 import { KnowledgeDialog } from '../ui/KnowledgeDialog';
 import { tagTone } from '../ui/tagTone';
 import { Dialog, EmptyState, Icon, IconButton, MainAction } from '../ui/primitives';
@@ -93,7 +94,7 @@ export function QuestionDialog({ onClose, onCreated }: { onClose: () => void; on
   );
 }
 
-type AtlasTab = 'cards' | 'questions';
+type AtlasTab = 'cards' | 'questions' | 'map';
 
 export function AtlasView() {
   const items = useKnowledge();
@@ -104,7 +105,7 @@ export function AtlasView() {
   const [sort, setSort] = useState<KnowledgeSort>('learned');
   const [creating, setCreating] = useState(false);
   const questions = useQuestions();
-  const [tab, setTab] = useState<AtlasTab>(() => (sessionStorage.getItem('byk-atlas-tab') === 'questions' ? 'questions' : 'cards'));
+  const [tab, setTab] = useState<AtlasTab>(() => (['questions', 'map'].includes(sessionStorage.getItem('byk-atlas-tab') ?? '') ? sessionStorage.getItem('byk-atlas-tab') as AtlasTab : 'cards'));
   const chooseTab = (t: AtlasTab) => { setTab(t); sessionStorage.setItem('byk-atlas-tab', t); };
   const [newQ, setNewQ] = useState(false);
   const byId = useMemo(() => new Map(items.map((k) => [k.id, k])), [items]);
@@ -133,8 +134,9 @@ export function AtlasView() {
         <div className="byk-segtabs" role="tablist" aria-label="Affichage des savoirs">
           <button type="button" role="tab" aria-selected={tab === 'cards'} className={`byk-segtabs__btn${tab === 'cards' ? ' is-on' : ''}`} onClick={() => chooseTab('cards')}>Fiches <span className="byk-count">{count('all')}</span></button>
           <button type="button" role="tab" aria-selected={tab === 'questions'} className={`byk-segtabs__btn${tab === 'questions' ? ' is-on' : ''}`} onClick={() => chooseTab('questions')}>Grandes questions <span className="byk-count">{liveQ.length}</span></button>
+          <button type="button" role="tab" aria-selected={tab === 'map'} className={`byk-segtabs__btn${tab === 'map' ? ' is-on' : ''}`} onClick={() => chooseTab('map')}>Carte</button>
         </div>
-        {tab === 'questions' ? (<>
+        {tab === 'map' ? <KnowledgeMap items={items} questions={questions} today={today} /> : tab === 'questions' ? (<>
           {!liveQ.length && (
             <EmptyState title="Aucune grande question">
               Une grande question regroupe des fiches de plusieurs domaines, par exemple « Comment fonctionne le cerveau ? ».

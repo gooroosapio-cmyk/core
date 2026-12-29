@@ -6,6 +6,7 @@ import { SYSTEM_LIST_ID, type Habit, type HabitSchedule } from '../data/types';
 import { longDay, relDay } from '../domain/dates';
 import { dayState, dayValue, globalStreak, logMap, scheduleText, seriesHealth, streak, weekRuns, type DayRun, successRate, trackItems, weekGrid, WEEKDAY_SHORT, type DayState, type TrackItem } from '../domain/tracker';
 import { Dialog, EmptyState, Icon, Menu, toast, MainAction } from '../ui/primitives';
+import { ProjectRefs } from '../ui/ProjectParts';
 import { viewPath } from '../ui/nav';
 import { BucketChart, bucketCount, ChartCard } from '../ui/ChartCard';
 import { doneByWeek } from '../domain/evolutions';
@@ -257,6 +258,7 @@ function HabitDialog({ habit, today, onClose }: { habit: Habit | null; today: st
       </fieldset>
       <label className="byk-field"><span className="byk-field__label">À partir du</span>
         <input type="date" className="byk-input" value={f.start} onChange={(e) => e.target.value && set({ start: e.target.value })} /></label>
+      {habit && <ProjectRefs kind="habit" id={habit.id} plain />}
     </Dialog>
   );
 }

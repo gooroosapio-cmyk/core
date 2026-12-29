@@ -16,9 +16,9 @@ import type { PushOp, Remote, RemoteRow, SyncConflict, SyncShadow } from './type
 
 export const SYNC_TABLES = ['groups', 'lists', 'tasks', 'days', 'arbitrations', 'notes', 'knowledge', 'reviews', 'goals', 'measures',
   'resources', 'habits', 'trackLogs', 'journals', 'entries', 'vision', 'files', 'settings', 'metrics',
-  'finAccounts', 'finBalances', 'finPoints', 'finItems', 'debtors', 'finMoves', 'questions', 'vault', 'vaultFiles'] as const;
+  'finAccounts', 'finBalances', 'finPoints', 'finItems', 'debtors', 'finMoves', 'questions', 'projects', 'people', 'vault', 'vaultFiles'] as const;
 /** À augmenter à chaque ajout dans SYNC_TABLES. */
-const TYPES_VERSION = 314;
+const TYPES_VERSION = 318;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 /** Données de santé et de budget (Profil) : envoyées seulement si l'utilisateur l'a choisi. */
 export const PERSONAL_TABLES: SyncTable[] = ['metrics'];
@@ -30,7 +30,7 @@ export const VAULT_TABLES: SyncTable[] = ['vault', 'vaultFiles'];
 const BLOB_TABLES: SyncTable[] = ['files', 'vaultFiles'];
 /** Réglages enregistrés dans le compte (3.14 : apparence, affichage et notifications lues compris). Restent propres à l'appareil : l'autorisation de notifier et le plein écran, qui dépendent du navigateur. */
 export const SHARED_SETTINGS = ['timeZone', 'arbitrationTime', 'resourceCategories', 'rates', 'reviewLimit', 'visionHidden', 'persoCurrency', 'firstName',
-  'theme', 'lightTheme', 'darkTheme', 'colorMode', 'accent', 'tones', 'texture', 'largeText', 'cardArt', 'notify', 'viewPrefs', 'navFold', 'seenNotifications', 'notifState', 'morningTime', 'quietHours', 'soonDays', 'tourSeen', 'vaultSync'] as const;
+  'theme', 'lightTheme', 'darkTheme', 'colorMode', 'accent', 'tones', 'texture', 'largeText', 'cardArt', 'notify', 'viewPrefs', 'navFold', 'seenNotifications', 'notifState', 'morningTime', 'quietHours', 'soonDays', 'tourSeen', 'vaultSync', 'projectView', 'projectSkip'] as const;
 
 const PK: Partial<Record<SyncTable, string>> = { arbitrations: 'date' };
 export const pkOf = (t: SyncTable) => PK[t] ?? 'id';

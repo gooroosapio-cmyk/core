@@ -9,8 +9,8 @@ import { useOpenTask } from './nav';
 import { Dialog, Icon, Menu, toast, type IconName, type MenuItem } from './primitives';
 import { completeWithFeedback } from './TaskRow';
 
-const ICON: Record<NotifKind, IconName> = { task: 'calendar', arbitration: 'decision', review: 'brain', goal: 'target', renewal: 'wallet' };
-const KIND: Record<NotifKind, string> = { task: 'Tâche', arbitration: 'Ma journée', review: 'Savoirs', goal: 'Objectif', renewal: 'Abonnement' };
+const ICON: Record<NotifKind, IconName> = { task: 'calendar', arbitration: 'decision', review: 'brain', goal: 'target', renewal: 'wallet', project: 'project' };
+const KIND: Record<NotifKind, string> = { task: 'Tâche', arbitration: 'Ma journée', review: 'Savoirs', goal: 'Objectif', renewal: 'Abonnement', project: 'Projet' };
 export const LEVEL: Record<NotifLevel, string> = { urgent: 'En retard', today: "Aujourd'hui", soon: 'Bientôt' };
 const SWIPE = 80;
 /** Le jour et le mois restent sur la même ligne. */
@@ -39,7 +39,7 @@ export function NotifCard({ n, seen, onLeave }: { n: Notif; seen?: boolean; onLe
   const goTo = (path: string) => { if (!seen) void markSeen([n]); onLeave?.(); nav(path); };
   const openIt = () => {
     if (n.taskId) { if (!seen) void markSeen([n]); if (onLeave) { onLeave(); nav(`/notifications?t=${n.taskId}`); } else open(n.taskId); return; }
-    goTo(n.kind === 'review' ? '/reviser' : n.kind === 'goal' ? `/objectifs/${n.goalId}` : n.kind === 'renewal' ? `/ressources/${n.resourceId}` : `/?arbitrer=${n.date}`);
+    goTo(n.kind === 'review' ? '/reviser' : n.kind === 'goal' ? `/objectifs/${n.goalId}` : n.kind === 'renewal' ? `/ressources/${n.resourceId}` : n.kind === 'project' ? `/projets/${n.projectId}` : `/?arbitrer=${n.date}`);
   };
   const finish = () => leave('done', async () => { const t = await db.tasks.get(n.taskId!); if (t) await completeWithFeedback(t, today, (id) => nav(`/notifications?t=${id}`)); });
   const postpone = (to: PostponeTo) => leave('done', async () => {
@@ -51,7 +51,7 @@ export function NotifCard({ n, seen, onLeave }: { n: Notif; seen?: boolean; onLe
     : n.actions[0] === 'review' ? { label: 'Réviser maintenant', run: () => goTo('/reviser?seance=1') }
     : n.actions[0] === 'validate' ? { label: 'Valider', run: () => goTo(`/objectifs/${n.goalId}?valider=1`) }
     : n.actions[0] === 'arbitrate' ? { label: 'Arbitrer', run: openIt }
-    : { label: n.kind === 'goal' ? "Ouvrir l'objectif" : "Voir l'abonnement", run: openIt };
+    : { label: n.kind === 'goal' ? "Ouvrir l'objectif" : n.kind === 'project' ? 'Ouvrir le projet' : "Voir l'abonnement", run: openIt };
   const menu: (MenuItem | false)[] = [
     ...(n.kind === 'task' ? [
       { label: 'Reporter à ce soir', icon: 'moon', onSelect: () => postpone('tonight') },

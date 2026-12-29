@@ -174,6 +174,7 @@ export function ResourcesView() {
             <span className="byk-reshub__go" aria-hidden><Icon name="arrow-right" size={18} /></span>
           </button>
         </div>
+        <button type="button" className="byk-pjvault" onClick={() => nav('/coffre')}><Icon name="vault" size={22} /><span><strong>Coffre</strong><small>Pièces d’identité, papiers, contrats et factures</small></span><Icon name="chevron-right" size={18} /></button>
 
         <section className="byk-sheet byk-resrep" aria-labelledby="resrep-h">
           <h2 id="resrep-h" className="byk-hand byk-sheet__title">Récapitulatif</h2>

@@ -5,6 +5,7 @@ import { useLists, useTasks } from '../data/hooks';
 import { useJournals } from '../data/journals';
 import type { KLink, KLinkKind, Knowledge } from '../data/types';
 import { useGoals } from '../data/useGoals';
+import { useProjects } from '../data/projects';
 import { useResources } from '../data/useResources';
 import { Icon, IconButton, type IconName } from './primitives';
 import { viewPath } from './nav';
@@ -12,14 +13,14 @@ import { viewPath } from './nav';
 export type LinkTarget = KLinkKind | 'task';
 const KINDS: { kind: LinkTarget; label: string; icon: IconName }[] = [
   { kind: 'task', label: 'Tâche', icon: 'check' }, { kind: 'list', label: 'Liste', icon: 'list' }, { kind: 'goal', label: 'Objectif', icon: 'target' },
-  { kind: 'resource', label: 'Ressource', icon: 'box' }, { kind: 'journal', label: 'Journal', icon: 'journal' },
+  { kind: 'resource', label: 'Ressource', icon: 'box' }, { kind: 'journal', label: 'Journal', icon: 'journal' }, { kind: 'project', label: 'Projet', icon: 'project' },
 ];
 export const KIND_LABEL = Object.fromEntries(KINDS.map((k) => [k.kind, k.label])) as Record<LinkTarget, string>;
 const KIND_ICON = Object.fromEntries(KINDS.map((k) => [k.kind, k.icon])) as Record<LinkTarget, IconName>;
 
 /** Éléments rattachables, par type : identifiant et libellé. */
 export function useLinkables(): Record<LinkTarget, { id: string; label: string }[]> {
-  const tasks = useTasks(), lists = useLists(), goals = useGoals(), resources = useResources(), journals = useJournals();
+  const tasks = useTasks(), lists = useLists(), goals = useGoals(), resources = useResources(), journals = useJournals(), projects = useProjects();
   const by = <T,>(xs: T[], id: (x: T) => string, label: (x: T) => string) => xs.map((x) => ({ id: id(x), label: label(x) })).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
   return {
     task: by(tasks.filter((t) => !t.deletedAt && !K.isReviewTask(t)), (t) => t.id, (t) => t.title),
@@ -27,6 +28,7 @@ export function useLinkables(): Record<LinkTarget, { id: string; label: string }
     goal: by(goals.filter((g) => g.state !== 'archived'), (g) => g.id, (g) => g.title),
     resource: by(resources.filter((r) => !r.archived), (r) => r.id, (r) => r.name),
     journal: by(journals.filter((j) => !j.archived), (j) => j.id, (j) => j.title),
+    project: by(projects.filter((p) => !p.archived), (p) => p.id, (p) => p.title),
   };
 }
 
@@ -54,7 +56,7 @@ export function KnowledgeLinks({ k }: { k: Knowledge }) {
   const all = useLinkables();
   const links = k.links ?? [];
   const label = (l: KLink) => all[l.kind].find((o) => o.id === l.id)?.label;
-  const path = (l: KLink) => (l.kind === 'list' ? viewPath.list(l.id) : l.kind === 'goal' ? `/objectifs/${l.id}` : l.kind === 'resource' ? `/ressources/${l.id}` : `/journaux/${l.id}`);
+  const path = (l: KLink) => (l.kind === 'list' ? viewPath.list(l.id) : l.kind === 'goal' ? `/objectifs/${l.id}` : l.kind === 'resource' ? `/ressources/${l.id}` : l.kind === 'project' ? `/projets/${l.id}` : `/journaux/${l.id}`);
   return (
     <section className="byk-sheet" aria-labelledby="klinks-title">
       <h2 id="klinks-title" className="byk-hand byk-sheet__title">Rattachée à</h2>

@@ -5,6 +5,7 @@ import { useKnowledge } from '../data/useAtlas';
 import { useGoals } from '../data/useGoals';
 import { useResources } from '../data/useResources';
 import { search, type SearchHit } from '../domain/views';
+import { usePeople, useProjects } from '../data/projects';
 import { useEntries, useJournals } from '../data/journals';
 import { entryText, MODEL } from '../domain/journals';
 import { longDay } from '../domain/dates';
@@ -13,7 +14,7 @@ import { useOpenTask, viewPath } from '../ui/nav';
 
 const KIND: Record<SearchHit['kind'], { label: string; icon: IconName }> = {
   task: { label: 'Tâche', icon: 'check' }, step: { label: 'Étape', icon: 'chevron-right' }, note: { label: 'Note', icon: 'edit' },
-  list: { label: 'Liste', icon: 'inbox' }, tag: { label: 'Tag', icon: 'link' }, knowledge: { label: 'Connaissance', icon: 'atlas' }, goal: { label: 'Objectif', icon: 'target' }, resource: { label: 'Ressource', icon: 'wallet' }, journal: { label: 'Page de journal', icon: 'journal' },
+  list: { label: 'Liste', icon: 'inbox' }, tag: { label: 'Tag', icon: 'link' }, knowledge: { label: 'Connaissance', icon: 'atlas' }, goal: { label: 'Objectif', icon: 'target' }, resource: { label: 'Ressource', icon: 'wallet' }, journal: { label: 'Page de journal', icon: 'journal' }, project: { label: 'Projet', icon: 'project' },
 };
 
 export function SearchView() {
@@ -23,6 +24,7 @@ export function SearchView() {
   const knowledge = useKnowledge();
   const goals = useGoals();
   const resources = useResources();
+  const projects = useProjects(), people = usePeople();
   const journals = useJournals();
   const entries = useEntries();
   const pages = useMemo(() => {
@@ -33,7 +35,7 @@ export function SearchView() {
   const [archived, setArchived] = useState(false);
   const { open } = useOpenTask();
   const nav = useNavigate();
-  const hits = useMemo(() => search(q, { tasks, notes, lists, knowledge, goals, resources, pages }, archived), [q, tasks, notes, lists, knowledge, goals, resources, pages, archived]);
+  const hits = useMemo(() => search(q, { tasks, notes, lists, knowledge, goals, resources, projects, people, pages }, archived), [q, tasks, notes, lists, knowledge, goals, resources, projects, people, pages, archived]);
   const set = (v: string) => { setQ(v); sessionStorage.setItem('byk-q', v); };
 
   return (
@@ -42,7 +44,7 @@ export function SearchView() {
       <div className="byk-page">
         <div className="byk-searchbox">
           <Icon name="search" size={22} />
-          <input autoFocus type="search" className="byk-input" value={q} onChange={(e) => set(e.target.value)} placeholder="Tâche, note, objectif, savoir, ressource, journal, tag…" aria-label="Rechercher" />
+          <input autoFocus type="search" className="byk-input" value={q} onChange={(e) => set(e.target.value)} placeholder="Tâche, note, projet, objectif, savoir, ressource, journal, tag…" aria-label="Rechercher" />
         </div>
         <label className="byk-switch"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Inclure archives et corbeille</label>
         {q.trim() && <p className="byk-muted" role="status">{hits.length} résultat{hits.length > 1 ? 's' : ''}</p>}

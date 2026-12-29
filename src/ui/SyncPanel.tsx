@@ -16,7 +16,7 @@ import { Dialog, Icon, toast } from './primitives';
 const TABLE_LABEL: Record<string, string> = {
   tasks: 'Tâche', lists: 'Liste', groups: 'Groupe', days: 'Ma journée', arbitrations: 'Arbitrage', notes: 'Note', knowledge: 'Savoir',
   reviews: 'Révision', goals: 'Objectif', measures: 'Mesure', resources: 'Ressource', habits: 'Habitude', trackLogs: 'Pointage',
-  journals: 'Journal', entries: 'Page de journal', vision: 'Post-it', files: 'Pièce jointe', settings: 'Réglages', questions: 'Grande question', vault: 'Coffre', vaultFiles: 'Fichier du coffre', metrics: 'Profil', finAccounts: 'Compte financier', finBalances: 'Solde', finPoints: 'Point hebdomadaire', finItems: 'Bilan', debtors: 'Débiteur', finMoves: 'Opération',
+  journals: 'Journal', entries: 'Page de journal', vision: 'Post-it', files: 'Pièce jointe', settings: 'Réglages', questions: 'Grande question', projects: 'Projet', people: 'Personne', vault: 'Coffre', vaultFiles: 'Fichier du coffre', metrics: 'Profil', finAccounts: 'Compte financier', finBalances: 'Solde', finPoints: 'Point hebdomadaire', finItems: 'Bilan', debtors: 'Débiteur', finMoves: 'Opération',
 };
 const short = (v: unknown) => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s == null ? '—' : s.length > 60 ? `${s.slice(0, 57)}…` : s; };
 

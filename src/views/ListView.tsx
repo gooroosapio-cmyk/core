@@ -7,6 +7,7 @@ import { fmtInstant, PERIOD_LABEL } from '../domain/dates';
 import { filterSmart, groupPlanned, isLive, myDayEntries, SMART_TITLES, sortTasks, SORT_LABEL, type SmartView } from '../domain/views';
 import { EmptyState, Icon, Menu, toast, type MenuItem } from '../ui/primitives';
 import { QuickAddDock } from '../ui/QuickAdd';
+import { ProjectLine } from '../ui/ProjectParts';
 import { TaskRow } from '../ui/TaskRow';
 import { useOpenTask, viewPath } from '../ui/nav';
 import { ListDialogs, listMenu, type ListDialog } from '../ui/ListDialogs';
@@ -104,6 +105,7 @@ export function ListView({ kind }: { kind: Kind }) {
         {(() => { const g = list?.goalId ? goals.find((x) => x.id === list.goalId) : undefined; return g ? (
           <p className="byk-viewhead__goal"><Icon name="target" size={16} />Objectif : <button type="button" className="byk-link" onClick={() => nav(`/objectifs/${g.id}`)}>{g.title}</button></p>
         ) : null; })()}
+        {list && <ProjectLine listId={list.id} className="byk-viewhead__goal" />}
         {kind !== 'completed' && kind !== 'planned' && <p className="byk-viewhead__count">{openTasks.length} active{openTasks.length > 1 ? 's' : ''}{doneTasks.length + cancelledTasks.length > 0 && <> · {doneTasks.length + cancelledTasks.length} dans l'historique</>}</p>}
         {pref.sort !== 'manual' && kind !== 'completed' && <p className="byk-viewhead__sort">Trié par : {SORT_LABEL[pref.sort].toLowerCase()} · <button type="button" className="byk-link" onClick={() => setPref({ sort: kind === 'planned' || kind === 'overdue' ? 'due' : 'manual' })}>réinitialiser</button></p>}
       </header>

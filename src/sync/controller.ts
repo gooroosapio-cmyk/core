@@ -467,7 +467,7 @@ function stopLoop() {
 }
 
 /** Aperçu du contenu du compte (nombres seulement, lus avec la session de l'utilisateur), pour un appareil pas encore relié. */
-export const PREVIEW_TABLES = [['tasks', 'tâches'], ['journals', 'journaux'], ['entries', 'pages de journal'], ['knowledge', 'fiches de savoir'], ['goals', 'objectifs'], ['habits', 'habitudes'], ['resources', 'ressources'], ['files', 'fichiers']] as const;
+export const PREVIEW_TABLES = [['tasks', 'tâches'], ['journals', 'journaux'], ['entries', 'pages de journal'], ['knowledge', 'fiches de savoir'], ['goals', 'objectifs'], ['projects', 'projets'], ['habits', 'habitudes'], ['resources', 'ressources'], ['files', 'fichiers']] as const;
 export async function remoteCounts(): Promise<{ table: string; label: string; n: number }[] | null> {
   if (!state.user) return null;
   try {

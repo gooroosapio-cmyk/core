@@ -9,6 +9,7 @@ import { checkProgress, entryExcerpt, MODEL, MODELS, searchEntries } from '../do
 import { JournalCover } from '../ui/JournalCover';
 import { Dialog, EmptyState, Icon, IconButton, Menu, StarFilled, toast, MainAction } from '../ui/primitives';
 import { JournalPage } from './JournalPage';
+import { ProjectRefs } from '../ui/ProjectParts';
 import { JournalBook } from '../ui/JournalBook';
 import { FilterBar } from '../ui/FilterBar';
 
@@ -187,6 +188,7 @@ function JournalDetail({ id }: { id: string }) {
             <ul className="byk-plain byk-jpages">{ps.map((e) => <PageRow key={e.id} e={e} today={today} journal={j} onOpen={() => nav(`/journaux/${id}/${e.id}`)} />)}</ul>
           </section>
         ))}
+        <ProjectRefs kind="journal" id={id} />
       </div>
       <MainAction label="Nouvelle page" onClick={() => void newPage()} />
       {renaming && <RenameDialog j={j} onClose={() => setRenaming(false)} />}

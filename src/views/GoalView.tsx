@@ -14,6 +14,7 @@ import { isOpen, myDayEntries, sortTasks } from '../domain/views';
 import { ActionBar, ResultBar } from '../ui/GoalProgress';
 import { GoalCover, GoalImagePicker, VisionSection, type ImagePickerHandle } from '../ui/GoalImages';
 import { GoalWizard } from '../ui/GoalWizard';
+import { GoalProjects } from '../ui/ProjectParts';
 import { GoalResources } from '../ui/GoalResources';
 import { KnowledgeDialog } from '../ui/KnowledgeDialog';
 import { MeasureChart } from '../ui/MeasureChart';
@@ -231,6 +232,7 @@ function GoalSheet({ g }: { g: Goal }) {
           <MeasureTable g={g} ms={ms} today={today} />
         </details>
 
+        <GoalProjects g={g} />
         <GoalResources g={g} />
 
         {g.review && (

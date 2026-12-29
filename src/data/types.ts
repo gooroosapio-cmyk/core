@@ -148,7 +148,7 @@ export interface Settings {
   largeText: boolean;
   timeZone: string;
   arbitrationTime: string;   // HH:MM
-  notify: { reminders: boolean; due: boolean; arbitration: boolean; reviews: boolean; goals: boolean; renewals: boolean };
+  notify: { reminders: boolean; due: boolean; arbitration: boolean; reviews: boolean; goals: boolean; renewals: boolean; projects?: boolean };
   resourceCategories: string[];  // catégories de ressources, modifiables
   rates: CurrencyRate[];         // taux de conversion saisis (jamais en temps réel)
   reviewLimit: number;       // nombre maximal de fiches par session (reprise réaliste en cas de retard)
@@ -171,6 +171,8 @@ export interface Settings {
   darkTheme?: ThemeKey;      // style utilisé en mode sombre
   tourSeen?: boolean;        // 3.14 : présentation (carrousel) déjà vue avec ce compte
   vaultSync?: boolean;       // 3.14 : accord pour enregistrer le Coffre dans le compte (défaut : non)
+  projectView?: ProjectLayout; // 3.18 : affichage choisi pour la page Projets
+  projectSkip?: string[];    // 3.18 : listes que l'utilisateur ne veut pas transformer en projet
   navFold?: string[];        // sections de la navigation repliées (« views », « memory », « lists »)
 }
 
@@ -186,7 +188,7 @@ export const DEFAULT_SETTINGS: Settings = {
   largeText: false,
   timeZone: 'Africa/Abidjan',
   arbitrationTime: '21:00',
-  notify: { reminders: true, due: true, arbitration: true, reviews: true, goals: true, renewals: true },
+  notify: { reminders: true, due: true, arbitration: true, reviews: true, goals: true, renewals: true, projects: true },
   resourceCategories: ['Intelligence artificielle', 'Finance', 'Trading', 'Formation', 'Productivité', 'Stockage', 'Communication', 'Développement', 'Administration'],
   rates: [],
   reviewLimit: 15,
@@ -211,6 +213,8 @@ export interface Attachment {
   resourceId?: string; // logo d'une ressource
   entryId?: string;    // image d'une page de journal
   knowledgeId?: string; // image ou pièce jointe d'un bloc de savoir
+  projectId?: string;   // fichier rangé dans un domaine de projet (3.18)
+  domainId?: string;
   name: string;
   type: string;      // type MIME
   size: number;      // octets
@@ -277,7 +281,7 @@ export interface Knowledge {
   links?: KLink[];
 }
 
-export type KLinkKind = 'list' | 'goal' | 'resource' | 'journal';
+export type KLinkKind = 'list' | 'goal' | 'resource' | 'journal' | 'project';
 export interface KLink { kind: KLinkKind; id: string }
 
 export type KBlockType = 'text' | 'heading' | 'quote' | 'list' | 'image' | 'file' | 'example' | 'question' | 'table' | 'formula' | 'code';
@@ -631,6 +635,8 @@ export interface FinMove {
   accountId: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Projet concerné (3.18) : la dépense reste dans Finances, le projet la lit. */
+  projectId?: string | null;
 }
 
 // ---------- Coffre (3.7) : documents importants, jamais synchronisés ----------
@@ -651,3 +657,55 @@ export interface VaultDoc {
   updatedAt: string;
 }
 export interface VaultFile { id: string; docId: string; name: string; type: string; size: number; blob: Blob; createdAt: string }
+
+// ---------- Projets (3.18) ----------
+export type ProjectLayout = 'cards' | 'board' | 'table' | 'timeline';
+export type ProjectStatus = 'idea' | 'prep' | 'active' | 'paused' | 'done';
+
+/** Lien vers un document hébergé ailleurs (Drive, Canva…). */
+export interface ProjectLink { id: string; title: string; url: string }
+
+/** Domaine d'un projet : stratégie, identité visuelle, modèles… Les fichiers déposés sont dans `files` (projectId, domainId). */
+export interface ProjectDomain { id: string; label: string; hidden: boolean; state: 'todo' | 'doing' | 'done'; note: string; links: ProjectLink[] }
+
+/** Ressource utilisée. `share` : part du coût en % ; null = parts égales entre les projets en cours qui l'utilisent. */
+export interface ProjectResource { id: string; share: number | null }
+
+/** Rôle d'une personne du carnet dans ce projet. */
+export interface ProjectPerson { personId: string; role: string; expects: string; followUp: string | null }
+
+/**
+ * Projet : il ne copie rien, il garde seulement les identifiants des éléments des autres modules.
+ * L'objectif servi est celui de sa liste de tâches ; les savoirs sont reliés depuis leur fiche (KLink « project ») ;
+ * les dépenses et revenus portent `projectId`.
+ */
+export interface Project {
+  id: string;
+  title: string;
+  icon: string;
+  tone: string;                 // clé de couleur (byk-tone--…)
+  status: ProjectStatus;
+  archived: boolean;
+  purpose: string;              // but
+  outcome: string;              // résultat attendu
+  risks: string;
+  start: string | null;
+  deadline: string | null;
+  listId: string | null;        // sa liste de tâches
+  nextTaskId: string | null;    // prochaine action choisie (sinon proposée)
+  resources: ProjectResource[];
+  people: ProjectPerson[];
+  domains: ProjectDomain[];
+  budget: { currency: string; amount: number }[]; // prévu, par devise
+  journalIds: string[];
+  habitIds: string[];
+  vaultIds: string[];
+  reviewedAt: string | null;    // jour de la dernière revue
+  doneAt: string | null;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Carnet commun : une personne peut participer à plusieurs projets. */
+export interface Person { id: string; name: string; contact: string; note: string; createdAt: string; updatedAt: string }

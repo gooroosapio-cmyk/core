@@ -16,6 +16,7 @@ import {
 import { isLive, myDayEntries, sortTasks } from '../domain/views';
 import { shrinkImage } from '../ui/GoalImages';
 import { AutoField, Dialog, EmptyState, Icon, IconButton, Menu, toast, type MenuItem } from '../ui/primitives';
+import { ProjectRefs } from '../ui/ProjectParts';
 import { ResourceDialog } from '../ui/ResourceDialog';
 import { EvalDialog, LinkTaskDialog, RenewDialog, ResourceLogo, Stars } from '../ui/ResourceParts';
 import { TaskRow } from '../ui/TaskRow';
@@ -266,6 +267,8 @@ function ResourceSheet({ r }: { r: Resource }) {
             </select>
           )}
         </section>
+
+        <ProjectRefs kind="resource" id={r.id} title="Projets qui l’utilisent" hint="Aucun projet ne l’utilise pour l’instant." />
 
         <details className="byk-sheet byk-details">
           <summary className="byk-hand byk-sheet__title">Prompts pour cet outil</summary>

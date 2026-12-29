@@ -20,6 +20,9 @@ import { useHabits, useTrackLogs } from '../data/tracker';
 import { globalStreak, logMap, trackItems } from '../domain/tracker';
 import { useDebtors, useFinAccounts, useFinBalances, useFinItems } from '../data/finance';
 import { wealthAt } from '../domain/finance';
+import { useProjects } from '../data/projects';
+import { isLiveProject, isWorked, projectProgress, sortProjects } from '../domain/projects';
+import { Progress, ProjectIcon } from '../ui/ProjectParts';
 import { expiring, useVault } from '../data/vault';
 
 const pct = (n: number) => `${Math.round(n)} %`;
@@ -42,6 +45,7 @@ export function DashboardView() {
   const measures = useMeasures();
   const knowledge = useKnowledge();
   const resources = useResources();
+  const projects = useProjects();
   const habits = useHabits(), trackLogs = useTrackLogs();
   const finAccounts = useFinAccounts(), finBalances = useFinBalances(), finItems = useFinItems(), debtors = useDebtors();
   const vault = useVault();
@@ -95,11 +99,12 @@ export function DashboardView() {
     const events: Ev[] = [
       ...open.filter((t) => t.dueDate && t.dueDate <= week).map((t) => ({ date: t.dueDate!, label: t.title, icon: 'calendar' as IconName, late: t.dueDate! < today, go: () => nav(`${t.listId === SYSTEM_LIST_ID ? viewPath.tasks : viewPath.list(t.listId)}?t=${t.id}`) })),
       ...ongoing.filter((g) => g.deadline && g.deadline >= today && g.deadline <= week).map((g) => ({ date: g.deadline!, label: `Échéance de l'objectif « ${g.title} »`, icon: 'target' as IconName, go: () => nav(`/objectifs/${g.id}`) })),
+      ...projects.filter((p) => isLiveProject(p) && p.deadline && p.deadline <= week).map((p) => ({ date: p.deadline!, label: `Échéance du projet « ${p.title} »`, icon: 'project' as IconName, late: p.deadline! < today, go: () => nav(`/projets/${p.id}`) })),
       ...renewals.map((u) => ({ date: u.date, label: `${u.kind === 'trial-end' ? "Fin d'essai" : 'Renouvellement'} : ${u.resource.name}`, icon: 'wallet' as IconName, late: u.date < today, go: () => nav(`/ressources/${u.resource.id}`) })),
     ].sort((a, b) => a.date.localeCompare(b.date));
 
     return { open, myDay: myDay.length, myDone, overdue, soon, series, last7, prev7, byList, ongoing, goalRows, avgResult, kn, mastery, mastered, reviewDue, cost, renewals, events };
-  }, [tasks, lists, days, goals, measures, knowledge, resources, settings.timeZone, settings.rates, today, nav]);
+  }, [tasks, lists, days, goals, measures, knowledge, resources, projects, settings.timeZone, settings.rates, today, nav]);
 
   const money = (() => {
     const c = d.cost;
@@ -182,6 +187,14 @@ export function DashboardView() {
           <Card title="Objectifs" brush="lavande" hint="résultat mesuré et actions terminées">
             {d.goalRows.length ? <GoalBars rows={d.goalRows} onOpen={(id) => nav(`/objectifs/${id}`)} /> : <Empty>Aucun objectif en cours.</Empty>}
           </Card>
+
+          {projects.some(isWorked) && (
+            <Card title="Projets" brush="lin" hint="tâches terminées">
+              <ul className="byk-plain byk-pjdash">{sortProjects(projects.filter(isWorked)).slice(0, 6).map((p) => (
+                <li key={p.id}><button type="button" onClick={() => nav(`/projets/${p.id}`)}><ProjectIcon p={p} size={32} /><span><strong>{p.title}</strong><Progress p={projectProgress(p, tasks, today)} label={`Avancement de ${p.title}`} /></span></button></li>
+              ))}</ul>
+            </Card>
+          )}
 
           <Card title="Charge par liste" brush="lin" hint="tâches à faire">
             {d.byList.length ? <HBars rows={d.byList.slice(0, 6)} unit="tâche" onOpen={(id) => nav(id === SYSTEM_LIST_ID ? viewPath.tasks : viewPath.list(id))} rest={d.byList.length - 6} /> : <Empty>Toutes les listes sont à jour.</Empty>}

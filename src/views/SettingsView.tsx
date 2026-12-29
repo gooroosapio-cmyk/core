@@ -66,13 +66,14 @@ function StylePick({ title, keys, value, onPick }: { title: string; keys: ThemeK
 const TONE_MODES: { key: ToneMode; label: string }[] = [{ key: 'auto', label: 'Selon le thème' }, { key: 'soft', label: 'Douces' }, { key: 'vivid', label: 'Vives' }];
 const TONE_DOTS = ['lavande', 'sauge', 'lin', 'ciel', 'rose', 'graphite'];
 
-type NotifKey = 'reminders' | 'due' | 'arbitration' | 'reviews' | 'goals' | 'renewals';
-const NOTIFS: [NotifKey, 'bell' | 'calendar' | 'decision' | 'brain' | 'target' | 'repeat', string, string][] = [
+type NotifKey = 'reminders' | 'due' | 'arbitration' | 'reviews' | 'goals' | 'renewals' | 'projects';
+const NOTIFS: [NotifKey, 'bell' | 'calendar' | 'decision' | 'brain' | 'target' | 'repeat' | 'project', string, string][] = [
   ['reminders', 'bell', 'Rappels', 'Ex. : Rappel à 18 h'],
   ['due', 'calendar', 'Échéances', 'Ex. : En retard de 2 jours · prévue le 13 déc.'],
   ['arbitration', 'decision', 'Arbitrage', 'Ex. : 4 tâches à décider ce soir'],
   ['reviews', 'brain', 'Révisions', 'Ex. : 3 fiches, dont 1 en retard'],
   ['goals', 'target', 'Objectifs', 'Ex. : Échéance dans 5 jours'],
+  ['projects', 'project', 'Projets', 'Ex. : 1 personne à relancer · aucune prochaine action'],
   ['renewals', 'repeat', 'Abonnements', 'Ex. : Renouvellement automatique demain · 9,99 €'],
 ];
 const ZONES: string[] = (() => { try { return (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf('timeZone'); } catch { return ['Africa/Abidjan', 'Europe/Paris', 'UTC']; } })();
@@ -236,7 +237,7 @@ export function SettingsView() {
           <div className="byk-ntilegrid">
             {NOTIFS.map(([k, icon, label, hint]) => (
               <label key={k} className={`byk-ntile ${n[k] ? 'is-on' : ''}`}>
-                <input type="checkbox" checked={n[k]} onChange={(e) => set({ notify: { ...n, [k]: e.target.checked } })} />
+                <input type="checkbox" checked={n[k] !== false} onChange={(e) => set({ notify: { ...n, [k]: e.target.checked } })} />
                 <span className="byk-ntile__ico" aria-hidden><Icon name={icon} size={18} /></span>
                 <span className="byk-ntile__txt"><strong>{label}</strong><small>{hint}</small></span>
               </label>

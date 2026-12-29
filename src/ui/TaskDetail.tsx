@@ -11,6 +11,7 @@ import { completeWithFeedback } from './TaskRow';
 import { NotesSection } from './Notes';
 import { TaskAttachments } from './TaskAttachments';
 import { TaskKnowledge } from './TaskKnowledge';
+import { ProjectLine } from './ProjectParts';
 import { TaskResources } from './TaskResources';
 import { useNavigate } from 'react-router-dom';
 import { useGoals } from '../data/useGoals';
@@ -164,6 +165,7 @@ export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; tod
           {(() => { const g = goals.find((x) => x.id === lists.find((l) => l.id === t.listId)?.goalId); return g ? (
             <p className="byk-kline"><Icon name="target" size={18} />Contribue à l'objectif <button type="button" className="byk-link" onClick={() => nav(`/objectifs/${g.id}?t=${t.id}`)}>{g.title}</button> (par sa liste)</p>
           ) : null; })()}
+          <ProjectLine listId={t.listId} />
           <Tags task={t} />
           <label className="byk-field">
             <span className="byk-field__label">Description courte</span>

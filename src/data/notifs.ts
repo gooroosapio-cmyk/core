@@ -19,6 +19,7 @@ async function cleaned(state: NotifState, keep: Patch): Promise<NotifState> {
     let ok = key in keep;
     if (!ok && kind === 'task') { const t = await db.tasks.get(id); ok = !!t && isOpen(t); }
     else if (!ok && kind === 'goal') { const g = await db.goals.get(id); ok = !!g && isOngoing(g); }
+    else if (!ok && kind === 'project') { const p = await db.projects.get(id); ok = !!p && !p.archived && p.status !== 'done'; }
     else if (!ok && kind === 'res') { const r = await db.resources.get(id); ok = !!r && !r.archived && r.sub?.nextRenewal === date; }
     else if (!ok) ok = id >= old;
     if (ok) out[key] = e;
@@ -27,7 +28,7 @@ async function cleaned(state: NotifState, keep: Patch): Promise<NotifState> {
 }
 
 /** Écrit l'état de quelques notifications (`null` l'efface) et rend les valeurs précédentes, pour « Annuler ». */
-export const patchNotifs = (patch: Patch): Promise<Patch> => saving(() => db.transaction('rw', [db.settings, db.tasks, db.goals, db.resources], async () => {
+export const patchNotifs = (patch: Patch): Promise<Patch> => saving(() => db.transaction('rw', [db.settings, db.tasks, db.goals, db.resources, db.projects], async () => {
   const s = await getSettings();
   const before: Patch = {}, next: NotifState = { ...s.notifState };
   for (const [k, e] of Object.entries(patch)) { before[k] = next[k] ?? null; if (e) next[k] = e; else delete next[k]; }

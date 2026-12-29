@@ -11,6 +11,8 @@ import { ContextMenuLayer } from './ui/ContextMenu';
 import { Icon, IconButton, Menu, Toasts, type IconName } from './ui/primitives';
 import { TaskDetail } from './ui/TaskDetail';
 import { useOpenTask, viewPath } from './ui/nav';
+import { usePeople, useProjects } from './data/projects';
+import { isLiveProject, projectAttention } from './domain/projects';
 import { useResources } from './data/useResources';
 import { upcomingRenewals } from './domain/resources';
 import { BellButton } from './ui/BellButton';
@@ -50,6 +52,8 @@ const VisionView = lazy(() => import('./views/VisionView').then((m) => ({ defaul
 const EvolutionsView = lazy(() => import('./views/EvolutionsView').then((m) => ({ default: m.EvolutionsView })));
 const ProfileView = lazy(() => import('./views/ProfileView').then((m) => ({ default: m.ProfileView })));
 const FinanceView = lazy(() => import('./views/FinanceView').then((m) => ({ default: m.FinanceView })));
+const ProjectsView = lazy(() => import('./views/ProjectsView').then((m) => ({ default: m.ProjectsView })));
+const ProjectView = lazy(() => import('./views/ProjectView').then((m) => ({ default: m.ProjectView })));
 const VaultView = lazy(() => import('./views/VaultView').then((m) => ({ default: m.VaultView })));
 const ReportView = lazy(() => import('./views/ReportView').then((m) => ({ default: m.ReportView })));
 const NotificationsView = lazy(() => import('./views/NotificationsView').then((m) => ({ default: m.NotificationsView })));
@@ -64,6 +68,8 @@ const PAGES = [
   () => import('./views/KnowledgeView'),
   () => import('./views/QuestionView'),
   () => import('./views/ReviewView'),
+  () => import('./views/ProjectsView'),
+  () => import('./views/ProjectView'),
   () => import('./views/GoalsView'),
   () => import('./views/GoalView'),
   () => import('./views/ResourcesView'),
@@ -103,7 +109,7 @@ function useLayout(): Layout {
 }
 
 /** Couleur de la page : la même que sa tuile dans la navigation. */
-const SECTION: [RegExp, string][] = [[/^\/objectifs/, 'lavande'], [/^\/ressources/, 'lin'], [/^\/(coffre|corbeille)/, 'graphite'], [/^\/(savoirs|reviser)/, 'sauge'], [/^\/tracker/, 'ciel'], [/^\/journaux/, 'rose'],
+const SECTION: [RegExp, string][] = [[/^\/objectifs/, 'lavande'], [/^\/ressources/, 'lin'], [/^\/coffre/, 'lin'], [/^\/(projets|corbeille)/, 'graphite'], [/^\/(savoirs|reviser)/, 'sauge'], [/^\/tracker/, 'ciel'], [/^\/journaux/, 'rose'],
   [/^\/important/, 'rose'], [/^\/planifie/, 'ciel'], [/^\/en-retard/, 'late'], [/^\/(recurrentes|terminees)/, 'sauge'], [/^\/toutes/, 'lavande'], [/^\/$/, 'lin']];
 const sectionOf = (path: string) => SECTION.find(([re]) => re.test(path))?.[1];
 
@@ -230,6 +236,8 @@ export function App() {
             <Route path="/parametres" element={<SettingsView />} />
             <Route path="/notifications" element={<NotificationsView />} />
             <Route path="/premium" element={<PremiumView />} />
+            <Route path="/projets" element={<ProjectsView />} />
+            <Route path="/projets/:id" element={<ProjectView />} />
             <Route path="/coffre" element={<VaultView />} />
             <Route path="/rapport" element={<ReportView />} />
             <Route path="*" element={<MyDay />} />
@@ -351,6 +359,9 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const goalsCount = useGoals().filter((g) => g.state === 'active' || g.state === 'paused').length;
   const knowledgeCount = knowledge.filter((k) => !k.archived).length;
   const resources = useResources();
+  const projects = useProjects(), people = usePeople();
+  const liveProjects = projects.filter(isLiveProject);
+  const projectAlerts = liveProjects.filter((p) => projectAttention(p, tasks, people, [], today).some((a) => a.severe)).length;
   const resCount = resources.filter((r) => !r.archived).length;
   const renewSoon = upcomingRenewals(resources, today, 7).filter((u) => u.kind !== 'end').length;
   const habits = useHabits();
@@ -392,7 +403,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const MEMORY: { to: string; label: string; icon: IconName; tone: string; badge?: number; title: string; match?: string[] }[] = [
     { to: '/objectifs', label: 'Objectifs', icon: 'target', tone: 'lavande', title: goalsCount ? `Objectifs · ${goalsCount} en cours` : 'Objectifs' },
     { to: '/ressources', label: 'Ressources', icon: 'wallet', tone: 'lin', badge: renewSoon, title: renewSoon ? `Ressources · ${renewSoon} renouvellement(s) dans les 7 jours` : resCount ? `Ressources · ${resCount}` : 'Ressources' },
-    { to: '/coffre', label: 'Coffre', icon: 'vault', tone: 'graphite', title: 'Coffre : pièces d’identité, papiers, factures' },
+    { to: '/projets', label: 'Projets', icon: 'project', tone: 'graphite', badge: projectAlerts, title: `Projets${liveProjects.length ? ` · ${liveProjects.length} actif${liveProjects.length > 1 ? 's' : ''}${projectAlerts ? `, ${projectAlerts} à surveiller` : ''}` : ''}` },
     { to: '/savoirs', label: 'Savoirs', icon: 'savoirs', tone: 'sauge', badge: reviewDue, title: knowledgeCount ? `${knowledgeCount} fiche(s), ${reviewDue} révision(s) due(s)` : 'Savoirs' },
     { to: '/tracker', label: 'Habitudes', icon: 'tracker', tone: 'ciel', badge: trackPending, title: `${trackPending} habitude(s) à pointer aujourd'hui` },
     { to: '/journaux', label: 'Journaux', icon: 'journal', tone: 'rose', title: 'Journaux' },

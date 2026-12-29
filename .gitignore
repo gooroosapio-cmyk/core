@@ -11,3 +11,6 @@ test-results
 playwright-report
 .vercel
 *.tsbuildinfo
+
+# Skill volumineux (122 Mo) : réinstallable avec « npx skills add Leonxlnx/taste-skill »
+.claude/skills/design-taste-frontend/

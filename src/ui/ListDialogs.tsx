@@ -3,10 +3,12 @@ import { useNavigate, type NavigateFunction } from 'react-router-dom';
 import * as A from '../data/actions';
 import { useGroups, useTasks } from '../data/hooks';
 import type { ListGroup, TaskList } from '../data/types';
-import { Dialog, toast, type MenuItem } from './primitives';
+import { Dialog, Icon, toast, type MenuItem } from './primitives';
 import { viewPath } from './nav';
 import { useGoals } from '../data/useGoals';
 import { setListGoal } from '../data/goals';
+import { db } from '../data/db';
+import { projectFromList, useProjects } from '../data/projects';
 
 export type ListDialog = null
   | { kind: 'edit-list'; list: TaskList }
@@ -21,6 +23,13 @@ export const COLOR_LABEL: Record<string, string> = { '': 'Aucune', lavande: 'Lav
 export function listMenu(l: TaskList, setDialog: (d: ListDialog) => void, nav: NavigateFunction): MenuItem[] {
   return [
     { label: 'Renommer et personnaliser…', icon: 'edit', onSelect: () => setDialog({ kind: 'edit-list', list: l }) },
+    { label: 'Transformer en projet', icon: 'project', onSelect: async () => {
+      try {
+        const known = (await db.projects.toArray()).find((p) => p.listId === l.id);
+        const p = known ?? await projectFromList(l.id);
+        toast(known ? 'Cette liste est déjà celle d’un projet.' : `Projet « ${p.title} » créé. Les tâches restent dans leur liste.`); nav(`/projets/${p.id}`);
+      } catch (e) { toast((e as Error).message); }
+    } },
     { label: 'Dupliquer la liste', icon: 'copy', onSelect: async () => { const c = await A.duplicateList(l.id); if (c) { toast('Liste dupliquée : les tâches à faire ont été copiées (nouvelles tâches).'); nav(viewPath.list(c.id)); } } },
     { label: l.archived ? 'Désarchiver' : 'Archiver', icon: 'archive', onSelect: () => { void A.updateList(l.id, { archived: !l.archived }); toast(l.archived ? 'Liste restaurée.' : 'Liste archivée. Ses tâches restent consultables.'); } },
     { label: 'Supprimer la liste…', icon: 'trash', danger: true, onSelect: () => setDialog({ kind: 'delete-list', list: l }) },
@@ -108,6 +117,7 @@ function EditList({ list, groupId, onClose, onCreated }: { list?: TaskList; grou
 
 function DeleteList({ list, onClose }: { list: TaskList; onClose: () => void }) {
   const count = useTasks().filter((t) => t.listId === list.id && !t.deletedAt).length;
+  const project = useProjects().find((p) => p.listId === list.id);
   const nav = useNavigate();
   return (
     <Dialog title="Supprimer la liste" onClose={onClose} footer={<>
@@ -116,6 +126,7 @@ function DeleteList({ list, onClose }: { list: TaskList; onClose: () => void }) 
     </>}>
       <p>La liste « {list.title} » sera supprimée.</p>
       <p>{count ? <>Ses <strong>{count} tâche{count > 1 ? 's' : ''}</strong> iront dans la corbeille : tu pourras les restaurer (elles rejoindront la liste Tâches).</> : 'Elle ne contient aucune tâche.'}</p>
+      {project && <p className="byk-hint--warn"><Icon name="warning" size={18} />C'est la liste du projet « {project.title} » : le projet reste, mais sans tâches.</p>}
       <p className="byk-hint">Pour la mettre de côté sans rien supprimer, préfère « Archiver ».</p>
     </Dialog>
   );

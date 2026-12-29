@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { useTestDb, type BykDB } from '../src/data/db';
 import { bindAccount, objectIdOf, resetCursor, stable, syncData, syncFiles, syncOnce, takeRemote, toData, type SyncOptions } from '../src/sync/engine';
 import type { PushOp, PushResult, Remote, RemoteRow } from '../src/sync/types';
+import * as P from '../src/data/projects';
 import type { Task } from '../src/data/types';
 
 (globalThis as Record<string, unknown>).__APP_VERSION__ = 'test';
@@ -283,6 +284,26 @@ describe('Synchronisation (lot C)', () => {
     await d.sync(1);
     const got = await d.on(1, (db) => db.files.get(f));
     expect(got?.name).toBe('photo.png'); expect(got?.blob).toBeTruthy();
+  });
+
+  it('3.18 projets : projet, personne et fichier d’un domaine arrivent sur l’autre appareil', async () => {
+    const d = await devices();
+    const p = await d.on(0, async () => {
+      const x = await P.createProject({ title: 'Formation' });
+      const w = await P.createPerson({ name: 'Awa' });
+      await P.setRole(x.id, { personId: w.id, role: 'associée', expects: '', followUp: null });
+      await P.addDomainFile(x.id, 'identity', new File(['logo'], 'logo.txt', { type: 'text/plain' }));
+      return x;
+    });
+    await d.on(0, async () => { const r = d.server.remote('u1'); await syncOnce(r, opts); await syncFiles(r, opts); });
+    await d.on(1, async () => { const r = d.server.remote('u1'); await syncOnce(r, opts); await syncFiles(r, opts); });
+    const got = await d.on(1, async (db) => ({ p: await db.projects.get(p.id), who: await db.people.toArray(), list: await db.lists.get(p.listId!), files: await db.files.where('projectId').equals(p.id).toArray() }));
+    expect(got.p).toMatchObject({ title: 'Formation', people: [{ role: 'associée' }] });
+    expect(got.p!.domains).toHaveLength(6);
+    expect(got.who[0].name).toBe('Awa');
+    expect(got.list!.title).toBe('Formation');
+    expect(got.files[0]).toMatchObject({ domainId: 'identity', name: 'logo.txt' });
+    expect([...new Set([...d.server.rows.values()].map((r) => r.type))]).toEqual(expect.arrayContaining(['b3_projects', 'b3_people']));
   });
 
   it('autre compte sur le même appareil : on repart de zéro côté synchronisation, sans effacer les données', async () => {

@@ -1,11 +1,12 @@
-import type { DayEntry, Goal, GoalMeasure, Knowledge, NotifEntry, Resource, Settings, Task } from '../data/types';
+import type { DayEntry, Goal, GoalMeasure, Knowledge, NotifEntry, Person, Project, Resource, Settings, Task } from '../data/types';
 import { addDays, dayOf, daysBetween, timeOf, zonedToUtc } from './dates';
 import { daysLeft, isOngoing, resultProgress } from './goals';
+import { projectAttention, followUpsDue, isLiveProject } from './projects';
 import { fmtMoney, upcomingRenewals } from './resources';
 import { dueState } from './review';
 import { arbitrationDue, isOpen } from './views';
 
-export type NotifKind = 'task' | 'arbitration' | 'review' | 'goal' | 'renewal';
+export type NotifKind = 'task' | 'arbitration' | 'review' | 'goal' | 'renewal' | 'project';
 /** En retard (ou à traiter tout de suite), aujourd'hui, dans les prochains jours. */
 export type NotifLevel = 'urgent' | 'today' | 'soon';
 export type NotifAction = 'done' | 'postpone' | 'open' | 'review' | 'validate' | 'arbitrate';
@@ -33,7 +34,7 @@ export interface Notif {
   /** Rappel arrivé à son heure (notifications de l'appareil). */
   reminderAt?: string;
   dueToday?: boolean;
-  taskId?: string; goalId?: string; resourceId?: string; date?: string;
+  taskId?: string; goalId?: string; resourceId?: string; projectId?: string; date?: string;
 }
 
 // ---------- Textes ----------
@@ -72,6 +73,7 @@ export const taskVersion = (t: Pick<Task, 'dueDate' | 'reminderAt'>, now: Date) 
 export function computeNotifications(
   tasks: Task[], dayEntries: DayEntry[], closedDates: Set<string>, settings: Settings,
   now: Date, today: string, nowTime: string, knowledge: Knowledge[] = [], goals: Goal[] = [], measures: GoalMeasure[] = [], resources: Resource[] = [],
+  projects: Project[] = [], people: Person[] = [],
 ): Notif[] {
   const out: Notif[] = [];
   const tz = settings.timeZone, nowMs = now.getTime();
@@ -172,6 +174,21 @@ export function computeNotifications(
       const { level, step } = tier(u.days);
       out.push({ key: `res:${u.resource.id}:${u.date}`, version: step, kind: 'renewal', level, resourceId: u.resource.id, title: u.resource.name,
         summary: `${what} ${when}${price}`, actions: ['open'], at: midnight(u.date), legacySeen: old.has(`rn:${u.resource.id}:${u.date}`) });
+    }
+  }
+
+  // 3.18 : une carte par projet (échéance, relances, prochaine action manquante). Ses tâches en retard ont déjà leur propre carte.
+  if (settings.notify.projects !== false) {
+    for (const p of projects) {
+      if (!isLiveProject(p)) continue;
+      const marks = projectAttention(p, tasks, people, [], today, horizon).filter((a) => a.kind !== 'tasks' && a.kind !== 'budget');
+      if (!marks.length) continue;
+      const has = (k: string) => marks.some((a) => a.kind === k);
+      const level: NotifLevel = marks.some((a) => a.severe && a.kind !== 'today') ? 'urgent' : has('today') || has('follow') ? 'today' : 'soon';
+      const follow = followUpsDue(p, today).map((x) => x.followUp!).sort();
+      const step = marks.filter((a) => ['late', 'today', 'soon'].includes(a.kind)).map((a) => `${a.kind}:${p.deadline}`).join();
+      out.push({ key: `project:${p.id}`, version: `${step}|${follow.join()}${has('next') ? '|next' : ''}`, kind: 'project', level, projectId: p.id, title: p.title,
+        summary: marks.map((a, i) => (i ? lower(a.text) : a.text)).join(' · '), actions: ['open'], at: midnight(step ? p.deadline! : follow[0] ?? today), legacySeen: false });
     }
   }
 

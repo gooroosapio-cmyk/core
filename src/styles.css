@@ -2813,3 +2813,49 @@ textarea.byk-qtitle { width: 100%; min-height: 0; resize: none; overflow: hidden
 /* 3.15 : contrastes (4,5:1 au moins) */
 [data-theme='screen'] { --danger: #C81E1E; --late: #C81E1E; }
 :is([data-theme='screen'], [data-theme='clair'], [data-theme='nuit']) .byk-tile.active .byk-tile__count:not(.is-late) { color: var(--ink); }
+
+/* ---------- 3.16 : notifications ---------- */
+.byk-dot.has-late { background: var(--danger); }
+.byk-ncards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.byk-ncard-wrap { position: relative; border-radius: 16px; transition: opacity .18s var(--ease), transform .18s var(--ease); }
+.byk-ncard-wrap.is-right { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); }
+.byk-ncard-wrap.is-left { background: color-mix(in srgb, var(--star) 18%, var(--paper)); }
+.byk-ncard-wrap.is-leaving { opacity: 0; pointer-events: none; }
+.byk-ncard-wrap.is-leaving.is-right { transform: translateX(40px); }
+.byk-ncard-wrap.is-leaving.is-left { transform: translateX(-40px); }
+.byk-ncard-wrap.is-leaving.is-done { transform: scale(.97); }
+.byk-ncard__hint { position: absolute; inset: 0; display: flex; align-items: center; gap: 8px; padding: 0 18px; color: var(--ink); font-weight: 600; font-size: 14px; }
+.is-left > .byk-ncard__hint { flex-direction: row-reverse; }
+.byk-ncard {
+  --lv: var(--accent); position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: start; column-gap: 4px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 6px 6px 10px; touch-action: pan-y;
+  box-shadow: 0 8px 20px -16px color-mix(in srgb, var(--ink) 60%, transparent); transition: transform .18s var(--ease);
+}
+.byk-ncard.is-urgent { --lv: var(--danger); }
+.byk-ncard.is-soon { --lv: var(--star); }
+.byk-ncard__main { display: flex; gap: 12px; align-items: flex-start; min-height: 48px; min-width: 0; padding: 8px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.byk-ncard__ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--lv); background: color-mix(in srgb, var(--lv) 14%, var(--paper)); }
+.byk-ncard__txt { display: grid; gap: 2px; min-width: 0; }
+.byk-ncard__meta { font-size: 12px; line-height: 16px; color: var(--muted); }
+.byk-ncard__title { font-weight: 600; font-size: 16px; line-height: 22px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.byk-ncard__sum { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.byk-ncard__more { grid-column: 2; grid-row: 1; width: 48px; height: 48px; }
+.byk-ncard__act { grid-column: 1 / -1; grid-row: 2; justify-self: start; min-height: 48px; margin: 2px 0 0 60px; }
+.byk-notifall { min-height: 48px; margin-left: auto; }
+.byk-section__title + .byk-ncards { margin-top: 10px; }
+.byk-notifseen { margin-top: 20px; }
+.byk-notifseen > summary { display: flex; align-items: center; gap: 6px; min-height: 48px; cursor: pointer; list-style: none; font-weight: 600; color: var(--muted); }
+.byk-notifseen > summary::-webkit-details-marker { display: none; }
+.byk-notifseen[open] > summary .byk-icon { transform: rotate(90deg); }
+.byk-notiffoot { margin: 24px 0 8px; font-size: 13px; line-height: 20px; color: var(--muted); }
+.byk-notiffoot a { color: var(--accent-ink); text-decoration: underline; }
+.byk-notiftimes { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 12px 0; }
+.byk-peek { position: fixed; z-index: 45; top: 60px; left: 8px; right: 8px; max-height: calc(100dvh - 76px); overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; border: 1px solid var(--line-strong); border-radius: 20px; background: var(--bg); box-shadow: 0 24px 60px -20px rgb(0 0 0 / .5); outline: none; }
+.byk-peek__head { margin: 0; font-weight: 600; }
+.byk-peek__all { min-height: 48px; justify-content: center; }
+@media (min-width: 700px) {
+  .byk-page .byk-ncard { grid-template-columns: minmax(0, 1fr) auto 48px; align-items: center; padding: 8px; }
+  .byk-page .byk-ncard__act { grid-column: 2; grid-row: 1; margin: 0; }
+  .byk-page .byk-ncard__more { grid-column: 3; }
+}
+@media (prefers-reduced-motion: reduce) { .byk-ncard, .byk-ncard-wrap { transition: none; } }

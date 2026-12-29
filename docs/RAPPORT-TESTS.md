@@ -1,5 +1,10 @@
 # Rapport de tests — v3.13.2 (version pilote)
 
+## v3.16.0
+
+- Tests unitaires : 170/170. Tests en navigateur (serveur simulé) : 299/299, dont la page Notifications à 288, 412 et 832 px et l'audit axe.
+- Notifications de l'appareil : autorisation et affichage du système simulés ; l'affichage réel et ses boutons restent à vérifier sur le téléphone.
+
 ## v3.15.0
 
 - Tests unitaires : 154/154. Tests en navigateur (serveur simulé) : 281/281. Contrastes vérifiés aussi sur Écran clair et Nuit lavande (10 pages chacun).

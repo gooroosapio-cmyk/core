@@ -1,5 +1,14 @@
 # Fonctionnalités, limites et suite
 
+## v3.16.0 — Notifications refondues (29 décembre 2026)
+
+- **Une carte par chose à faire** : retard, échéance et rappel d'une même tâche sont réunis, avec une phrase claire (« En retard de 16 jours · prévue le 13 déc. »).
+- **Page** : résumé, puis En retard, Aujourd'hui, Bientôt et « Déjà vu » (repliée). Action principale sur la carte, reports et autres actions dans « … ». Glisser à droite : vu ; à gauche : plus tard (demain 8 h). « Annuler » à chaque fois.
+- **« Vu » tient** : une notification vue ne revient que si l'échéance ou le rappel change, à l'heure du rappel, ou à un nouveau palier d'objectif ou d'abonnement (`notifState`, synchronisé clé par clé). Les anciens identifiants lus sont repris.
+- **Cloche** : compte les cartes affichées dans En retard et Aujourd'hui ; rouge s'il y a un retard. Appui long en écran compact : aperçu.
+- **Appareil** (application ouverte) : rappels, échéances du jour et révisions le matin (un seul résumé au-delà de trois échéances), arbitrage ; boutons « Terminer », « Plus tard », « Réviser » ; heures calmes.
+- **Paramètres** : exemple sous chaque type, heure du matin, heures calmes, « Bientôt » à 3 ou 7 jours, notification d'essai.
+
 ## v3.15.0 — Couleur, lecture directe et vitesse (30 décembre 2026)
 
 - **Thèmes** Écran clair, Lavande claire et Nuit lavande : chaque page prend la couleur de sa tuile dans la navigation ; tuiles, icônes et domaines des Savoirs plus colorés.

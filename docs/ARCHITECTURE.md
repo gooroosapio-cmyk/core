@@ -15,7 +15,7 @@ src/
              goals.ts (objectifs, listes associées, mesures), useGoals.ts,
              resources.ts (ressources, abonnements, renouvellements, catégories, taux), useResources.ts
   domain/    dates.ts (fuseau, périodes), recurrence.ts, views.ts (filtres, tri,
-             suggestions, arbitrage, recherche), notifications.ts, review.ts (cycle
+             suggestions, arbitrage, recherche), notifications.ts (cartes, textes, vu / plus tard, envois à l'appareil), review.ts (cycle
              J+1/3/7/14/30), atlas.ts (domaines, filtres), markdown.ts, goals.ts (complétude
              SMART, deux progressions, formats), resources.ts (normalisation des coûts, devises,
              renouvellements, garde-fou secrets) — logique pure, testée

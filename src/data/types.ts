@@ -138,6 +138,9 @@ export interface ViewPref { sort: SortKey; showCompleted: boolean; extras?: bool
 
 export type ThemeKey = 'auto' | 'clair' | 'nuit' | 'screen' | 'beige' | 'white' | 'ivory' | 'sage' | 'lavender' | 'graphite' | 'midnight' | 'forest';
 
+/** Une notification vue ne revient que si sa version change ; « plus tard » la masque jusqu'à l'instant donné. */
+export interface NotifEntry { seen?: string; snoozedUntil?: string; snoozedVersion?: string }
+
 export interface Settings {
   id: 'main';
   theme: ThemeKey;
@@ -152,7 +155,11 @@ export interface Settings {
   deviceNotifications: boolean;
   viewPrefs: Record<string, ViewPref>;
   firstName?: string;        // prénom affiché dans la salutation (sinon celui du compte Google)
-  seenNotifications: string[];
+  seenNotifications: string[]; // avant 3.16 : identifiants lus, seulement relus (voir notifState)
+  notifState: Record<string, NotifEntry>; // 3.16 : vu ou « plus tard », par clé de notification
+  morningTime: string;       // heure du résumé du matin sur l'appareil (HH:MM)
+  quietHours: { on: boolean; from: string; to: string }; // aucune notification de l'appareil pendant ces heures
+  soonDays: 3 | 7;           // section « Bientôt » : nombre de jours avant
   visionHidden?: string[];   // images d'objectifs retirées du vision board
   persoCurrency?: string;    // devise des dépenses et revenus (défaut XOF)
   cardArt?: boolean;         // décor paysage discret au bas des cartes (défaut : oui)
@@ -186,6 +193,10 @@ export const DEFAULT_SETTINGS: Settings = {
   deviceNotifications: false,
   viewPrefs: {},
   seenNotifications: [],
+  notifState: {},
+  morningTime: '08:00',
+  quietHours: { on: true, from: '22:00', to: '07:00' },
+  soonDays: 7,
 };
 
 export const SYSTEM_LIST_ID = 'tasks';

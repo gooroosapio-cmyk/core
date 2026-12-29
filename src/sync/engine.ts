@@ -30,7 +30,7 @@ export const VAULT_TABLES: SyncTable[] = ['vault', 'vaultFiles'];
 const BLOB_TABLES: SyncTable[] = ['files', 'vaultFiles'];
 /** Réglages enregistrés dans le compte (3.14 : apparence, affichage et notifications lues compris). Restent propres à l'appareil : l'autorisation de notifier et le plein écran, qui dépendent du navigateur. */
 export const SHARED_SETTINGS = ['timeZone', 'arbitrationTime', 'resourceCategories', 'rates', 'reviewLimit', 'visionHidden', 'persoCurrency', 'firstName',
-  'theme', 'lightTheme', 'darkTheme', 'colorMode', 'accent', 'tones', 'texture', 'largeText', 'cardArt', 'notify', 'viewPrefs', 'navFold', 'seenNotifications', 'tourSeen', 'vaultSync'] as const;
+  'theme', 'lightTheme', 'darkTheme', 'colorMode', 'accent', 'tones', 'texture', 'largeText', 'cardArt', 'notify', 'viewPrefs', 'navFold', 'seenNotifications', 'notifState', 'morningTime', 'quietHours', 'soonDays', 'tourSeen', 'vaultSync'] as const;
 
 const PK: Partial<Record<SyncTable, string>> = { arbitrations: 'date' };
 export const pkOf = (t: SyncTable) => PK[t] ?? 'id';
@@ -177,6 +177,13 @@ async function applyRemote(remote: Remote, row: RemoteRow, o: SyncOptions): Prom
     if (t === 'settings' && changedHere && changedThere && !eq(mine, theirs)) {
       // Réglages : pas d'alerte de conflit. Première mise en commun d'un réglage : la version du compte ; ensuite, le dernier choix fait ici.
       if (key === 'seenNotifications') merged[key] = [...new Set([...(theirs as string[] ?? []), ...(mine as string[] ?? [])])].slice(-500);
+      else if (key === 'notifState') {
+        // Clé par clé : une notification vue sur un appareil et une autre reportée ailleurs sont toutes deux conservées.
+        const b = (base ?? {}) as Record<string, unknown>, m = (mine ?? {}) as Record<string, unknown>, r = (theirs ?? {}) as Record<string, unknown>;
+        const st: Record<string, unknown> = {};
+        for (const k of new Set([...Object.keys(m), ...Object.keys(r)])) { const v = eq(m[k], b[k]) ? r[k] : m[k]; if (v !== undefined) st[k] = v; }
+        merged[key] = st;
+      }
       else merged[key] = base === undefined && theirs != null ? theirs : mine;
     } else if (changedHere) {
       if (changedThere && !eq(mine, theirs)) clash[key] = { local: mine, remote: theirs };

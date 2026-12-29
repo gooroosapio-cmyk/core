@@ -1437,6 +1437,98 @@ try {
   check('288 px : pied du menu sans chevauchement, un seul lien actif', foot.cut === 0 && foot.on === 1, JSON.stringify(foot));
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1280, height: 800 });
+  // --- 3.16 : notifications ---
+  const nDay = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const nSeed = (rows) => page.evaluate(async ({ rows, uid }) => {
+    const db = await new Promise((ok, ko) => { const r = indexedDB.open(`byakugan-v2-${uid}`); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+    await new Promise((ok, ko) => { const tx = db.transaction('tasks', 'readwrite'); for (const r of rows) tx.objectStore('tasks').put(r); tx.oncomplete = ok; tx.onerror = () => ko(tx.error); });
+    db.close();
+  }, { rows, uid: E2E_UID });
+  const nTask = (n, p) => ({ id: `16000000-0000-4000-8000-00000000000${n}`, listId: 'tasks', description: '', status: 'todo', important: true, dueDate: null, reminderAt: null, reminderSeenAt: null, recurrence: null, seriesId: null, steps: [], tags: [], expected: '', result: '', order: n, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), completedAt: null, postpones: [], deletedAt: null, ...p });
+  await page.setViewportSize({ width: 412, height: 960 });
+  await page.goto(`${BASE}/notifications`); await page.locator('.byk-notiffoot').waitFor();
+  await nSeed([
+    nTask(1, { title: 'Maîtriser la paire XAUUSD', dueDate: nDay(-16), reminderAt: `${nDay(-16)}T18:00:00.000Z` }),
+    nTask(2, { title: 'Envoyer le dossier de candidature complet avec toutes les pièces demandées par le service', dueDate: nDay(-1) }),
+    nTask(3, { title: 'Appeler la banque', dueDate: nDay(0) }),
+    nTask(4, { title: 'Préparer la réunion', dueDate: nDay(0) }),
+  ]);
+  await page.reload();
+  const nCard = (t) => page.locator('.byk-ncard-wrap', { hasText: t });
+  await nCard('XAUUSD').waitFor();
+  check('Notifications : une carte par tâche, phrase claire', (await nCard('XAUUSD').count()) === 1 && /^En retard de 16 jours · prévue le \d+/.test(await nCard('XAUUSD').locator('.byk-ncard__sum').textContent()));
+  const nFresh = () => page.locator('.byk-section[aria-labelledby="notif-urgent"] .byk-ncard, .byk-section[aria-labelledby="notif-today"] .byk-ncard').count();
+  const nBell = async () => Number(/\((\d+) à voir/.exec(await page.locator('.byk-bell').getAttribute('aria-label'))?.[1] ?? 0);
+  check('Notifications : la cloche compte les cartes affichées', (await nBell()) === (await nFresh()) && (await nBell()) >= 4, `${await nBell()} / ${await nFresh()}`);
+  check('Cloche : chiffre lisible sur la pastille', await page.locator('.byk-dot').evaluate((e) => { const c = getComputedStyle(e); return c.color !== c.backgroundColor && e.textContent.length > 0; }));
+  check('Notifications : actions de 48 px', await page.evaluate(() => [...document.querySelectorAll('.byk-ncard button')].every((b) => b.getBoundingClientRect().height >= 47.5)));
+  await page.screenshot({ path: `${SHOTS}/412-notifications.png` });
+  await axe(page, 'notifications 412');
+  await page.setViewportSize({ width: 832, height: 750 }); await page.waitForTimeout(250);
+  await page.screenshot({ path: `${SHOTS}/832-notifications.png` });
+  await axe(page, 'notifications 832');
+  await page.setViewportSize({ width: 288, height: 800 }); await page.waitForTimeout(250);
+  check('Notifications : rien ne sort à 288 px', await page.evaluate(() => { const p = document.querySelector('.byk-page'); return p.scrollWidth <= p.clientWidth + 1 && [...document.querySelectorAll('.byk-ncard *')].every((e) => e.getBoundingClientRect().right <= innerWidth); }));
+  await page.setViewportSize({ width: 412, height: 960 });
+  const nUndo = () => page.locator('.byk-toast').last().getByRole('button', { name: 'Annuler' }).click();
+  await page.getByRole('button', { name: 'Terminer : Appeler la banque' }).click();
+  await nCard('Appeler la banque').waitFor({ state: 'detached' });
+  await nUndo(); await nCard('Appeler la banque').waitFor();
+  check('Notifications : Terminer retire la carte, Annuler la remet', true);
+  await page.getByRole('button', { name: 'Autres actions pour « Appeler la banque »' }).click();
+  await page.getByRole('menuitem', { name: 'Reporter à demain' }).click();
+  await nCard('Appeler la banque').waitFor({ state: 'detached' });
+  check('Notifications : Reporter à demain retire la carte', true);
+  // Glissement au doigt : à gauche = plus tard, à droite = vu
+  const nSwipe = (t, dx) => nCard(t).locator('.byk-ncard__main').evaluate((el, dx) => {
+    const r = el.getBoundingClientRect(), y = r.top + 20, x = r.left + r.width / 2;
+    const ev = (type, px) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: px, clientY: y }));
+    Element.prototype.setPointerCapture = () => {};
+    ev('pointerdown', x); for (let i = 1; i <= 6; i++) ev('pointermove', x + (dx * i) / 6);
+    return new Promise((ok) => setTimeout(() => { ev('pointerup', x + dx); ok(); }, 60));
+  }, dx);
+  await nSwipe('XAUUSD', -140);
+  await nCard('XAUUSD').waitFor({ state: 'detached' });
+  check('Notifications : glisser à gauche masque jusqu’à demain', true);
+  await nUndo(); await nCard('XAUUSD').waitFor();
+  await nSwipe('XAUUSD', 140);
+  await page.locator('.byk-notifseen').waitFor();
+  check('Notifications : glisser à droite range dans « Déjà vu », replié', (await page.locator('.byk-notifseen .byk-ncard', { hasText: 'XAUUSD' }).count()) === 1 && !(await page.locator('.byk-notifseen').evaluate((d) => d.open)));
+  // Appui long sur la cloche
+  const nb = await page.locator('.byk-bell').boundingBox();
+  await page.mouse.move(nb.x + 20, nb.y + 20); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up();
+  await page.locator('.byk-peek').waitFor();
+  check('Cloche : appui long, trois cartes au plus et « Tout voir »', (await page.locator('.byk-peek .byk-ncard').count()) <= 3 && (await page.locator('.byk-peek__all').isVisible()));
+  await axe(page, 'aperçu des notifications');
+  await page.screenshot({ path: `${SHOTS}/412-notifications-apercu.png` });
+  await page.keyboard.press('Escape');
+  // Bouton d'une notification de l'appareil
+  await page.goto(`${BASE}/notifications?notif=${encodeURIComponent('task:16000000-0000-4000-8000-000000000004')}&do=done`);
+  await page.getByText('Tâche terminée.').first().waitFor();
+  await nCard('Préparer la réunion').waitFor({ state: 'detached' });
+  check('Notification de l’appareil : « Terminer » appliqué une fois, adresse nettoyée', !/notif=/.test(page.url()));
+  // Envoi vers l'appareil : l'autorisation (toujours refusée sans écran) et l'affichage du système sont simulés
+  await page.addInitScript(() => { window.bykShown = []; Object.defineProperty(Notification, 'permission', { get: () => 'granted' }); ServiceWorkerRegistration.prototype.showNotification = async (title, o) => { window.bykShown.push({ title, body: o.body, tag: o.tag, actions: (o.actions ?? []).map((a) => a.title) }); }; });
+  await nSeed([nTask(5, { title: 'Rappel du jour', reminderAt: new Date(Date.now() - 60_000).toISOString() })]);
+  await page.evaluate(async (uid) => {
+    const db = await new Promise((ok) => { const r = indexedDB.open(`byakugan-v2-${uid}`); r.onsuccess = () => ok(r.result); });
+    await new Promise((ok) => { const tx = db.transaction('settings', 'readwrite'), st = tx.objectStore('settings'), g = st.get('main'); g.onsuccess = () => st.put({ ...g.result, deviceNotifications: true, quietHours: { on: false, from: '22:00', to: '07:00' } }); tx.oncomplete = ok; });
+    db.close();
+  }, E2E_UID);
+  await page.reload();
+  const nShown = () => page.evaluate(() => window.bykShown.filter((x) => x.title === 'Rappel du jour'));
+  await page.waitForFunction(() => window.bykShown?.some((x) => x.title === 'Rappel du jour'), null, { timeout: 8000 }).catch(() => undefined);
+  const nOne = await nShown();
+  check('Appareil : rappel envoyé, texte clair et boutons', nOne.length === 1 && /^Rappel (à l'instant|il y a \d+ min)$/.test(nOne[0].body) && nOne[0].actions.join() === 'Terminer,Plus tard' && nOne[0].tag.startsWith('task:'), JSON.stringify(nOne));
+  await page.reload(); await nCard('Rappel du jour').waitFor(); await page.waitForTimeout(800);
+  check('Appareil : jamais envoyé deux fois', (await nShown()).length === 0);
+  // Tout marquer comme lu
+  if (await page.getByRole('button', { name: 'Tout marquer comme lu' }).count()) await page.getByRole('button', { name: 'Tout marquer comme lu' }).click();
+  await page.getByText('Rien à signaler.').waitFor();
+  check('Notifications : tout lu, la cloche retombe à zéro', (await nBell()) === 0);
+  await page.reload(); await page.getByText('Rien à signaler.').waitFor();
+  check('Notifications : le « lu » tient après rechargement', (await nBell()) === 0);
+  await page.setViewportSize({ width: 1280, height: 800 });
   // Déconnexion directe : retour à l'écran de connexion, sans dialogue ni téléchargement
   await page.goto(`${BASE}/parametres`);
   let lo_dl = false;

@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import * as A from '../data/actions';
 import * as G from '../data/goals';
 import { useDays, useLists, useNotes, useTasks, useToday } from '../data/hooks';
@@ -45,6 +45,14 @@ function GoalSheet({ g }: { g: Goal }) {
   const ms = useMemo(() => sortMeasures(allMeasures.filter((m) => m.goalId === g.id)), [allMeasures, g.id]);
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
+  // Depuis une notification « Cible atteinte » : « Valider » ouvre directement le bilan.
+  const [params, setParams] = useSearchParams();
+  const validate = params.has('valider');
+  useEffect(() => {
+    if (!validate) return;
+    if (isOngoing(g)) setConfirm('achieved');
+    setParams((p) => { p.delete('valider'); return p; }, { replace: true });
+  }, [validate, setParams]); // eslint-disable-line react-hooks/exhaustive-deps
   const [knowledgeFrom, setKnowledgeFrom] = useState<GoalReview | null>(null);
   const [actionTab, setActionTab] = useState<'due' | 'important' | 'all'>('due');
   const picker = useRef<ImagePickerHandle>(null);

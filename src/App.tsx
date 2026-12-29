@@ -13,7 +13,8 @@ import { TaskDetail } from './ui/TaskDetail';
 import { useOpenTask, viewPath } from './ui/nav';
 import { useResources } from './data/useResources';
 import { upcomingRenewals } from './domain/resources';
-import { useNotifications } from './ui/useNotifications';
+import { BellButton } from './ui/BellButton';
+import { useDeviceNotifications, useNotifCommand } from './ui/useDeviceNotifications';
 import { useKnowledge } from './data/useAtlas';
 import { isDue } from './domain/review';
 import { useGoals } from './data/useGoals';
@@ -107,7 +108,7 @@ const SECTION: [RegExp, string][] = [[/^\/objectifs/, 'lavande'], [/^\/ressource
 const sectionOf = (path: string) => SECTION.find(([re]) => re.test(path))?.[1];
 
 /** Isolé dans son composant : une tâche modifiée ne redessine pas toute l'application. */
-function ReminderWatcher() { useReminderWatcher(); return null; }
+function ReminderWatcher() { useDeviceNotifications(); useNotifCommand(); return null; }
 
 export function App() {
   const layout = useLayout();
@@ -275,7 +276,6 @@ function SaveIndicator() {
 
 function TopBar({ onMenu, compact }: { onMenu?: () => void; compact?: boolean }) {
   const nav = useNavigate();
-  const { unread } = useNotifications();
   const fs = useFullscreen();
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
@@ -291,9 +291,7 @@ function TopBar({ onMenu, compact }: { onMenu?: () => void; compact?: boolean })
       <span className="byk-topbar__sp" />
       {fs.supported && !compact && <IconButton icon={fs.on ? 'shrink' : 'expand'} label={fs.on ? 'Quitter le plein écran' : 'Plein écran'} onClick={fs.toggle} />}
       <IconButton icon="search" label="Rechercher" onClick={() => nav('/recherche')} />
-      <button type="button" className="byk-iconbtn byk-bell" aria-label={`Notifications${unread.length ? ` (${unread.length} non lues)` : ''}`} title="Notifications" onClick={() => nav('/notifications')}>
-        <Icon name="bell" size={22} />{unread.length > 0 && <span className="byk-dot">{unread.length > 9 ? '9+' : unread.length}</span>}
-      </button>
+      <BellButton compact={compact} />
     </div>
   );
 }
@@ -504,28 +502,4 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
       <ListDialogs dialog={dialog} setDialog={setDialog} onCreated={(l) => nav(viewPath.list(l.id))} />
     </nav>
   );
-}
-
-/**
- * Rappels sur l'appareil : uniquement pendant que l'application est ouverte
- * (pas de serveur de push dans cette version). Chaque rappel n'est montré qu'une fois.
- */
-function useReminderWatcher() {
-  const settings = useSettings();
-  const tasks = useTasks();
-  const now = useNow(20_000);
-  useEffect(() => {
-    if (!settings.deviceNotifications || !settings.notify.reminders) return;
-    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-    const iso = now.toISOString();
-    const due = tasks.filter((t) => t.status === 'todo' && !t.deletedAt && t.reminderAt && t.reminderAt <= iso && t.reminderSeenAt !== t.reminderAt);
-    for (const t of due) {
-      void A.updateTask(t.id, { reminderSeenAt: t.reminderAt });
-      const body = t.dueDate ? `Échéance : ${t.dueDate}` : 'Rappel B.I.KUGAN';
-      navigator.serviceWorker?.getRegistration().then((reg) => {
-        if (reg) return reg.showNotification(t.title, { body, tag: `r-${t.id}`, data: { url: `/?t=${t.id}` }, icon: '/icons/icon-192.png' });
-        new Notification(t.title, { body, tag: `r-${t.id}` });
-      }).catch(() => undefined);
-    }
-  }, [now, tasks, settings.deviceNotifications, settings.notify.reminders]);
 }

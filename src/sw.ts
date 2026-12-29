@@ -17,7 +17,11 @@ self.addEventListener('message', (event) => {
 // Clic sur un rappel affiché par l'application : ouvre (ou ramène) la fiche concernée.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = new URL((event.notification.data?.url as string) ?? '/', self.location.origin).href;
+  const data = (event.notification.data ?? {}) as { url?: string; key?: string };
+  // Boutons « Terminer » et « Plus tard » : l'application applique l'action à son ouverture (le service worker ne lit aucune donnée).
+  const act = event.action === 'done' || event.action === 'snooze' ? event.action : '';
+  const path = act && data.key ? `/notifications?notif=${encodeURIComponent(data.key)}&do=${act}` : data.url ?? '/';
+  const url = new URL(path, self.location.origin).href;
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const w of wins) {

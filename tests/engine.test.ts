@@ -295,9 +295,9 @@ describe('Notifications internes', () => {
     const tasks = await db.tasks.toArray();
     const now = new Date('2026-12-11T10:00:00Z');
     const list = computeNotifications(tasks, [], new Set(), DEFAULT_SETTINGS, now, D, '10:00');
-    expect(list.find((x) => x.taskId === a.id)?.kind).toBe('reminder');
-    expect(list.find((x) => x.taskId === b.id)?.kind).toBe('due');
-    expect(list.find((x) => x.taskId === c.id)?.kind).toBe('overdue');
+    expect(list.find((x) => x.taskId === a.id)?.summary).toBe('Rappel il y a 2 h');
+    expect(list.find((x) => x.taskId === b.id)?.summary).toBe("À faire aujourd'hui");
+    expect(list.find((x) => x.taskId === c.id)?.summary).toBe('En retard de 2 jours · prévue le 9 déc.');
     const off = computeNotifications(tasks, [], new Set(), { ...DEFAULT_SETTINGS, notify: { reminders: false, due: false, arbitration: false, reviews: false, goals: false, renewals: false } }, now, D, '10:00');
     expect(off).toHaveLength(0);
   });

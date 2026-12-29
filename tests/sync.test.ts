@@ -184,6 +184,17 @@ describe('Synchronisation (lot C)', () => {
     expect(toData('settings', { deviceNotifications: true, rates: [] })).toEqual({ rates: [] });
   });
 
+  it('3.16 notifications : vu ici et « plus tard » là-bas sont réunis, sans conflit', async () => {
+    const d = await devices();
+    await d.on(0, (db) => db.settings.update('main', { notifState: { 'task:a': { seen: '1' }, 'task:b': { seen: '1' } } }));
+    await d.sync(0); await d.sync(1);
+    await d.on(0, (db) => db.settings.update('main', { notifState: { 'task:a': { seen: '2' }, 'task:b': { seen: '1' } } }));
+    await d.on(1, (db) => db.settings.update('main', { notifState: { 'task:a': { seen: '1' }, 'task:c': { snoozedUntil: 'x' } } })); // b effacée, c ajoutée
+    await d.sync(0); await d.sync(1); await d.sync(0);
+    const want = { 'task:a': { seen: '2' }, 'task:c': { snoozedUntil: 'x' } };
+    for (const i of [0, 1]) expect((await d.on(i, (db) => db.settings.get('main')))?.notifState).toEqual(want);
+  });
+
   it('3.14 réglages : première mise en commun, la version du compte gagne et aucun conflit n’est signalé', async () => {
     const d = await devices();
     for (const i of [0, 1]) { // compte déjà relié avec l'ancienne version : ombre sans apparence

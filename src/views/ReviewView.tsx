@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import * as K from '../data/atlas';
 import * as A from '../data/actions';
@@ -25,6 +25,14 @@ export function ReviewView() {
   const by = (s: ReturnType<typeof dueState>) => live.filter((k) => dueState(k.review, today) === s).sort((a, b) => (a.review.next ?? '').localeCompare(b.review.next ?? '') || a.title.localeCompare(b.title, 'fr'));
   const overdue = by('overdue'), dueToday = by('today'), upcoming = by('upcoming'), done = by('done');
   const { queue, rest } = useMemo(() => reviewQueue(items, today, settings.reviewLimit), [items, today, settings.reviewLimit]);
+
+  // Depuis une notification : la séance du jour s'ouvre directement.
+  const direct = params.has('seance');
+  useEffect(() => {
+    if (!direct || !queue.length) return;
+    setSession(queue.map((k) => k.id));
+    setParams({}, { replace: true });
+  }, [direct, queue, setParams]);
 
   // 3.14 : « Réviser cette question » ouvre une séance sur les fiches de la grande question, dans son ordre.
   const qid = params.get('question');

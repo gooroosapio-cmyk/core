@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import * as A from '../data/actions';
 import { useArbitrations, useDays, useLists, useNotes, useNow, useSettings, useTasks, useToday } from '../data/hooks';
 import { useSync } from '../sync/controller';
@@ -32,6 +32,15 @@ export function MyDay() {
   const [mode, setModeState] = useState<'list' | 'planner'>(() => { try { return localStorage.getItem('byk-myday-mode') === 'planner' ? 'planner' : 'list'; } catch { return 'list'; } });
   const setMode = (m: 'list' | 'planner') => { setModeState(m); try { localStorage.setItem('byk-myday-mode', m); } catch { /* indisponible */ } };
   const [dialog, setDialog] = useState<null | 'suggest' | { arbitrate: string }>(null);
+
+  // Depuis une notification : « Arbitrer » ouvre directement l'arbitrage de la journée concernée.
+  const [params, setParams] = useSearchParams();
+  const toArbitrate = params.get('arbitrer');
+  useEffect(() => {
+    if (!toArbitrate) return;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(toArbitrate)) setDialog({ arbitrate: toArbitrate });
+    setParams((p) => { p.delete('arbitrer'); return p; }, { replace: true });
+  }, [toArbitrate, setParams]);
 
   const byId = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
   const listName = useMemo(() => new Map(lists.map((l) => [l.id, l.title])), [lists]);

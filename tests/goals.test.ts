@@ -272,7 +272,9 @@ describe('Intégrations', () => {
     const g = smart({ deadline: '2027-03-12' });
     const settings = { ...DEFAULT_SETTINGS };
     const out = computeNotifications([], [], new Set(), settings, new Date('2027-03-10T09:00:00Z'), TODAY, '09:00', [], [g], [m(g.id, TODAY, 600000)]);
-    expect(out.filter((x) => x.kind === 'goal').map((x) => x.detail)).toEqual(expect.arrayContaining(["Échéance de l'objectif dans 2 jours", "Cible atteinte : valider l'objectif ?"]));
+    expect(out.map((x) => x.summary)).toEqual(["Cible atteinte : tu peux valider l'objectif"]); // un objectif = une notification
+    const near = computeNotifications([], [], new Set(), settings, new Date('2027-03-10T09:00:00Z'), TODAY, '09:00', [], [g], []);
+    expect(near.map((x) => x.summary)).toEqual(['Échéance dans 2 jours']);
     const off = computeNotifications([], [], new Set(), { ...settings, notify: { ...settings.notify, goals: false } }, new Date(), TODAY, '09:00', [], [g], []);
     expect(off.some((x) => x.kind === 'goal')).toBe(false);
   });

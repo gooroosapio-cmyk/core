@@ -1,3 +1,4 @@
+import { showOnDevice } from '../ui/useDeviceNotifications';
 import { useEffect, useRef, useState } from 'react';
 import * as A from '../data/actions';
 import { exportCsv, exportJson, parseBackup, resetDevice, restoreBackup, type Backup } from '../data/backup';
@@ -59,12 +60,12 @@ const TONE_DOTS = ['lavande', 'sauge', 'lin', 'ciel', 'rose', 'graphite'];
 
 type NotifKey = 'reminders' | 'due' | 'arbitration' | 'reviews' | 'goals' | 'renewals';
 const NOTIFS: [NotifKey, 'bell' | 'calendar' | 'decision' | 'brain' | 'target' | 'repeat', string, string][] = [
-  ['reminders', 'bell', 'Rappels', 'À l’heure choisie sur la tâche'],
-  ['due', 'calendar', 'Échéances', 'Du jour et retards'],
-  ['arbitration', 'decision', 'Arbitrage', 'Bilan du soir'],
-  ['reviews', 'brain', 'Révisions', 'Fiches du jour'],
-  ['goals', 'target', 'Objectifs', 'Échéance à 7 jours, cible atteinte'],
-  ['renewals', 'repeat', 'Abonnements', 'Avant chaque renouvellement'],
+  ['reminders', 'bell', 'Rappels', 'Ex. : Rappel à 18 h'],
+  ['due', 'calendar', 'Échéances', 'Ex. : En retard de 2 jours · prévue le 13 déc.'],
+  ['arbitration', 'decision', 'Arbitrage', 'Ex. : 4 tâches à décider ce soir'],
+  ['reviews', 'brain', 'Révisions', 'Ex. : 3 fiches, dont 1 en retard'],
+  ['goals', 'target', 'Objectifs', 'Ex. : Échéance dans 5 jours'],
+  ['renewals', 'repeat', 'Abonnements', 'Ex. : Renouvellement automatique demain · 9,99 €'],
 ];
 const ZONES: string[] = (() => { try { return (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf('timeZone'); } catch { return ['Africa/Abidjan', 'Europe/Paris', 'UTC']; } })();
 
@@ -115,6 +116,11 @@ export function SettingsView() {
       toast('Appareil remis à zéro. Une sauvegarde a été téléchargée.');
       nav('/');
     } catch (e) { toast((e as Error).message); }
+  };
+  const tryNotification = async () => {
+    if (Notification.permission !== 'granted') { await askPermission(); if ((Notification.permission as string) !== 'granted') { toast('Autorise d’abord les notifications pour cet appareil.'); return; } }
+    toast(await showOnDevice({ tag: 'essai', title: 'Notification d’essai', body: 'Tes rappels s’afficheront comme ceci.', url: '/notifications', actions: [], ids: [] })
+      ? 'Notification envoyée.' : 'L’appareil n’a pas pu afficher la notification.');
   };
   const askPermission = async () => {
     if (perm === 'unsupported') return;
@@ -226,11 +232,27 @@ export function SettingsView() {
               </label>
             ))}
           </div>
+          <fieldset className="byk-field"><legend>« Bientôt » : prévenir avant une échéance d'objectif ou un renouvellement</legend>
+            <div className="byk-chips">{([3, 7] as const).map((d) => <button key={d} type="button" className={`byk-tabbtn ${s.soonDays === d ? 'is-on' : ''}`} aria-pressed={s.soonDays === d} onClick={() => set({ soonDays: d })}>{d} jours avant</button>)}</div>
+          </fieldset>
+          <h3 className="byk-set__sub">Sur l'appareil</h3>
           <div className="byk-set__row">
             <span>Notifications de l'appareil : {perm === 'granted' ? (s.deviceNotifications ? 'activées' : 'autorisées, désactivées') : perm === 'denied' ? 'bloquées par le navigateur' : perm === 'unsupported' ? 'non prises en charge' : 'non demandées'}</span>
             {perm === 'default' && <button type="button" className="byk-btn" onClick={() => void askPermission()}>Autoriser</button>}
             {perm === 'granted' && <button type="button" className="byk-btn" onClick={() => set({ deviceNotifications: !s.deviceNotifications })}>{s.deviceNotifications ? 'Désactiver' : 'Activer'}</button>}
           </div>
+          <div className="byk-notiftimes">
+            <label className="byk-field"><span>Résumé du matin</span>
+              <input type="time" className="byk-input" value={s.morningTime} onChange={(e) => e.target.value && set({ morningTime: e.target.value })} /></label>
+            {s.quietHours.on && <>
+              <label className="byk-field"><span>Heures calmes : de</span>
+                <input type="time" className="byk-input" value={s.quietHours.from} onChange={(e) => e.target.value && set({ quietHours: { ...s.quietHours, from: e.target.value } })} /></label>
+              <label className="byk-field"><span>Heures calmes : à</span>
+                <input type="time" className="byk-input" value={s.quietHours.to} onChange={(e) => e.target.value && set({ quietHours: { ...s.quietHours, to: e.target.value } })} /></label>
+            </>}
+          </div>
+          <label className="byk-switch"><input type="checkbox" checked={s.quietHours.on} onChange={(e) => set({ quietHours: { ...s.quietHours, on: e.target.checked } })} /><span>Heures calmes : rien sur l'appareil pendant ces heures</span></label>
+          <div className="byk-set__actions"><button type="button" className="byk-btn" disabled={perm === 'unsupported' || perm === 'denied'} onClick={() => void tryNotification()}><Icon name="bell" size={20} />Envoyer une notification d'essai</button></div>
           <p className="byk-hint">Cette version ne dispose pas de serveur de notifications : les rappels sur l'appareil ne s'affichent que lorsque l'application est ouverte (même en arrière-plan d'onglet). Le centre de notifications interne fonctionne toujours.</p>
         </section>
 

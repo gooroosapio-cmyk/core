@@ -1,5 +1,14 @@
 # Fonctionnalités, limites et suite
 
+## v3.18.0 — Projets, carte des savoirs, audit (29 décembre 2026)
+
+- **Projets** remplace le Coffre dans le menu Mémoire (le Coffre s'ouvre depuis Ressources, documents conservés). Quatre affichages : cartes, colonnes, tableau, frise. Fiche 360 : tâches, ressources, budget, personnes, domaines, liens. Revue de la semaine, projet par projet.
+- **Relié au reste, rien n'est copié** : ressources, dépenses, objectif, savoirs, journaux, habitudes et documents du Coffre sont choisis là où ils existent. Coût d'un abonnement partagé réparti à parts égales, modifiable. Une ligne par devise, jamais additionnées.
+- **Listes existantes** : proposées une par une, avec validation ; les tâches sont gardées. Supprimer un projet demande quoi faire de ses tâches et ne supprime aucun élément relié.
+- **Carte des savoirs** : arbre Savoirs → domaine → catégorie → fiche, ou par grande question. Branches repliables, zoom, taille ajustée à l'écran. Point plein : maîtrisée ; anneau : à réviser. Au-delà de 40 fiches, les catégories arrivent repliées.
+- **Audit d'ergonomie** : 40 écrans passés à 280, 360 (sombre) et 1280 px. Cibles de 48 px au doigt (onglets, filtres, liens de retour, petits boutons), contrastes relevés, deux débordements à 280 px corrigés, icône de « Commencer » et menu « … » de nouveau visibles.
+- **Limites** : sous 340 px, la carte se fait défiler de côté ; l'étoile et le menu d'une tâche y font 32 à 36 px de large (48 px de haut).
+
 ## v3.17.1 — Envois qui ne se bloquent plus (29 décembre 2026)
 
 - **Réponse perdue** (veille, changement de réseau) : la synchronisation attendait sans limite et tout ce qui suivait restait sur l'appareil. Délai de 30 s par requête, reprise immédiate au retour dans l'application ou du réseau, nouvel essai automatique.

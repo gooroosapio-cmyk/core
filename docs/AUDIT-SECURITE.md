@@ -12,7 +12,7 @@ Vérifié sur le code, l'historique Git, le site en production et le projet Supa
 | Notifications (3.17) | Clé privée d'envoi lisible du serveur seul. Appel planifié protégé par un secret du coffre Supabase. Inscription liée au compte connecté (code MFA exigé s'il est activé), dix appareils au plus, adresses limitées aux services Google, Mozilla, Apple et Microsoft. Le texte (titre de tâche compris) est chiffré pour l'appareil ; il s'affiche sur l'écran verrouillé selon les réglages du téléphone. Finances, Coffre, notes et journaux ne sont jamais lus. |
 | Synchronisation | `byk_push` s'exécute avec les droits de l'utilisateur, refuse un objet d'un autre compte, limite les lots à 500 opérations, rejoue sans doublon. |
 | Fonctions admin | `byk_is_admin` / `byk_admin_stats` : vérification côté serveur, e-mail confirmé exigé, `search_path` verrouillé. Signalées par l'outil d'analyse car exécutables par un utilisateur connecté : c'est voulu, elles refusent tout non-admin. |
-| Fichiers | Bucket `attachments` privé, 10 Mo max, chaque utilisateur limité à son dossier `uid/`. |
+| Fichiers | Bucket `attachments` privé, 20 Mo max, chaque utilisateur limité à son dossier `uid/`. |
 | Site | HTTPS + HSTS preload, CSP stricte (`script-src 'self'`), anti-iframe, `nosniff`, caméra/micro/position désactivés. |
 | Code | Aucun HTML injecté depuis les données ; liens des notes limités à `http(s)`. |
 | Dépendances | 0 vulnérabilité dans ce qui est livré. Outils de test mis à jour (vitest 5) : les 2 failles critiques ont disparu. Reste 4 alertes modérées dans l'outil de génération du cache hors ligne (`workbox-build` → `glob`), utilisé seulement à la construction, jamais livré. |
@@ -45,3 +45,16 @@ Vérifié sur le code, l'historique Git, le site en production et le projet Supa
 | Taille | Chaque objet est limité à 256 Ko côté serveur (contrainte `objects_data_size`). |
 
 Toujours à faire de ton côté : activer « Prevent use of leaked passwords » dans Supabase et changer le mot de passe du compte de test.
+
+## Mise à jour 3.18.0 — projets et carte (29 décembre 2026)
+
+| Point | Constat |
+|---|---|
+| Accès sans connexion (serveur réel) | 5 tables et 6 fonctions testées : accès refusé. Aucun fichier listé. Appel des notifications sans secret : refusé. |
+| Règles d'accès (serveur réel) | Lecture et écriture limitées au propriétaire sur `objects`, `sync_ops`, `sync_conflicts` et les fichiers ; code exigé si la double authentification est active. |
+| Code livré | Aucune clé privée, aucune adresse e-mail, aucun HTML issu des données, liens limités à `http(s)`. 0 vulnérabilité dans les dépendances livrées ; 4 alertes modérées dans un outil de construction. |
+| Site en ligne | CSP, HSTS, anti-iframe, `nosniff`, caméra, micro et position coupés. |
+| Projets et personnes | Enregistrés avec les tâches, budget prévu compris ; c'est désormais écrit dans Paramètres › Confidentialité. Les dépenses gardent leur accord séparé. |
+| À renforcer (mineur) | `push_subscriptions` n'exige pas le code de double authentification pour lire ou retirer ses propres appareils. |
+
+Non testé : attaque d'un compte réel par un autre avec deux sessions en direct, réception des notifications sur le téléphone.

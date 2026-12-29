@@ -43,9 +43,9 @@ try {
       const hits = [];
       for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const a = bs[i].r, b = bs[j].r; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push(`${bs[i].t} × ${bs[j].t}`); }
       const v = document.querySelector('.byk-page');
-      return { hits, over: Math.max(document.documentElement.scrollWidth - innerWidth, v.scrollWidth - v.clientWidth), small: bs.filter((b) => b.r.height < 47.5).length };
+      const m = document.querySelector('.byk-kmap'); return { hits, fits: innerWidth < 340 || m.scrollWidth <= m.clientWidth + 1, over: Math.max(document.documentElement.scrollWidth - innerWidth, v.scrollWidth - v.clientWidth), small: bs.filter((b) => b.r.height < 47.5).length };
     });
-    check(`Carte ${w} px : rien ne se chevauche, page sans débordement, cibles de 48 px`, !r.hits.length && r.over <= 1 && !r.small, JSON.stringify(r).slice(0, 200));
+    check(`Carte ${w} px : tout tient en largeur, rien ne se chevauche, page sans débordement, cibles de 48 px`, !r.hits.length && r.fits && r.over <= 1 && !r.small, JSON.stringify(r).slice(0, 200));
     if (w === 360) await axe(page, 'carte 360');
     await page.screenshot({ path: `${SHOTS}/${w}-savoirs-carte.png` });
   }
@@ -58,8 +58,8 @@ try {
   check('Carte : tout replier', (await map.locator('.byk-kmap__card').count()) === 0);
   await page.getByRole('button', { name: 'Tout déplier' }).click();
   await page.getByRole('button', { name: 'Réduire la carte' }).click();
-  check('Carte : zoom', await page.getByRole('button', { name: /^Taille 80/ }).isVisible());
-  await page.getByRole('button', { name: /^Taille 80/ }).click();
+  check('Carte : zoom', await page.getByRole('button', { name: /^Taille (80|100) %/ }).isVisible());
+  await page.getByRole('button', { name: /^Taille/ }).click();
   await page.locator('.byk-kmapbar label', { hasText: 'Par question' }).click();
   await map.getByRole('button', { name: /^Comment fonctionne le cerveau/ }).waitFor();
   check('Carte par question : les fiches sans question restent visibles', await map.getByRole('button', { name: /^Sans grande question/ }).isVisible());

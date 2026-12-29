@@ -1,5 +1,11 @@
 # Rapport de tests — v3.13.2 (version pilote)
 
+## v3.18.0
+
+- Tests unitaires : 195/195. En navigateur (serveur simulé) : parcours général 305 points, Projets 65/65, carte des savoirs 16/16.
+- 40 écrans parcourus à 280, 360 (sombre) et 1280 px : débordement, contraste (axe), taille des cibles, erreurs de console.
+- Le parcours général attend désormais l'affichage des progressions avant de les compter (échec constaté quand les suites tournaient ensemble).
+
 ## v3.17.1
 
 - Tests unitaires : 175/175. Tests en navigateur (serveur simulé) : 305/305.

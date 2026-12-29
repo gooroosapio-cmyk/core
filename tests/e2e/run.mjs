@@ -430,6 +430,7 @@ try {
   await page.setViewportSize({ width: 412, height: 960 });
   await page.goto(`${BASE}/objectifs`);
   await page.locator('.byk-gcard').first().waitFor();
+  await page.locator('.byk-gcard').first().getByRole('progressbar').nth(1).waitFor().catch(() => {});
   check('Catalogue : deux progressions distinctes affichées', (await page.locator('.byk-gcard').first().getByRole('progressbar').count()) === 2);
   await page.screenshot({ path: `${SHOTS}/412-objectifs.png` });
   await axe(page, 'objectifs 412');
@@ -1305,7 +1306,7 @@ try {
   await axe(page, 'rapport');
   await page.goto(`${BASE}/parametres`);
   await page.locator('.byk-ntile').first().waitFor();
-  check('Paramètres : notifications en 3×2', (await page.locator('.byk-ntile').count()) === 6);
+  check('Paramètres : une tuile par type de notification (7, Projets compris)', (await page.locator('.byk-ntile').count()) === 7);
   check('Paramètres : menu de reprise V1 retiré', (await page.getByText('Reprise de la première version').count()) === 0);
   check('Plein écran : bouton disponible', (await page.getByRole('button', { name: 'Plein écran' }).count()) >= 1);
   await axe(page, 'paramètres 3.7');

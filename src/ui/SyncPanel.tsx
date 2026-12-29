@@ -171,6 +171,7 @@ export function PrivacyPanel() {
       <label className="byk-switch"><input type="checkbox" checked={s.includeFinance} onChange={(e) => void S.setIncludeFinance(e.target.checked)} /> Enregistrer aussi mes ressources financières (comptes, bilan, débiteurs, dépenses)</label>
       <label className="byk-switch"><input type="checkbox" checked={s.includeVault} onChange={(e) => void S.setIncludeVault(e.target.checked)} /> Enregistrer aussi mon Coffre (pièces d’identité, documents)</label>
       {(!s.includePersonal || !s.includeFinance || !s.includeVault) && <p className="byk-hint">Ce qui n’est pas coché n’est pas envoyé : il reste sur cet appareil et disparaît à la déconnexion.</p>}
+      <p className="byk-hint">Tes projets (budget prévu compris) et ton carnet de personnes sont enregistrés avec tes tâches. Les dépenses, elles, suivent la case des ressources financières.</p>
       <p className="byk-hint">Décocher arrête l’envoi, sans effacer ce qui est déjà dans ton compte. Pour retirer un document du serveur, supprime-le avant de décocher.</p>
       <div className="byk-row">
         <button type="button" className="byk-btn" onClick={() => void exportJson({ vault: true })}><Icon name="download" size={16} />Télécharger toutes mes données (JSON)</button>

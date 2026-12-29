@@ -1,4 +1,4 @@
-import type { Goal, GoalMeasure, GoalPriority, GoalState, GoalUnit, Task, TaskList } from '../data/types';
+import type { Goal, GoalHorizon, GoalMeasure, GoalPriority, GoalState, GoalUnit, Task, TaskList } from '../data/types';
 import { daysBetween } from './dates';
 
 export const STATE_LABEL: Record<GoalState, string> = {
@@ -172,4 +172,15 @@ export function goalChangeMessage(from: Pick<Goal, 'id' | 'title'> | null, to: P
   if (from && to) return `Elle contribue désormais à l'objectif « ${to.title} » au lieu de « ${from.title} ».`;
   if (to) return `Elle contribue désormais à l'objectif « ${to.title} ».`;
   return `Elle ne contribue plus à l'objectif « ${from!.title} ».`;
+}
+
+/** 3.14 : horizon d'un objectif. Court : échéance dans 3 mois ou moins (ou dépassée) ; moyen : 3 à 12 mois ; long : plus de 12 mois. */
+export const HORIZON_LABEL: Record<GoalHorizon, string> = { short: 'Court terme', medium: 'Moyen terme', long: 'Long terme' };
+export const HORIZON_SHORT: Record<GoalHorizon, string> = { short: 'Court', medium: 'Moyen', long: 'Long' };
+export const HORIZONS: GoalHorizon[] = ['short', 'medium', 'long'];
+export function goalHorizon(g: Pick<Goal, 'horizon' | 'deadline'>, today: string): GoalHorizon | null {
+  if (g.horizon) return g.horizon;
+  if (!g.deadline) return null;
+  const days = daysBetween(today, g.deadline);
+  return days <= 92 ? 'short' : days <= 366 ? 'medium' : 'long';
 }

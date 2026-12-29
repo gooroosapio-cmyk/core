@@ -21,6 +21,7 @@ class FakeServer {
       push: async (ops) => ops.map((op) => this.apply(uid, structuredClone(op))),
       upload: async (path, blob) => { this.files.set(path, blob); },
       download: async (path) => { const b = this.files.get(path); if (!b) throw new Error('absent'); return b; },
+      remove: async (path) => { this.files.delete(path); },
     };
   }
   private apply(uid: string, op: PushOp): PushResult {
@@ -174,13 +175,65 @@ describe('Synchronisation (lot C)', () => {
     expect(await d.on(1, (db) => db.metrics.count())).toBe(1);
   });
 
-  it('réglages : seuls les réglages partagés voyagent (pas le thème)', async () => {
+  it('réglages : l’apparence voyage aussi, pas ce qui dépend du navigateur', async () => {
     const d = await devices();
-    await d.on(0, (db) => db.settings.update('main', { theme: 'graphite', reviewLimit: 7, resourceCategories: ['Pro'] }));
+    await d.on(0, (db) => db.settings.update('main', { theme: 'graphite', fullscreen: false, reviewLimit: 7, resourceCategories: ['Pro'] }));
     await d.sync(0); await d.sync(1);
     const s = await d.on(1, (db) => db.settings.get('main'));
-    expect(s?.reviewLimit).toBe(7); expect(s?.resourceCategories).toEqual(['Pro']); expect(s?.theme).not.toBe('graphite');
-    expect(toData('settings', { theme: 'x', rates: [] })).toEqual({ rates: [] });
+    expect(s?.reviewLimit).toBe(7); expect(s?.resourceCategories).toEqual(['Pro']); expect(s?.theme).toBe('graphite'); expect(s?.fullscreen).toBeUndefined();
+    expect(toData('settings', { deviceNotifications: true, rates: [] })).toEqual({ rates: [] });
+  });
+
+  it('3.14 réglages : première mise en commun, la version du compte gagne et aucun conflit n’est signalé', async () => {
+    const d = await devices();
+    for (const i of [0, 1]) { // compte déjà relié avec l'ancienne version : ombre sans apparence
+      await d.on(i, (db) => db.settings.update('main', { theme: i ? 'clair' : 'nuit' }));
+    }
+    await d.sync(0);
+    const sid = [...d.server.rows.values()].find((r) => r.type === 'b3_settings')!;
+    await d.on(1, (db) => db.syncShadow.put({ k: 'settings:main', table: 'settings', pk: 'main', objectId: sid.id, rev: 0, data: {} }));
+    await d.sync(1);
+    expect((await d.on(1, (db) => db.settings.get('main')))?.theme).toBe('nuit');
+    expect(await d.on(1, (db) => db.syncConflicts.count())).toBe(0);
+  });
+
+  it('3.14 grandes questions : synchronisées, et relues après une mise à jour de l’application', async () => {
+    const d = await devices(); const id = '12121212-1212-4212-8212-121212121212';
+    await d.sync(1);
+    await d.on(0, (db) => db.questions.put({ id, title: 'Pourquoi ?', knowledgeIds: [] } as never));
+    await d.sync(0);
+    // l'ancienne version de l'appareil 2 avait dépassé cette ligne sans la garder
+    await d.on(1, (db) => db.syncMeta.bulkPut([{ key: 'lastRev', value: 999 }, { key: 'typesVersion', value: 0 }]));
+    await d.sync(1);
+    expect((await d.on(1, (db) => db.questions.get(id)))?.title).toBe('Pourquoi ?');
+  });
+
+  it('3.14 coffre : rien ne part sans accord ; avec accord, document et fichier arrivent ; supprimer efface le fichier du serveur', async () => {
+    const d = await devices(); const f = '13131313-1313-4313-8313-131313131313', v = '14141414-1414-4414-8414-141414141414';
+    await d.on(0, async (db) => {
+      await db.vault.put({ id: v, title: 'Passeport', kind: 'passeport' } as never);
+      await db.vaultFiles.put({ id: f, docId: v, name: 'p.png', type: 'image/png', size: 3, blob: new Blob(['abc']), createdAt: '' });
+    });
+    await d.sync(0);
+    expect([...d.server.rows.values()].some((r) => r.type.startsWith('b3_vault'))).toBe(false);
+    expect(d.server.files.has(`u1/${f}`)).toBe(false);
+    const on = { ...opts, includeVault: true };
+    await d.sync(0, on); await d.sync(1, on);
+    expect((await d.on(1, (db) => db.vault.get(v)))?.title).toBe('Passeport');
+    expect((await d.on(1, (db) => db.vaultFiles.get(f)))?.blob).toBeTruthy();
+    await d.on(0, (db) => db.vaultFiles.delete(f)); await d.sync(0, on);
+    expect(d.server.files.has(`u1/${f}`)).toBe(false);
+  });
+
+  it('3.14 fichier non téléchargé (réseau coupé) : gardé en attente, jamais pris pour une suppression', async () => {
+    const d = await devices(); const f = '15151515-1515-4515-8515-151515151515';
+    await d.on(0, (db) => db.files.put({ id: f, noteId: '', taskId: '', name: 'a', type: 'x', size: 1, blob: new Blob(['a']), createdAt: '' } as never));
+    await d.sync(0);
+    const kept = d.server.files.get(`u1/${f}`)!; d.server.files.delete(`u1/${f}`);
+    await d.sync(1); await d.sync(1);
+    expect([...d.server.rows.values()].find((r) => r.type === 'b3_files')?.deleted).toBe(false);
+    d.server.files.set(`u1/${f}`, kept); await d.sync(1);
+    expect(await d.on(1, (db) => db.files.count())).toBe(1);
   });
 
   it('pièces jointes : fichier envoyé au stockage et récupéré sur l’autre appareil', async () => {

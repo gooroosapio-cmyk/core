@@ -136,7 +136,7 @@ export interface Note {
 export type SortKey = 'manual' | 'importance' | 'due' | 'created' | 'alpha' | 'myday' | 'status';
 export interface ViewPref { sort: SortKey; showCompleted: boolean; extras?: boolean }
 
-export type ThemeKey = 'auto' | 'screen' | 'beige' | 'white' | 'ivory' | 'sage' | 'lavender' | 'graphite' | 'midnight' | 'forest';
+export type ThemeKey = 'auto' | 'clair' | 'nuit' | 'screen' | 'beige' | 'white' | 'ivory' | 'sage' | 'lavender' | 'graphite' | 'midnight' | 'forest';
 
 export interface Settings {
   id: 'main';
@@ -162,17 +162,19 @@ export interface Settings {
   colorMode?: ColorMode;     // 3.9 : clair, sombre ou selon le système (défaut : déduit de theme)
   lightTheme?: ThemeKey;     // style utilisé en mode clair
   darkTheme?: ThemeKey;      // style utilisé en mode sombre
+  tourSeen?: boolean;        // 3.14 : présentation (carrousel) déjà vue avec ce compte
+  vaultSync?: boolean;       // 3.14 : accord pour enregistrer le Coffre dans le compte (défaut : non)
   navFold?: string[];        // sections de la navigation repliées (« views », « memory », « lists »)
 }
 
 export type ColorMode = 'light' | 'dark' | 'system';
 
-export type AccentKey = 'theme' | 'violet' | 'bleu' | 'turquoise' | 'vert' | 'orange' | 'rose';
+export type AccentKey = 'theme' | 'violet' | 'bleu' | 'turquoise' | 'vert' | 'orange' | 'rose' | 'ardoise';
 export type ToneMode = 'auto' | 'soft' | 'vivid';
 
 export const DEFAULT_SETTINGS: Settings = {
   id: 'main',
-  theme: 'ivory',
+  theme: 'clair',
   texture: true,
   largeText: false,
   timeZone: 'Africa/Abidjan',
@@ -220,6 +222,18 @@ export interface ReviewPlan {
   retry: boolean;        // nouvelle tentative (après « partiel » ou « oublié ») avant de reprendre le cycle
   doneAt: string | null; // cycle terminé (J+30 validé)
   cycle: number;         // numéro du cycle (relances)
+}
+
+/** 3.14 : grande question, un classeur qui regroupe des fiches de domaines différents sous une question générale. */
+export interface BigQuestion {
+  id: string;
+  title: string;          // la question (« Comment fonctionne le cerveau ? »)
+  context: string;        // une ligne : pourquoi cette question
+  knowledgeIds: string[]; // fiches, dans l'ordre choisi (une fiche peut être dans plusieurs questions)
+  archived: boolean;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Knowledge {
@@ -294,6 +308,8 @@ export interface GoalReview {
   knowledge: string;
 }
 
+export type GoalHorizon = 'short' | 'medium' | 'long';
+
 export interface Goal {
   id: string;
   title: string;
@@ -330,6 +346,8 @@ export interface Goal {
   images?: string[];
   coverId?: string | null;
   coverY?: number;             // cadrage vertical du fond, 0 (haut) à 100 (bas)
+  /** 3.14 : horizon choisi à la main (absent ou null = calculé d'après la date limite). */
+  horizon?: GoalHorizon | null;
   order: number;
   createdAt: string;
   updatedAt: string;

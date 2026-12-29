@@ -36,4 +36,5 @@ export interface Remote {
   push(ops: PushOp[]): Promise<PushResult[]>;
   upload(path: string, blob: Blob): Promise<void>;
   download(path: string): Promise<Blob>;
+  remove?(path: string): Promise<void>;
 }

@@ -32,7 +32,7 @@ const JWT = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: E2E_UID, aud: 'au
 const USER = { id: E2E_UID, aud: 'authenticated', role: 'authenticated', email: 'e2e@example.test', app_metadata: { provider: 'email', providers: ['email'], plan: 'free' }, user_metadata: { first_name: 'Awa', full_name: 'Awa Test' }, factors: [], created_at: '2026-01-01T00:00:00Z', last_sign_in_at: '2026-12-12T08:00:00Z' };
 const SESSION = { access_token: JWT, token_type: 'bearer', expires_in: 3600 * 24 * 365, expires_at: FAR, refresh_token: 'e2e-refresh', user: USER };
 const pushed = [];
-async function mockAccount(ctx, { signedIn = true } = {}) {
+async function mockAccount(ctx, { signedIn = true, tourSeen = true } = {}) {
   let rev = 0;
   if (signedIn) await ctx.addInitScript(([k, v]) => { try { if (!localStorage.getItem(k) && !localStorage.getItem('byk-e2e-out')) localStorage.setItem(k, v); } catch { /* */ } }, [`sb-${REF}-auth-token`, JSON.stringify(SESSION)]);
   await ctx.route(/supabase\.co\//, async (route) => {
@@ -41,7 +41,7 @@ async function mockAccount(ctx, { signedIn = true } = {}) {
     if (/\/auth\/v1\/user/.test(url)) return json(USER);
     if (/\/auth\/v1\/logout/.test(url)) return route.fulfill({ status: 204 });
     if (/\/auth\/v1\/token/.test(url)) return json({ error: 'invalid_grant', error_description: 'Invalid login credentials', code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
-    if (/rpc\/byk_pull/.test(url)) return json([]);
+    if (/rpc\/byk_pull/.test(url)) return json(tourSeen && !req.postDataJSON().since ? [{ id: 'e2e00000-0000-4000-8000-0000000000aa', type: 'b3_settings', natural_key: 'settings:main', data: { tourSeen: true }, rev: 1, deleted: false }] : []);
     if (/rpc\/byk_push/.test(url)) { const { ops } = req.postDataJSON(); pushed.push(...ops); return json({ results: ops.map((o) => ({ op_id: o.op_id, object_id: o.object_id, status: 'applied', rev: ++rev })) }); }
     if (/rpc\/byk_is_admin/.test(url)) return json(false);
     if (/\/rest\/v1\/objects/.test(url)) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/0' }, body: '[]' });
@@ -1238,6 +1238,30 @@ try {
     check('Pro : une seule fois par appareil', (await p2.getByRole('dialog').count()) === 0);
     await ctx2.close();
   }
+  // 3.14 : présentation en carrousel, une fois par compte
+  {
+    const ct = await browser.newContext({ viewport: { width: 288, height: 640 }, locale: 'fr-FR', hasTouch: true });
+    await ct.addInitScript(() => { try { localStorage.setItem('byk-pro-prompted', 'e2e'); } catch { /* */ } });
+    await mockAccount(ct, { tourSeen: false });
+    const pt = await ct.newPage();
+    await pt.goto(BASE);
+    const dt = pt.getByRole('dialog', { name: 'Bien démarrer' });
+    await dt.waitFor();
+    check('Présentation : ouverte à la première connexion', true);
+    await pt.waitForTimeout(700);
+    await axe(pt, 'présentation');
+    for (let i = 0; i < 4; i++) { await dt.getByRole('button', { name: 'Suivant' }).click(); await dt.locator(`.byk-tour__dots button:nth-child(${i + 2})[aria-current]`).waitFor(); await pt.waitForTimeout(400); }
+    await axe(pt, 'présentation, fin');
+    await dt.getByRole('button', { name: 'Ouvrir Ma journée' }).click();
+    await dt.waitFor({ state: 'detached' });
+    await pt.waitForTimeout(3500);
+    check('Présentation : « vue » enregistrée dans le compte', pushed.some((o) => o.type === 'b3_settings' && o.patch?.tourSeen === true));
+    await pt.reload();
+    await pt.getByRole('heading', { name: 'Ma journée' }).waitFor();
+    await pt.waitForTimeout(2500);
+    check('Présentation : ne revient pas', (await dt.count()) === 0);
+    await ct.close();
+  }
   // 3.7 : accueil, coffre, compléments de liste, pièces jointes, savoirs, rapport
   {
     const ctx3 = await browser.newContext({ viewport: { width: 412, height: 960 }, locale: 'fr-FR' });
@@ -1354,10 +1378,36 @@ try {
   await ddlg.getByRole('button', { name: 'Annuler' }).click();
   await page.screenshot({ path: `${SHOTS}/1280-securite.png` });
   await axe(page, 'sécurité et confidentialité');
+  // 3.14 : grandes questions et horizon des objectifs
+  await page.goto(`${BASE}/savoirs`);
+  await page.getByRole('tab', { name: /^Grandes questions/ }).click();
+  await page.getByRole('button', { name: 'Nouvelle grande question' }).click();
+  const qd = page.getByRole('dialog', { name: 'Nouvelle grande question' });
+  await qd.getByRole('textbox', { name: 'Question', exact: true }).fill('Comment fonctionne le cerveau ?');
+  await qd.getByRole('button', { name: 'Créer' }).click();
+  await page.waitForURL(/\/savoirs\/questions\//);
+  const qsel = page.getByRole('combobox', { name: 'Ajouter une fiche' });
+  const qval = await qsel.locator('option').nth(1).getAttribute('value');
+  await qsel.selectOption(qval);
+  await page.locator('.byk-qnotion').waitFor();
+  check('Grande question : créée, une fiche ajoutée', (await page.locator('.byk-qnotion').count()) === 1);
+  await axe(page, 'grande question');
+  const qurl = new URL(page.url()).pathname;
+  await page.getByRole('button', { name: /^Réviser cette question/ }).click();
+  await page.waitForURL(/\/reviser\?question=/);
+  await page.goto(`${BASE}/savoirs`);
+  await page.locator('.byk-qcard').first().waitFor();
+  check('Grandes questions : onglet mémorisé, carte affichée', (await page.locator('.byk-qcard').count()) === 1);
+  await axe(page, 'liste des grandes questions');
+  await page.getByRole('tab', { name: /^Fiches/ }).click();
+  await page.goto(`${BASE}/objectifs`);
+  await page.getByRole('tablist', { name: 'Horizon des objectifs' }).waitFor();
+  check('Objectifs : 4 onglets d’horizon', (await page.getByRole('tablist', { name: 'Horizon des objectifs' }).getByRole('tab').count()) === 4);
+  await axe(page, 'objectifs par horizon');
   // 3.13.1 : écran très étroit (288 px : téléphone plié avec affichage agrandi), rien ne sort ni ne se chevauche
   await page.setViewportSize({ width: 288, height: 800 });
   const spill = [];
-  for (const r of ['/', '/tableau-de-bord', '/tableau-de-bord/evolutions', '/savoirs', '/objectifs', '/tracker', '/ressources', '/notifications', '/toutes', '/parametres']) {
+  for (const r of ['/', '/tableau-de-bord', '/tableau-de-bord/evolutions', '/savoirs', '/objectifs', '/tracker', '/ressources', '/notifications', '/toutes', qurl, '/parametres']) {
     await page.goto(BASE + r); await page.locator('.byk-page').first().waitFor(); await page.waitForTimeout(500);
     const bad = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.byk-page')].some((e) => e.scrollWidth > e.clientWidth + 1)
       || [...document.querySelectorAll('.byk-dashnav button, .byk-toolrow button')].some((e) => e.getBoundingClientRect().right > innerWidth));

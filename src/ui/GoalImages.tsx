@@ -100,7 +100,7 @@ export const VisionSection = forwardRef<HTMLDetailsElement, { g: Goal; onAdd: ()
         <Dialog title="Supprimer cette image ?" onClose={() => setRemoving(null)}
           footer={<><button type="button" className="byk-btn" onClick={() => setRemoving(null)}>Annuler</button>
             <button type="button" className="byk-btn byk-btn--danger" onClick={() => { const id = removing; setRemoving(null); void G.removeGoalImage(g.id, id).then(() => toast('Image supprimée.')); }}>Supprimer l'image</button></>}>
-          <p>L'image est retirée de cet appareil. {removing === g.coverId ? "L'en-tête n'aura plus de fond. " : ''}L'objectif, ses listes et ses mesures ne changent pas.</p>
+          <p>L'image est supprimée. {removing === g.coverId ? "L'en-tête n'aura plus de fond. " : ''}L'objectif, ses listes et ses mesures ne changent pas.</p>
         </Dialog>
       )}
     </details>

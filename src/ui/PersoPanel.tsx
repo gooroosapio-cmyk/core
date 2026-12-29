@@ -35,7 +35,7 @@ export function PersoPanel() {
   const income = seriesOf(metrics, 'income').at(-1);
   return (
     <section className="byk-perso" aria-label="Données personnelles">
-      <p className="byk-perso__note"><Icon name="lock" size={16} /> Données personnelles, gardées sur cet appareil et jamais transmises. Elles sont incluses dans tes sauvegardes JSON.</p>
+      <p className="byk-perso__note"><Icon name="lock" size={16} /> Données personnelles, visibles de toi seul.</p>
       <ul className="byk-plain byk-pkpis">
         {ks.map((k, i) => (
           <li key={k.key} style={{ ['--i' as string]: i }}>

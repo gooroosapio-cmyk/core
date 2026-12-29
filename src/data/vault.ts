@@ -4,7 +4,7 @@ import { saving } from './save';
 import { secretCheck } from '../domain/resources';
 import type { VaultDoc, VaultFile, VaultKind } from './types';
 
-/** Coffre : documents importants conservés uniquement sur cet appareil (jamais synchronisés, exclus des exports par défaut). */
+/** Coffre : documents importants sur l'appareil, et dans le compte si l'utilisateur l'a accepté (réglage vaultSync) ; exclus des exports par défaut. */
 export const VAULT_KINDS: { key: VaultKind; label: string; icon: 'idcard' | 'passport' | 'car' | 'wallet' | 'receipt' | 'file' | 'vault' }[] = [
   { key: 'identite', label: "Pièce d'identité", icon: 'idcard' },
   { key: 'passeport', label: 'Passeport', icon: 'passport' },

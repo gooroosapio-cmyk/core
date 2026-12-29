@@ -45,7 +45,7 @@ export function TrashView() {
           <button type="button" className="byk-btn" onClick={() => setPurge(null)}>Annuler</button>
           <button type="button" className="byk-btn byk-btn--danger" onClick={() => void doPurge()}>Supprimer définitivement</button>
         </>}>
-          <p>{purge.length === 1 ? `« ${purge[0].title} »` : `${purge.length} tâches`} {purge.length > 1 ? 'seront effacées' : 'sera effacée'} de cet appareil. Cette action est irréversible.</p>
+          <p>{purge.length === 1 ? `« ${purge[0].title} »` : `${purge.length} tâches`} {purge.length > 1 ? 'seront effacées' : 'sera effacée'} définitivement. Cette action est irréversible.</p>
           {noteCount(purge.map((t) => t.id)) > 0 && (
             <label className="byk-switch"><input type="checkbox" checked={keepNotes} onChange={(e) => setKeepNotes(e.target.checked)} /> Conserver les {noteCount(purge.map((t) => t.id))} note(s) associée(s)</label>
           )}

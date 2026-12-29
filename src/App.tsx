@@ -22,6 +22,7 @@ import { dayState, logMap, trackItems } from './domain/tracker';
 import { ListView } from './views/ListView';
 
 import { MyDay } from './views/MyDay';
+import { Tour } from './ui/Tour';
 import { PremiumPrompt, PremiumView } from './views/PremiumView';
 import { LoginView, WelcomeView, wasWelcomed } from './views/WelcomeView';
 import { useSync } from './sync/controller';
@@ -34,6 +35,7 @@ const TrashView = lazy(() => import('./views/TrashView').then((m) => ({ default:
 const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ default: m.SettingsView })));
 const AtlasView = lazy(() => import('./views/AtlasView').then((m) => ({ default: m.AtlasView })));
 const KnowledgeView = lazy(() => import('./views/KnowledgeView').then((m) => ({ default: m.KnowledgeView })));
+const QuestionView = lazy(() => import('./views/QuestionView').then((m) => ({ default: m.QuestionView })));
 const ReviewView = lazy(() => import('./views/ReviewView').then((m) => ({ default: m.ReviewView })));
 const GoalsView = lazy(() => import('./views/GoalsView').then((m) => ({ default: m.GoalsView })));
 const GoalView = lazy(() => import('./views/GoalView').then((m) => ({ default: m.GoalView })));
@@ -168,6 +170,7 @@ export function App() {
             <Route path="/ressources/materielles" element={<MaterialResourcesView />} />
             <Route path="/ressources/:id" element={<ResourceView />} />
             <Route path="/savoirs" element={<AtlasView />} />
+            <Route path="/savoirs/questions/:id" element={<QuestionView />} />
             <Route path="/savoirs/:id" element={<KnowledgeView />} />
             <Route path="/connaissances" element={<Navigate to="/savoirs" replace />} />
             <Route path="/connaissances/:id" element={<LegacyKnowledge />} />
@@ -197,6 +200,7 @@ export function App() {
       {detailOpen && (
         <TaskDetail key={openId} id={openId!} today={today} tz={settings.timeZone} onClose={() => open(null)} onOpen={(id) => open(id)} />
       )}
+      <Tour />
       <PremiumPrompt />
       <FullscreenManager />
       <ContextMenuLayer />

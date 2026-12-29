@@ -1,3 +1,4 @@
+import { updateSettings } from '../data/actions';
 import { useSyncExternalStore } from 'react';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import Dexie from 'dexie';
@@ -16,6 +17,7 @@ export interface SyncState {
   enabled: boolean;
   includePersonal: boolean;
   includeFinance: boolean;
+  includeVault: boolean;      // Coffre : accord distinct, désactivé par défaut
   status: 'idle' | 'syncing' | 'error' | 'offline';
   lastSync: string | null;
   last: SyncReport | null;
@@ -26,7 +28,7 @@ export interface SyncState {
 }
 
 let state: SyncState = {
-  configured: syncConfigured, ready: !syncConfigured, user: null, enabled: false, includePersonal: false, includeFinance: false,
+  configured: syncConfigured, ready: !syncConfigured, user: null, enabled: false, includePersonal: false, includeFinance: false, includeVault: false,
   status: 'idle', lastSync: null, last: null, error: null, recovery: false, isAdmin: false, mfaRequired: false,
 };
 const listeners = new Set<() => void>();
@@ -77,8 +79,8 @@ function toUser(u: AuthUser | null | undefined): SyncState['user'] {
 export async function initSync() {
   if (started || !syncConfigured) return;
   started = true;
-  const [enabled, includePersonal, includeFinance, lastSync] = await Promise.all([syncMeta('enabled', false), syncMeta('includePersonal', false), syncMeta('includeFinance', false), syncMeta<string | null>('lastSync', null)]);
-  set({ enabled, includePersonal, includeFinance, lastSync });
+  const [enabled, includePersonal, includeFinance, includeVault, lastSync] = await Promise.all([syncMeta('enabled', false), syncMeta('includePersonal', false), syncMeta('includeFinance', false), syncMeta('includeVault', false), syncMeta<string | null>('lastSync', null)]);
+  set({ enabled, includePersonal, includeFinance, includeVault, lastSync });
   if (!hasSessionHint()) { set({ ready: true }); return; }
   await attach();
 }
@@ -196,8 +198,13 @@ export async function signOut(opts: { everywhere?: boolean } = {}) {
   // des autres comptes, et part à la prochaine connexion de ce même compte. Rien n'est demandé à l'utilisateur.
   let sent = !state.enabled;
   if (state.enabled && uid) {
-    for (let i = 0; running && i < 40; i++) await new Promise((r) => setTimeout(r, 250));
-    sent = !!(await Promise.race([syncNow(), new Promise<null>((r) => setTimeout(() => r(null), 10_000))]));
+    if (state.status === 'error') set({ status: 'idle' }); // une erreur passée n'empêche pas ce dernier essai
+    // Un cycle peut démarrer entre l'attente et l'envoi (syncNow rend alors null) : on réessaie dans la limite de 10 s.
+    const until = Date.now() + 10_000;
+    while (!sent && Date.now() < until && navigator.onLine && state.status !== 'error') {
+      if (running) { await new Promise((r) => setTimeout(r, 200)); continue; }
+      sent = !!(await Promise.race([syncNow(), new Promise<null>((r) => setTimeout(() => r(null), Math.max(0, until - Date.now())))]));
+    }
   }
   stopLoop();
   set({ enabled: false, status: 'idle' });
@@ -209,7 +216,7 @@ export async function signOut(opts: { everywhere?: boolean } = {}) {
     try { await Dexie.delete(name); } catch { /* base occupée par un autre onglet : elle reste fermée, invisible des autres comptes */ }
   }
   try { sessionStorage.clear(); } catch { /* indisponible */ }
-  set({ user: null, enabled: false, includePersonal: false, includeFinance: false, lastSync: null, last: null, status: 'idle', error: null, isAdmin: false, mfaRequired: false });
+  set({ user: null, enabled: false, includePersonal: false, includeFinance: false, includeVault: false, lastSync: null, last: null, status: 'idle', error: null, isAdmin: false, mfaRequired: false });
 }
 
 // ---------- Sécurité du compte ----------
@@ -306,6 +313,20 @@ export async function setIncludeFinance(on: boolean) {
   set({ includeFinance: on });
   schedule(0);
 }
+/** Coffre : accord distinct (désactivé par défaut), enregistré dans le compte pour valoir sur tous les appareils. */
+export async function setIncludeVault(on: boolean) {
+  await updateSettings({ vaultSync: on });
+  await applyVaultChoice();
+}
+/** Applique l'accord enregistré dans le compte (choisi ici ou sur un autre appareil). */
+async function applyVaultChoice() {
+  const on = (await db.settings.get('main'))?.vaultSync === true;
+  if (on === state.includeVault) return;
+  await db.syncMeta.put({ key: 'includeVault', value: on });
+  if (on) await resetCursor();
+  set({ includeVault: on });
+  schedule(0);
+}
 export async function setIncludePersonal(on: boolean) {
   await db.syncMeta.put({ key: 'includePersonal', value: on });
   if (on) await resetCursor(); // relit le compte pour récupérer le Profil déjà envoyé depuis un autre appareil
@@ -329,7 +350,9 @@ export async function syncNow(): Promise<SyncReport | null> {
   try {
     const c = await client();
     const prefer = await syncMeta<'local' | 'remote'>('prefer', 'local');
-    const report = await syncOnce(supabaseRemote(c, state.user.id), { includePersonal: state.includePersonal, includeFinance: state.includeFinance, prefer });
+    await applyVaultChoice();
+    const report = await syncOnce(supabaseRemote(c, state.user.id), { includePersonal: state.includePersonal, includeFinance: state.includeFinance, includeVault: state.includeVault, prefer });
+    await applyVaultChoice(); // l'accord vient peut-être d'arriver d'un autre appareil
     await db.syncMeta.put({ key: 'prefer', value: 'local' }); // le choix « compte prioritaire » ne vaut que pour la première fusion
     set({ status: 'idle', last: report, lastSync: new Date().toISOString() });
     return report;

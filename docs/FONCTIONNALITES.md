@@ -1,5 +1,15 @@
 # Fonctionnalités, limites et suite
 
+## v3.14.0 — Lavande claire, horizons et Grandes questions (30 décembre 2026)
+
+- **Thèmes** « Lavande claire » (par défaut pour les nouveaux comptes) et « Nuit lavande », accent « Ardoise ». Le thème déjà choisi n'est pas changé.
+- **Objectifs par horizon** : court (92 jours ou moins), moyen (jusqu'à 366 jours), long ; calculé d'après l'échéance ou choisi dans la fiche. Onglets Tous / Court / Moyen / Long.
+- **Grandes questions** (Savoirs) : regroupent des fiches de plusieurs domaines, dans l'ordre voulu, avec une séance de révision dédiée.
+- **Tout dans le compte (Supabase)** : les Grandes questions, l'apparence, les réglages d'affichage et les notifications lues sont synchronisés. Le Coffre l'est aussi après accord (bouton dans le Coffre ou Paramètres). Restent propres à l'appareil : l'autorisation de notifier et le plein écran, qui dépendent du navigateur. L'appareil garde une copie de travail pour le hors ligne, retirée à la déconnexion.
+- **Fichiers** : jusqu'à 20 Mo acceptés par le serveur (10 Mo avant) ; un fichier supprimé quitte aussi le stockage.
+- **Présentation** : carrousel de 5 étapes, montré une fois par compte, relançable depuis Paramètres › À propos.
+- **Serveur** : migrations `v314_questions_type` et `v314_vault_types_and_file_limit`.
+
 ## v3.13.2 — Fiche tâche (30 décembre 2026)
 
 - Le titre et les étapes longues s'affichent en entier : le champ grandit avec le texte.

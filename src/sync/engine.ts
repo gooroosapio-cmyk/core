@@ -16,14 +16,21 @@ import type { PushOp, Remote, RemoteRow, SyncConflict, SyncShadow } from './type
 
 export const SYNC_TABLES = ['groups', 'lists', 'tasks', 'days', 'arbitrations', 'notes', 'knowledge', 'reviews', 'goals', 'measures',
   'resources', 'habits', 'trackLogs', 'journals', 'entries', 'vision', 'files', 'settings', 'metrics',
-  'finAccounts', 'finBalances', 'finPoints', 'finItems', 'debtors', 'finMoves'] as const;
+  'finAccounts', 'finBalances', 'finPoints', 'finItems', 'debtors', 'finMoves', 'questions', 'vault', 'vaultFiles'] as const;
+/** À augmenter à chaque ajout dans SYNC_TABLES. */
+const TYPES_VERSION = 314;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 /** Données de santé et de budget (Profil) : envoyées seulement si l'utilisateur l'a choisi. */
 export const PERSONAL_TABLES: SyncTable[] = ['metrics'];
 /** Ressources financières (comptes, soldes, bilan, débiteurs, dépenses) : accord distinct, désactivé par défaut. */
 export const FINANCE_TABLES: SyncTable[] = ['finAccounts', 'finBalances', 'finPoints', 'finItems', 'debtors', 'finMoves'];
-/** Réglages partagés entre appareils ; l'apparence, les notifications et l'état d'affichage restent propres à chaque appareil. */
-export const SHARED_SETTINGS = ['timeZone', 'arbitrationTime', 'resourceCategories', 'rates', 'reviewLimit', 'visionHidden', 'persoCurrency', 'firstName'] as const;
+/** Coffre (pièces d'identité, documents) : accord distinct, désactivé par défaut. */
+export const VAULT_TABLES: SyncTable[] = ['vault', 'vaultFiles'];
+/** Tables dont chaque ligne porte un fichier, rangé dans le stockage privé du compte. */
+const BLOB_TABLES: SyncTable[] = ['files', 'vaultFiles'];
+/** Réglages enregistrés dans le compte (3.14 : apparence, affichage et notifications lues compris). Restent propres à l'appareil : l'autorisation de notifier et le plein écran, qui dépendent du navigateur. */
+export const SHARED_SETTINGS = ['timeZone', 'arbitrationTime', 'resourceCategories', 'rates', 'reviewLimit', 'visionHidden', 'persoCurrency', 'firstName',
+  'theme', 'lightTheme', 'darkTheme', 'colorMode', 'accent', 'tones', 'texture', 'largeText', 'cardArt', 'notify', 'viewPrefs', 'navFold', 'seenNotifications', 'tourSeen', 'vaultSync'] as const;
 
 const PK: Partial<Record<SyncTable, string>> = { arbitrations: 'date' };
 const pkOf = (t: SyncTable) => PK[t] ?? 'id';
@@ -46,7 +53,7 @@ const eq = (a: unknown, b: unknown) => stable(a) === stable(b);
 /** Ce qui part au serveur pour une ligne : jamais le contenu binaire d'un fichier, seulement les réglages partagés. */
 export function toData(t: SyncTable, row: Record<string, unknown>): Record<string, unknown> {
   let r: Record<string, unknown> = row;
-  if (t === 'files') { const { blob: _b, ...rest } = row; r = rest; }
+  if (BLOB_TABLES.includes(t)) { const { blob: _b, ...rest } = row; r = rest; }
   if (t === 'settings') r = Object.fromEntries(SHARED_SETTINGS.filter((k) => row[k] !== undefined).map((k) => [k, row[k]]));
   return JSON.parse(JSON.stringify(r)) as Record<string, unknown>;
 }
@@ -67,10 +74,10 @@ const filePath = (uid: string, id: string) => `${uid}/${id}`;
 const meta = async <T>(key: string, fallback: T): Promise<T> => ((await db.syncMeta.get(key))?.value as T | undefined) ?? fallback;
 const setMeta = (key: string, value: unknown) => db.syncMeta.put({ key, value });
 
-export interface SyncOptions { includePersonal: boolean; includeFinance?: boolean; prefer: 'local' | 'remote' }
+export interface SyncOptions { includePersonal: boolean; includeFinance?: boolean; includeVault?: boolean; prefer: 'local' | 'remote' }
 export interface SyncReport { pulled: number; pushed: number; conflicts: number; pendingFiles: number; rejected?: number }
 
-const activeTables = (o: SyncOptions) => SYNC_TABLES.filter((t) => (o.includePersonal || !PERSONAL_TABLES.includes(t)) && (o.includeFinance || !FINANCE_TABLES.includes(t)));
+const activeTables = (o: SyncOptions) => SYNC_TABLES.filter((t) => (o.includePersonal || !PERSONAL_TABLES.includes(t)) && (o.includeFinance || !FINANCE_TABLES.includes(t)) && (o.includeVault || !VAULT_TABLES.includes(t)));
 
 /**
  * Prépare l'appareil pour un compte. Si l'appareil a déjà été synchronisé avec un AUTRE compte,
@@ -97,8 +104,8 @@ async function writeLocal(t: SyncTable, pk: string, data: Record<string, unknown
     return;
   }
   const row = { ...data, [pkOf(t)]: pk } as Record<string, unknown>;
-  if (t === 'files') {
-    if (!blob) { const cur = await db.files.get(pk); if (!cur) return; row.blob = cur.blob; } else row.blob = blob;
+  if (BLOB_TABLES.includes(t)) {
+    if (!blob) { const cur = await table(t).get(pk); if (!cur) return; row.blob = cur.blob; } else row.blob = blob;
   }
   await table(t).put(row);
 }
@@ -144,9 +151,9 @@ async function applyRemote(remote: Remote, row: RemoteRow, o: SyncOptions): Prom
     await addConflict({ table: t, pk, kind: 'restored', fields: {}, kept: 'remote' });
   }
   if (!local) {
-    if (t === 'files') {
+    if (BLOB_TABLES.includes(t)) {
       try { await writeLocal(t, pk, remoteData, await remote.download(filePath(remote.uid, pk))); }
-      catch { const p = await meta<string[]>('pendingFiles', []); if (!p.includes(pk)) await setMeta('pendingFiles', [...p, pk]); return true; }
+      catch { const p = await meta<string[]>('pendingFiles', []), ref = t === 'files' ? pk : k; await db.syncShadow.put(nextShadow); if (!p.includes(ref)) await setMeta('pendingFiles', [...p, ref]); return true; }
     } else await writeLocal(t, pk, remoteData);
     await db.syncShadow.put(nextShadow);
     return true;
@@ -165,7 +172,11 @@ async function applyRemote(remote: Remote, row: RemoteRow, o: SyncOptions): Prom
   for (const key of keys) {
     const base = shadow.data[key], mine = local[key], theirs = remoteData[key];
     const changedHere = !eq(mine, base), changedThere = !eq(theirs, base);
-    if (changedHere) {
+    if (t === 'settings' && changedHere && changedThere && !eq(mine, theirs)) {
+      // Réglages : pas d'alerte de conflit. Première mise en commun d'un réglage : la version du compte ; ensuite, le dernier choix fait ici.
+      if (key === 'seenNotifications') merged[key] = [...new Set([...(theirs as string[] ?? []), ...(mine as string[] ?? [])])].slice(-500);
+      else merged[key] = base === undefined && theirs != null ? theirs : mine;
+    } else if (changedHere) {
       if (changedThere && !eq(mine, theirs)) clash[key] = { local: mine, remote: theirs };
       if (mine !== undefined) merged[key] = mine;
     } else if (theirs !== undefined) merged[key] = theirs;
@@ -191,10 +202,11 @@ async function retryFiles(remote: Remote) {
   if (!pending.length) return 0;
   const left: string[] = [];
   for (const id of pending) {
-    const sh = await db.syncShadow.get(`files:${id}`);
+    const vaultFile = id.startsWith('vaultFiles:'), pk = vaultFile ? id.slice(11) : id;
+    const sh = await db.syncShadow.get(vaultFile ? id : `files:${id}`);
     try {
       if (!sh) { left.push(id); continue; }
-      await writeLocal('files', id, sh.data, await remote.download(filePath(remote.uid, id)));
+      await writeLocal(vaultFile ? 'vaultFiles' : 'files', pk, sh.data, await remote.download(filePath(remote.uid, pk)));
     } catch { left.push(id); }
   }
   await setMeta('pendingFiles', left);
@@ -202,6 +214,7 @@ async function retryFiles(remote: Remote) {
 }
 
 async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number; conflicts: number; rejected: number }> {
+  const waiting = new Set(await meta<string[]>('pendingFiles', [])); // fichiers pas encore téléchargés : absents ici, mais pas supprimés
   const ops: { op: PushOp; t: SyncTable; pk: string; data?: Record<string, unknown> }[] = [];
   for (const t of activeTables(o)) {
     const rows = t === 'settings' ? [await db.settings.get('main')].filter(Boolean) as unknown as Record<string, unknown>[] : await table(t).toArray();
@@ -214,7 +227,7 @@ async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number
       const objectId = sh?.objectId ?? await objectIdOf(t, pk, remote.uid);
       const base = { op_id: crypto.randomUUID(), object_id: objectId, type: TYPE(t), natural_key: `${t}:${pk}` };
       if (!sh) {
-        if (t === 'files' && row.blob instanceof Blob) await remote.upload(filePath(remote.uid, pk), row.blob);
+        if (BLOB_TABLES.includes(t) && row.blob instanceof Blob) await remote.upload(filePath(remote.uid, pk), row.blob);
         ops.push({ op: { ...base, kind: 'upsert', patch: data, base: {}, base_rev: null }, t, pk, data });
       } else if (!eq(data, sh.data)) {
         const patch: Record<string, unknown> = {}, was: Record<string, unknown> = {};
@@ -224,7 +237,7 @@ async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number
         ops.push({ op: { ...base, kind: 'upsert', patch, base: was, base_rev: sh.rev }, t, pk, data });
       }
     }
-    if (t !== 'settings') for (const [pk, sh] of shadows) if (!seen.has(pk)) {
+    if (t !== 'settings') for (const [pk, sh] of shadows) if (!seen.has(pk) && !(BLOB_TABLES.includes(t) && waiting.has(t === 'files' ? pk : `${t}:${pk}`))) {
       ops.push({ op: { op_id: crypto.randomUUID(), object_id: sh.objectId, type: TYPE(t), kind: 'delete', natural_key: `${t}:${pk}`, base_rev: sh.rev }, t, pk });
     }
   }
@@ -239,7 +252,10 @@ async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number
       const k = `${c.t}:${c.pk}`;
       if (r.status === 'conflict') { conflicts++; continue; } // la prochaine lecture apporte l'état du serveur et fusionne
       if (r.status === 'rejected') { rejected++; await db.syncShadow.delete(k); continue; } // identifiant d'un autre compte : rien n'est écrit chez lui ; renvoyé ensuite sous l'identifiant de ce compte
-      if (c.op.kind === 'delete') await db.syncShadow.delete(k);
+      if (c.op.kind === 'delete') {
+        await db.syncShadow.delete(k);
+        if (BLOB_TABLES.includes(c.t)) await remote.remove?.(filePath(remote.uid, c.pk)).catch(() => { /* fichier déjà absent */ }); // le fichier quitte aussi le serveur
+      }
       else await db.syncShadow.put({ k, table: c.t, pk: c.pk, objectId: r.object_id, rev: r.rev, data: c.data! });
     }
   }
@@ -248,6 +264,8 @@ async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number
 
 /** Un cycle : lire ce qui a changé ailleurs, fusionner, envoyer ce qui a changé ici. */
 export async function syncOnce(remote: Remote, o: SyncOptions): Promise<SyncReport> {
+  // Nouveau type de données : l'ancienne version avait passé ces lignes sans les garder, on relit donc le compte une fois.
+  if (await meta<number>('typesVersion', 0) < TYPES_VERSION) { await resetCursor(); await setMeta('typesVersion', TYPES_VERSION); }
   let pulled = await pullAll(remote, o);
   const { pushed, conflicts, rejected } = await pushAll(remote, o);
   if (conflicts) { pulled += await pullAll(remote, o); await pushAll(remote, o); }

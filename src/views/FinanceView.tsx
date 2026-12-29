@@ -49,7 +49,7 @@ export function FinanceView() {
           <div>
             <button type="button" className="byk-link byk-back" onClick={() => nav('/ressources')}><Icon name="arrow-left" size={16} />Ressources</button>
             <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Ressources financières</span></h1>
-            <p className="byk-viewhead__date">Bilan, comptes, débiteurs et dépenses · sur cet appareil uniquement</p>
+            <p className="byk-viewhead__date">Bilan, comptes, débiteurs et dépenses</p>
           </div>
           <div className="byk-viewhead__tools"><button type="button" className="byk-btn byk-btn--accent" onClick={() => setDialog({ point: true })}><Icon name="check" size={18} />Faire le point</button></div>
         </div>
@@ -67,7 +67,7 @@ export function FinanceView() {
         {tab === 'bilan' && <Balance d={data} open={setDialog} />}
         {tab === 'debiteurs' && <Debtors d={data} open={setDialog} />}
         {tab === 'depenses' && <Spending d={data} open={setDialog} />}
-        <p className="byk-hint byk-fin__privacy"><Icon name="lock" size={14} /> Données personnelles : elles restent sur cet appareil et ne sont jamais synchronisées sans ton accord (Paramètres › Compte). N’y mets jamais de numéro complet, de code PIN ni de mot de passe.</p>
+        <p className="byk-hint byk-fin__privacy"><Icon name="lock" size={14} /> Données personnelles, visibles de toi seul. Tu choisis de les enregistrer ou non dans ton compte (Paramètres › Données). N’y mets jamais de numéro complet, de code PIN ni de mot de passe.</p>
       </div>
       <Dialogs dialog={dialog} close={() => setDialog(null)} open={setDialog} d={data} />
     </div>

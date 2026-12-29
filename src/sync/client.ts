@@ -69,6 +69,10 @@ export function supabaseRemote(c: SupabaseClient, uid: string): Remote {
       if (error || !data) throw new Error(error?.message ?? 'Fichier introuvable');
       return data;
     },
+    async remove(path) {
+      const { error } = await bucket().remove([path]);
+      if (error) throw new Error(error.message);
+    },
   };
 }
 
@@ -86,6 +90,6 @@ export function authMessage(e: unknown): string {
   if (/provider is not enabled|Unsupported provider/i.test(m)) return 'La connexion Google n’est pas encore activée sur le serveur.';
   if (/Password should be|weak/i.test(m)) return 'Mot de passe trop faible : au moins 8 caractères, mélange lettres et chiffres.';
   if (/rate limit|too many/i.test(m)) return 'Trop de tentatives : réessaie dans quelques minutes.';
-  if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Pas de connexion au serveur. Tes données restent sur cet appareil.';
+  if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Pas de connexion au serveur. Tes changements partiront à la reconnexion.';
   return m;
 }

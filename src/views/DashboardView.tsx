@@ -198,7 +198,7 @@ export function DashboardView() {
             {d.cost.converted && d.cost.converted.missing.length > 0 && <p className="byk-hint">Non convertis faute de taux : {d.cost.converted.missing.join(', ')}.</p>}
           </Card>
         </div>
-        <p className="byk-dash__foot byk-muted"><Icon name="lock" size={14} /> Calculé sur cet appareil, à partir de tes données locales.</p>
+        <p className="byk-dash__foot byk-muted"><Icon name="lock" size={14} /> Calculé à partir de tes données, visibles de toi seul.</p>
       </div>
     </div>
   );

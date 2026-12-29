@@ -1,8 +1,8 @@
 import type { ColorMode, Settings, ThemeKey } from '../data/types';
 
 /** Thèmes sombres ; tous les autres sont clairs ('auto' n'est plus qu'un ancien réglage, lu comme « Système »). */
-export const DARK_THEMES: ThemeKey[] = ['graphite', 'midnight', 'forest'];
-export const LIGHT_THEMES: ThemeKey[] = ['ivory', 'beige', 'white', 'screen', 'sage', 'lavender'];
+export const DARK_THEMES: ThemeKey[] = ['nuit', 'graphite', 'midnight', 'forest'];
+export const LIGHT_THEMES: ThemeKey[] = ['clair', 'ivory', 'beige', 'white', 'screen', 'sage', 'lavender'];
 export const isDark = (t: ThemeKey) => DARK_THEMES.includes(t);
 
 /** Mode et styles choisis, avec reprise des anciens réglages (un seul champ « theme »). */

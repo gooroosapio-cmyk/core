@@ -40,7 +40,7 @@ Vérifié sur le code, l'historique Git, le site en production et le projet Supa
 | Droit d'accès et portabilité | Export complet en JSON (Coffre compris), CSV des tâches, rapport PDF, JSON pour IA ou Markdown. |
 | Droit à l'effacement | « Supprimer mon compte » : fichiers retirés du stockage, puis `byk_delete_account` (droits du titulaire seulement, code exigé si la double authentification est active) supprime les données et le compte. |
 | Offre | Lue dans `app_metadata.plan`, que seul le serveur peut écrire (le compte principal est Pro, le compte de test est Free). |
-| Coffre | Jamais envoyé au serveur (documents d'identité) : à conserver avec une sauvegarde JSON « Coffre compris ». |
+| Coffre | Envoyé au serveur seulement si l'utilisateur l'accepte (Coffre › Enregistrer dans mon compte ; désactivé par défaut). Stockage privé, réservé au compte par les règles d'accès ; chiffré en transit et sur disque par l'hébergeur, pas de bout en bout. Supprimer un document retire aussi son fichier du serveur. |
 | Taille | Chaque objet est limité à 256 Ko côté serveur (contrainte `objects_data_size`). |
 
 Toujours à faire de ton côté : activer « Prevent use of leaked passwords » dans Supabase et changer le mot de passe du compte de test.

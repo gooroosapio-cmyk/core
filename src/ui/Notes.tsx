@@ -96,7 +96,7 @@ function NoteEditor({ id, onClose }: { id: string; onClose: () => void }) {
   if (!n) return null;
   return (
     <Dialog title={n.title || 'Note'} onClose={onClose} wide footer={<>
-      <span className={`byk-save byk-save--${save.phase}`} aria-live="polite">{save.phase === 'saving' ? 'Enregistrement…' : save.phase === 'error' ? 'Erreur : non enregistré' : 'Enregistré sur cet appareil'}</span>
+      <span className={`byk-save byk-save--${save.phase}`} aria-live="polite">{save.phase === 'saving' ? 'Enregistrement…' : save.phase === 'error' ? 'Erreur : non enregistré' : 'Enregistré'}</span>
       <button type="button" className="byk-btn byk-btn--accent" onClick={onClose}>Terminé</button>
     </>}>
       <div className="byk-row">
@@ -206,7 +206,7 @@ function BodyEditor({ note }: { note: Note }) {
         placeholder={'Écris librement. # Titre, - liste, - [ ] case, > citation, ``` code, [lien](https://…)'}
         onChange={(e) => change(e.target.value)} onBlur={flush}
         onPaste={(e) => { const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith('image/')); if (imgs.length) { e.preventDefault(); void attach(imgs, true); } }} />
-      <p className="byk-hint">Enregistrement automatique. Images et documents restent sur cet appareil (20 Mo maximum par fichier) et sont inclus dans l'export JSON.</p>
+      <p className="byk-hint">Enregistrement automatique. Images et documents sont enregistrés dans ton compte (20 Mo maximum par fichier).</p>
     </div>
   );
 }

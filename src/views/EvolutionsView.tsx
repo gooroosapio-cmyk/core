@@ -55,7 +55,7 @@ export function EvolutionsView() {
         <div className="byk-viewhead__row">
           <div>
             <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Évolutions</span></h1>
-            <p className="byk-viewhead__date">Calculées sur cet appareil à partir de tes données</p>
+            <p className="byk-viewhead__date">Calculées à partir de tes données</p>
           </div>
         </div>
         <DashNav />

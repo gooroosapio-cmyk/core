@@ -16,7 +16,7 @@ import { Dialog, Icon, toast } from './primitives';
 const TABLE_LABEL: Record<string, string> = {
   tasks: 'Tâche', lists: 'Liste', groups: 'Groupe', days: 'Ma journée', arbitrations: 'Arbitrage', notes: 'Note', knowledge: 'Savoir',
   reviews: 'Révision', goals: 'Objectif', measures: 'Mesure', resources: 'Ressource', habits: 'Habitude', trackLogs: 'Pointage',
-  journals: 'Journal', entries: 'Page de journal', vision: 'Post-it', files: 'Pièce jointe', settings: 'Réglages', metrics: 'Profil', finAccounts: 'Compte financier', finBalances: 'Solde', finPoints: 'Point hebdomadaire', finItems: 'Bilan', debtors: 'Débiteur', finMoves: 'Opération',
+  journals: 'Journal', entries: 'Page de journal', vision: 'Post-it', files: 'Pièce jointe', settings: 'Réglages', questions: 'Grande question', vault: 'Coffre', vaultFiles: 'Fichier du coffre', metrics: 'Profil', finAccounts: 'Compte financier', finBalances: 'Solde', finPoints: 'Point hebdomadaire', finItems: 'Bilan', debtors: 'Débiteur', finMoves: 'Opération',
 };
 const short = (v: unknown) => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s == null ? '—' : s.length > 60 ? `${s.slice(0, 57)}…` : s; };
 
@@ -169,8 +169,9 @@ export function PrivacyPanel() {
       <p className="byk-hint">Tes données sont enregistrées dans ton compte sur le serveur (Supabase, Union européenne), accessibles uniquement avec ta session : chaque ligne est liée à ton compte et le serveur refuse toute lecture par un autre compte. Les échanges sont chiffrés (HTTPS). Cet appareil n’en garde qu’une copie de travail, retirée à la déconnexion.</p>
       <label className="byk-switch"><input type="checkbox" checked={s.includePersonal} onChange={(e) => void S.setIncludePersonal(e.target.checked)} /> Enregistrer aussi mes données de santé du Profil (poids, sommeil, budget…)</label>
       <label className="byk-switch"><input type="checkbox" checked={s.includeFinance} onChange={(e) => void S.setIncludeFinance(e.target.checked)} /> Enregistrer aussi mes ressources financières (comptes, bilan, débiteurs, dépenses)</label>
-      {(!s.includePersonal || !s.includeFinance) && <p className="byk-hint">Ce qui n’est pas coché n’est pas envoyé : il reste sur cet appareil et disparaît à la déconnexion.</p>}
-      <p className="byk-hint">Le Coffre (pièces d’identité, documents) reste sur cet appareil et n’est pas envoyé au serveur.</p>
+      <label className="byk-switch"><input type="checkbox" checked={s.includeVault} onChange={(e) => void S.setIncludeVault(e.target.checked)} /> Enregistrer aussi mon Coffre (pièces d’identité, documents)</label>
+      {(!s.includePersonal || !s.includeFinance || !s.includeVault) && <p className="byk-hint">Ce qui n’est pas coché n’est pas envoyé : il reste sur cet appareil et disparaît à la déconnexion.</p>}
+      <p className="byk-hint">Décocher arrête l’envoi, sans effacer ce qui est déjà dans ton compte. Pour retirer un document du serveur, supprime-le avant de décocher.</p>
       <div className="byk-row">
         <button type="button" className="byk-btn" onClick={() => void exportJson({ vault: true })}><Icon name="download" size={16} />Télécharger toutes mes données (JSON)</button>
       </div>

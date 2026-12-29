@@ -1,5 +1,10 @@
 # Rapport de tests — v3.13.2 (version pilote)
 
+## v3.14.0
+
+- Tests unitaires : 152/152. Tests en navigateur (serveur simulé) : 279/279, contrastes (axe) compris sur le thème Lavande claire.
+- Nouveaux : synchronisation des Grandes questions, des réglages et du Coffre (rien ne part sans accord), fichier en attente jamais pris pour une suppression, présentation montrée une seule fois.
+
 ## Tests de bout en bout : 268/268 réussis (3.13.2) · tests unitaires : 143/143
 
 Le serveur Supabase est simulé : session de test, lecture vide, envois acceptés, temps réel factice. Aucun appel au vrai serveur.

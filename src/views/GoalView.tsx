@@ -4,10 +4,10 @@ import * as A from '../data/actions';
 import * as G from '../data/goals';
 import { useDays, useLists, useNotes, useTasks, useToday } from '../data/hooks';
 import { useGoal, useMeasures } from '../data/useGoals';
-import type { Goal, GoalMeasure, GoalReview, Task } from '../data/types';
+import type { Goal, GoalHorizon, GoalMeasure, GoalReview, Task } from '../data/types';
 import { longDay, relDay } from '../domain/dates';
 import {
-  actionProgress, currentValue, daysLeft, eligibleTasks, fmtValue, gapText, goalLists, isOngoing, isOverdue, parseNumber,
+  actionProgress, currentValue, daysLeft, goalHorizon, HORIZON_LABEL, HORIZONS, eligibleTasks, fmtValue, gapText, goalLists, isOngoing, isOverdue, parseNumber,
   PRIORITY_LABEL, resultProgress, unitSuffix, SMART_NAMES, smartCheck, sortMeasures, STATE_LABEL, timeElapsed, UNIT_LABEL, type SmartKey,
 } from '../domain/goals';
 import { isOpen, myDayEntries, sortTasks } from '../domain/views';
@@ -117,6 +117,13 @@ function GoalSheet({ g }: { g: Goal }) {
               {g.deadline && <> · <span className={late ? 'byk-late' : ''}>{late ? `Échéance dépassée (${longDay(g.deadline).toLowerCase()})` : `Échéance ${relDay(g.deadline, today).toLowerCase()}`}</span></>}
               {' · '}<span className={`byk-smartbadge ${check.complete ? 'is-ok' : ''}`}>{check.complete ? 'SMART complet' : 'SMART incomplet'}</span>
             </p>
+            <label className="byk-hpick">
+              <span className="byk-sr">Horizon de l'objectif</span>
+              <select className={`byk-hpick__select is-${goalHorizon(g, today) ?? 'none'}`} value={g.horizon ?? ''} onChange={(e) => void G.updateGoal(g.id, { horizon: (e.target.value || null) as GoalHorizon | null })}>
+                <option value="">{(() => { const h = goalHorizon({ deadline: g.deadline }, today); return h ? `${HORIZON_LABEL[h]} (auto)` : 'Horizon : auto'; })()}</option>
+                {HORIZONS.map((h) => <option key={h} value={h}>{HORIZON_LABEL[h]}</option>)}
+              </select>
+            </label>
           </div>
           <div className="byk-viewhead__tools"><Menu label="Options de l'objectif" items={menu} /></div>
         </div>

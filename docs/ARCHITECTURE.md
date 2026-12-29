@@ -118,7 +118,7 @@ La tâche ouverte est dans l'URL (`?t=<id>`) : plier, déplier ou tourner l'écr
 
 ## Version 3.7
 
-- Base locale **version 9** : `vault` (métadonnées) et `vaultFiles` (fichiers) — **hors synchronisation** (absentes de `SYNC_TABLES`), exportées seulement avec `buildBackup({ vault: true })` ; une restauration sans coffre laisse le coffre en place.
+- Base locale **version 9** : `vault` (métadonnées) et `vaultFiles` (fichiers) — synchronisées seulement avec l'accord `vaultSync` (3.14), exportées seulement avec `buildBackup({ vault: true })` ; une restauration sans coffre laisse le coffre en place.
 - Pièces jointes de tâche : table `files` (`noteId` vide, `taskId` renseigné) ; synchronisées comme les autres pièces jointes si la synchronisation est active.
 - `JournalEntry.annotations` (passage, commentaire, couleur) ; `FinItem.icon` et `FinItem.photo` (data URL JPEG ≤ 250 Ko, validée).
 - `domain/tracker` : `dayRun`, `globalStreak`, `weekRuns`, `seriesHealth`. `domain/report` : `buildReport`, `reportJson`, `reportMarkdown`.

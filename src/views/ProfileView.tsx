@@ -8,7 +8,7 @@ export function ProfileView() {
         <div className="byk-viewhead__row">
           <div>
             <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Profil</span></h1>
-            <p className="byk-viewhead__date">Mes ressources personnelles · sur cet appareil</p>
+            <p className="byk-viewhead__date">Mes ressources personnelles</p>
           </div>
         </div>
       </header>

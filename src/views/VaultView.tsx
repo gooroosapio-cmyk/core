@@ -1,3 +1,4 @@
+import { setIncludeVault, useSync } from '../sync/controller';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRef, useState } from 'react';
 import { db } from '../data/db';
@@ -15,9 +16,10 @@ function expiryText(d: VaultDoc, today: string) {
   return { late: n < 0, soon: n >= 0 && n <= 60, text: n < 0 ? `Expiré depuis ${-n} j` : n === 0 ? "Expire aujourd'hui" : n <= 60 ? `Expire dans ${n} j` : `Valide jusqu'au ${longDay(d.expires)}` };
 }
 
-/** Coffre : pièces d'identité, passeports, cartes, factures et papiers importants (local uniquement). */
+/** Coffre : pièces d'identité, passeports, cartes, factures et papiers importants (enregistrés dans le compte avec accord). */
 export function VaultView() {
   const docs = useVault();
+  const sync = useSync();
   const today = useToday();
   const [kind, setKind] = useState<VaultKind | 'all'>('all');
   const [adding, setAdding] = useState(false);
@@ -37,7 +39,8 @@ export function VaultView() {
             <p className="byk-viewhead__date">{docs.length} document{docs.length > 1 ? 's' : ''}{soon.length ? ` · ${soon.length} à renouveler` : ''}</p>
           </div>
         </div>
-        <p className="byk-vault__lock"><Icon name="lock" size={14} /> Conservé uniquement sur cet appareil : jamais synchronisé, exclu des exports sauf demande explicite. Aucun mot de passe ni code ici.</p>
+        <p className="byk-vault__lock"><Icon name="lock" size={14} /> {sync.includeVault ? 'Enregistré dans ton compte, visible de toi seul.' : 'Conservé uniquement sur cet appareil, et effacé à la déconnexion.'} Aucun mot de passe ni code ici.</p>
+        {sync.user && !sync.includeVault && <button type="button" className="byk-btn byk-btn--accent" onClick={() => void setIncludeVault(true).then(() => toast('Ton coffre s’enregistre dans ton compte.'))}><Icon name="sync" size={18} />Enregistrer dans mon compte</button>}
       </header>
       <div className="byk-page">
         {present.length > 1 && (

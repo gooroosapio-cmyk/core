@@ -154,9 +154,16 @@ async function applyRemote(remote: Remote, row: RemoteRow, o: SyncOptions): Prom
   }
   if (!local) {
     if (BLOB_TABLES.includes(t)) {
-      try { await writeLocal(t, pk, remoteData, await remote.download(filePath(remote.uid, pk))); }
-      catch { const p = await meta<string[]>('pendingFiles', []), ref = t === 'files' ? pk : k; await db.syncShadow.put(nextShadow); if (!p.includes(ref)) await setMeta('pendingFiles', [...p, ref]); return true; }
-    } else await writeLocal(t, pk, remoteData);
+      // Le contenu est téléchargé ensuite (syncFiles) : un gros fichier ne retarde pas le reste.
+      const ref = t === 'files' ? pk : k;
+      await db.transaction('rw', db.syncMeta, db.syncShadow, async () => {
+        const p = await meta<string[]>('pendingFiles', []);
+        if (!p.includes(ref)) await setMeta('pendingFiles', [...p, ref]);
+        await db.syncShadow.put(nextShadow);
+      });
+      return true;
+    }
+    await writeLocal(t, pk, remoteData);
     await db.syncShadow.put(nextShadow);
     return true;
   }
@@ -266,23 +273,29 @@ async function pullAll(remote: Remote, o: SyncOptions): Promise<number> {
 async function retryFiles(remote: Remote) {
   const pending = await meta<string[]>('pendingFiles', []);
   if (!pending.length) return 0;
-  const left: string[] = [];
+  const done = new Set<string>();
   for (const id of pending) {
     const vaultFile = id.startsWith('vaultFiles:'), pk = vaultFile ? id.slice(11) : id;
-    const sh = await db.syncShadow.get(vaultFile ? id : `files:${id}`);
+    const shadow = () => db.syncShadow.get(vaultFile ? id : `files:${id}`);
     try {
-      if (!sh) { left.push(id); continue; }
-      await writeLocal(vaultFile ? 'vaultFiles' : 'files', pk, sh.data, await remote.download(filePath(remote.uid, pk)));
-    } catch { left.push(id); }
+      if (!(await shadow())) { done.add(id); continue; } // supprimé du compte entre-temps
+      const blob = await remote.download(filePath(remote.uid, pk)), sh = await shadow();
+      if (sh) await writeLocal(vaultFile ? 'vaultFiles' : 'files', pk, sh.data, blob);
+      done.add(id);
+    } catch { /* gardé en attente */ }
   }
-  await setMeta('pendingFiles', left);
-  return left.length;
+  // Relu au moment d'écrire : une lecture menée en parallèle a pu ajouter des fichiers en attente.
+  return db.transaction('rw', db.syncMeta, async () => {
+    const left = (await meta<string[]>('pendingFiles', [])).filter((id) => !done.has(id));
+    await setMeta('pendingFiles', left);
+    return left.length;
+  });
 }
 
-async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number; conflicts: number; rejected: number }> {
-  const waiting = new Set(await meta<string[]>('pendingFiles', [])); // fichiers pas encore téléchargés : absents ici, mais pas supprimés
+async function pushAll(remote: Remote, o: SyncOptions, blobs: boolean): Promise<{ pushed: number; conflicts: number; rejected: number }> {
   const ops: { op: PushOp; t: SyncTable; pk: string; data?: Record<string, unknown> }[] = [];
   for (const t of activeTables(o)) {
+    if (BLOB_TABLES.includes(t) !== blobs) continue;
     const keys = o.only ? [...(o.only.get(t) ?? [])] : null;
     if (keys && !keys.length) continue;
     const rows = t === 'settings' ? [await db.settings.get('main')].filter(Boolean) as unknown as Record<string, unknown>[]
@@ -309,7 +322,10 @@ async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number
         ops.push({ op: { ...base, kind: 'upsert', patch, base: was, base_rev: sh.rev }, t, pk, data });
       }
     }
-    if (t !== 'settings') for (const [pk, sh] of shadows) if (!seen.has(pk) && !(BLOB_TABLES.includes(t) && waiting.has(t === 'files' ? pk : `${t}:${pk}`))) {
+    // Fichiers pas encore téléchargés : absents ici, mais pas supprimés (relu après les ombres, puis présence revérifiée).
+    const waiting = new Set(blobs ? await meta<string[]>('pendingFiles', []) : []);
+    if (t !== 'settings') for (const [pk, sh] of shadows) if (!seen.has(pk)) {
+      if (blobs && (waiting.has(t === 'files' ? pk : `${t}:${pk}`) || await table(t).get(pk))) continue;
       ops.push({ op: { op_id: crypto.randomUUID(), object_id: sh.objectId, type: TYPE(t), kind: 'delete', natural_key: `${t}:${pk}`, base_rev: sh.rev }, t, pk });
     }
   }
@@ -334,16 +350,30 @@ async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number
   return { pushed: ops.length - rejected, conflicts, rejected };
 }
 
-/** Un cycle : lire ce qui a changé ailleurs, fusionner, envoyer ce qui a changé ici. */
-export async function syncOnce(remote: Remote, o: SyncOptions): Promise<SyncReport> {
+/** Un cycle sans le contenu des fichiers : lire ce qui a changé ailleurs, fusionner, envoyer ce qui a changé ici. */
+export async function syncData(remote: Remote, o: SyncOptions): Promise<SyncReport> {
   // Nouveau type de données : l'ancienne version avait passé ces lignes sans les garder, on relit donc le compte une fois.
   if (await meta<number>('typesVersion', 0) < TYPES_VERSION) { await resetCursor(); await setMeta('typesVersion', TYPES_VERSION); }
   let pulled = await pullAll(remote, o);
-  const { pushed, conflicts, rejected } = await pushAll(remote, o);
-  if (conflicts) { pulled += await pullAll(remote, o); await pushAll(remote, o); }
-  const pendingFiles = await retryFiles(remote);
+  const { pushed, conflicts, rejected } = await pushAll(remote, o, false);
+  if (conflicts) { pulled += await pullAll(remote, o); await pushAll(remote, o, false); }
   await setMeta('lastSync', new Date().toISOString());
-  return { pulled, pushed, conflicts: await db.syncConflicts.count(), pendingFiles, rejected };
+  return { pulled, pushed, conflicts: await db.syncConflicts.count(), pendingFiles: (await meta<string[]>('pendingFiles', [])).length, rejected };
+}
+
+/** Fichiers et photos : envois et téléchargements, menés à part pour ne jamais retarder les données (3.17.1). */
+export async function syncFiles(remote: Remote, o: SyncOptions): Promise<{ pushed: number; conflicts: number; rejected: number; pendingFiles: number }> {
+  const r = await pushAll(remote, o, true);
+  return { ...r, pendingFiles: await retryFiles(remote) };
+}
+
+/** Données puis fichiers, à la suite. */
+export async function syncOnce(remote: Remote, o: SyncOptions): Promise<SyncReport> {
+  const r = await syncData(remote, o);
+  let f = await syncFiles(remote, o);
+  const { pushed, rejected } = f;
+  if (f.conflicts) { r.pulled += await pullAll(remote, o); f = await syncFiles(remote, o); }
+  return { ...r, pushed: r.pushed + pushed, rejected: (r.rejected ?? 0) + rejected, conflicts: await db.syncConflicts.count(), pendingFiles: f.pendingFiles };
 }
 
 /** Reprend la version de l'autre appareil pour un conflit de champs. */

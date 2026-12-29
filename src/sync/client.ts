@@ -7,12 +7,33 @@ const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
 export const syncConfigured = Boolean(URL && KEY);
 const REF = URL.replace(/^https:\/\/([^.]+)\..*$/, '$1');
 
+/**
+ * 3.17.1 : aucune requête n'attend sans fin. Sur mobile, une réponse peut se perdre (veille, changement de réseau) sans que
+ * le navigateur ne le signale : sans délai, toute la synchronisation restait bloquée derrière elle.
+ */
+const RPC_TIMEOUT = 30_000, FILE_TIMEOUT = 300_000;
+const inflight = new Map<AbortController, number>();
+const boundedFetch: typeof fetch = (input, init) => {
+  const file = /\/storage\/v1\//.test(typeof input === 'string' ? input : input instanceof Request ? input.url : input.href);
+  const c = new AbortController();
+  if (init?.signal?.aborted) c.abort(); else init?.signal?.addEventListener('abort', () => c.abort(), { once: true });
+  if (!file) inflight.set(c, Date.now());
+  // Le délai couvre aussi la lecture du corps ; interrompre une requête déjà finie est sans effet.
+  setTimeout(() => { inflight.delete(c); c.abort(); }, file ? FILE_TIMEOUT : RPC_TIMEOUT);
+  return fetch(input, { ...init, signal: c.signal });
+};
+/** Retour au premier plan ou du réseau : les requêtes parties depuis plus de `ms` sont abandonnées, puis refaites. */
+export function abortStale(ms: number) {
+  for (const [c, at] of inflight) if (Date.now() - at > ms) { inflight.delete(c); c.abort(); }
+}
+
 let client: Promise<SupabaseClient> | null = null;
 /** Le client Supabase n'est chargé qu'à la demande (connexion, ou session déjà ouverte sur cet appareil). */
 export function getClient(): Promise<SupabaseClient> {
   if (!syncConfigured) return Promise.reject(new Error('Synchronisation non configurée.'));
   client ??= import('@supabase/supabase-js').then(({ createClient }) => createClient(URL, KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
+    global: { fetch: boundedFetch },
   }));
   return client;
 }
@@ -90,6 +111,7 @@ export function authMessage(e: unknown): string {
   if (/provider is not enabled|Unsupported provider/i.test(m)) return 'La connexion Google n’est pas encore activée sur le serveur.';
   if (/Password should be|weak/i.test(m)) return 'Mot de passe trop faible : au moins 8 caractères, mélange lettres et chiffres.';
   if (/rate limit|too many/i.test(m)) return 'Trop de tentatives : réessaie dans quelques minutes.';
+  if (/abort|timed? ?out/i.test(m)) return 'Le serveur met trop de temps à répondre. Nouvel essai automatique.';
   if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Pas de connexion au serveur. Tes changements partiront à la reconnexion.';
   return m;
 }

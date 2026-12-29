@@ -3,9 +3,9 @@ import { useSyncExternalStore } from 'react';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import Dexie from 'dexie';
 import { db, dbOwner } from '../data/db';
-import { authMessage, getClient, hasSessionHint, supabaseRemote, syncConfigured, urlAuthError } from './client';
+import { abortStale, authMessage, getClient, hasSessionHint, supabaseRemote, syncConfigured, urlAuthError } from './client';
 import { disablePush } from './push';
-import { bindAccount, isRemoteWrite, pkOf, resetCursor, SYNC_TABLES, syncMeta, syncOnce, type Dirty, type SyncReport, type SyncTable } from './engine';
+import { bindAccount, isRemoteWrite, pkOf, resetCursor, SYNC_TABLES, syncData, syncFiles, syncMeta, type Dirty, type SyncReport, type SyncTable } from './engine';
 
 /**
  * Pilote de la synchronisation : compte, activation (toujours un choix explicite de l'utilisateur),
@@ -213,7 +213,7 @@ export async function signOut(opts: { everywhere?: boolean } = {}) {
     const until = Date.now() + 10_000;
     while (!sent && Date.now() < until && navigator.onLine && state.status !== 'error') {
       if (running) { await new Promise((r) => setTimeout(r, 200)); continue; }
-      sent = !!(await Promise.race([syncNow(), new Promise<null>((r) => setTimeout(() => r(null), Math.max(0, until - Date.now())))]));
+      sent = !!(await Promise.race([syncNow().then((r) => (r ? filesRun ?? true : false)), new Promise<null>((r) => setTimeout(() => r(null), Math.max(0, until - Date.now())))]));
     }
   }
   stopLoop();
@@ -350,10 +350,10 @@ export async function setIncludePersonal(on: boolean) {
 }
 
 // ---------- Boucle ----------
-export function schedule(ms = 2500) {
+export function schedule(ms = 1000) {
   if (!state.enabled || !state.user) return;
   if (timer) clearTimeout(timer);
-  timer = setTimeout(() => void syncNow(), ms);
+  timer = setTimeout(() => { timer = null; void syncNow(); }, ms);
 }
 
 /** Éléments modifiés ici depuis le dernier envoi réussi. `null` : tout comparer (démarrage, nouvel accord, échec, contrôle régulier). */
@@ -363,6 +363,30 @@ const FULL_EVERY = 15 * 60_000;
 function mark(t: SyncTable, pk: unknown) {
   if (dirty) { const s = dirty.get(t) ?? new Set<string>(); s.add(String(pk)); dirty.set(t, s); }
   schedule();
+}
+
+let fails = 0;
+
+const remoteOptions = async () => ({ includePersonal: state.includePersonal, includeFinance: state.includeFinance, includeVault: state.includeVault, prefer: await syncMeta<'local' | 'remote'>('prefer', 'local') });
+/** Transferts de fichiers, en parallèle des données : une photo qui part lentement ne retient pas les tâches. */
+let filesRun: Promise<boolean> | null = null;
+let filesNext: Dirty | null | undefined;
+function queueFiles(only: Dirty | null) {
+  if (filesNext === undefined || only === null) filesNext = only;
+  else if (filesNext) for (const [t, s] of only) filesNext.set(t, new Set([...(filesNext.get(t) ?? []), ...s]));
+  filesRun ??= (async () => {
+    try {
+      while (filesNext !== undefined && state.user && state.enabled) {
+        const next: Dirty | null = filesNext;
+        filesNext = undefined;
+        const r = await syncFiles(supabaseRemote(await client(), state.user.id), { ...(await remoteOptions()), only: next });
+        if (state.last) set({ last: { ...state.last, pushed: state.last.pushed + r.pushed, pendingFiles: r.pendingFiles } });
+        if (r.conflicts || r.rejected) { dirty = null; schedule(500); }
+      }
+      return true;
+    } catch { filesNext = undefined; dirty = null; return false; } // tout sera recomparé au prochain cycle
+    finally { filesRun = null; }
+  })();
 }
 
 export async function syncNow(): Promise<SyncReport | null> {
@@ -375,9 +399,10 @@ export async function syncNow(): Promise<SyncReport | null> {
   dirty = new Map();
   try {
     const c = await client();
-    const prefer = await syncMeta<'local' | 'remote'>('prefer', 'local');
     await applyVaultChoice();
-    const report = await syncOnce(supabaseRemote(c, state.user.id), { includePersonal: state.includePersonal, includeFinance: state.includeFinance, includeVault: state.includeVault, prefer, only });
+    const report = await syncData(supabaseRemote(c, state.user.id), { ...(await remoteOptions()), only });
+    fails = 0;
+    queueFiles(only);
     if (!only) lastFull = Date.now();
     if (report.rejected) dirty = null;
     await applyVaultChoice(); // l'accord vient peut-être d'arriver d'un autre appareil
@@ -386,7 +411,10 @@ export async function syncNow(): Promise<SyncReport | null> {
     return report;
   } catch (e) {
     dirty = null; // rien n'est oublié : le prochain cycle compare tout
-    set({ status: navigator.onLine ? 'error' : 'offline', error: authMessage(e) });
+    // Une réponse perdue arrive souvent sur mobile : nouvel essai tout seul, bandeau d'erreur seulement si cela dure.
+    fails++;
+    set({ status: !navigator.onLine ? 'offline' : fails > 1 ? 'error' : 'idle', error: authMessage(e) });
+    if (navigator.onLine) schedule(Math.min(60_000, 2000 * 2 ** fails));
     return null;
   } finally {
     running = false;
@@ -405,8 +433,11 @@ function hookTables() {
   }
 }
 
-const onOnline = () => schedule(0);
-const onVisible = () => { if (document.visibilityState === 'visible') schedule(0); };
+const onOnline = () => { abortStale(0); schedule(0); };
+const onVisible = () => {
+  // En quittant l'application, ce qui attend part tout de suite ; au retour, une requête restée sans réponse est refaite.
+  if (document.visibilityState === 'visible') { abortStale(5000); schedule(0); } else if (timer) schedule(0);
+};
 
 function startLoop() {
   dirty = null;
@@ -426,7 +457,7 @@ function startLoop() {
 }
 
 function stopLoop() {
-  if (timer) clearTimeout(timer);
+  if (timer) { clearTimeout(timer); timer = null; }
   if (interval) clearInterval(interval);
   interval = null;
   window.removeEventListener('online', onOnline);

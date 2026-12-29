@@ -1,5 +1,11 @@
 # Fonctionnalités, limites et suite
 
+## v3.17.1 — Envois qui ne se bloquent plus (29 décembre 2026)
+
+- **Réponse perdue** (veille, changement de réseau) : la synchronisation attendait sans limite et tout ce qui suivait restait sur l'appareil. Délai de 30 s par requête, reprise immédiate au retour dans l'application ou du réseau, nouvel essai automatique.
+- **Photos et documents** transférés à part : un gros fichier ne retient plus les tâches, notes et objectifs.
+- **Envoi plus rapide** : 1 s après une modification (2,5 s avant), et tout de suite en quittant l'application.
+
 ## v3.17.0 — Notifications application fermée et nouvelle icône (29 décembre 2026)
 
 - **Envoi par le serveur** : rappels, échéances du jour, révisions et arbitrage arrivent même quand B.I.KUGAN est fermée. À activer une fois par appareil (Paramètres › Notifications). Mêmes textes, mêmes heures calmes, mêmes « vu » et « plus tard » que dans l'application, car c'est le même calcul.

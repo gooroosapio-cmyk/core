@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { useTestDb, type BykDB } from '../src/data/db';
-import { bindAccount, objectIdOf, resetCursor, stable, syncOnce, takeRemote, toData, type SyncOptions } from '../src/sync/engine';
+import { bindAccount, objectIdOf, resetCursor, stable, syncData, syncFiles, syncOnce, takeRemote, toData, type SyncOptions } from '../src/sync/engine';
 import type { PushOp, PushResult, Remote, RemoteRow } from '../src/sync/types';
 import type { Task } from '../src/data/types';
 
@@ -310,5 +310,29 @@ describe('Synchronisation : suppression contre modification', () => {
     await d.on(0, (db) => db.tasks.delete(id)); await d.sync(0);
     expect((await d.on(0, (db) => db.tasks.get(id)))?.title).toBe('Modifiée sur B');
     expect((await d.on(0, (db) => db.syncConflicts.toArray()))[0].kind).toBe('restored');
+  });
+});
+
+describe('3.17.1 : un fichier ne retarde jamais les données', () => {
+  const file = (id: string) => ({ id, noteId: '', taskId: '', name: 'a', type: 'x', size: 1, blob: new Blob(['a']), createdAt: '' }) as never;
+  it('envoi de fichier bloqué : la tâche part quand même', async () => {
+    const d = await devices(), t = crypto.randomUUID(), f = crypto.randomUUID();
+    await d.on(0, async (db) => { await db.files.put(file(f)); await db.tasks.put(task(t, 'Appeler')); });
+    const stuck = { ...d.server.remote('u1'), upload: () => new Promise<void>(() => undefined) };
+    await d.on(0, () => syncData(stuck, opts));
+    const types = [...d.server.rows.values()].map((r) => r.type);
+    expect(types).toContain('b3_tasks');
+    expect(types).not.toContain('b3_files');
+  });
+  it('fichier reçu mais pas encore téléchargé : jamais supprimé du compte, puis récupéré', async () => {
+    const d = await devices(), f = crypto.randomUUID();
+    await d.on(0, (db) => db.files.put(file(f))); await d.sync(0);
+    const r = await d.on(1, () => syncData(d.server.remote('u1'), opts));
+    expect(r.pendingFiles).toBe(1);
+    const off = { ...d.server.remote('u1'), download: async () => { throw new Error('réseau'); } };
+    expect((await d.on(1, () => syncFiles(off, opts))).pendingFiles).toBe(1);
+    expect([...d.server.rows.values()].find((x) => x.type === 'b3_files')?.deleted).toBe(false);
+    expect((await d.on(1, () => syncFiles(d.server.remote('u1'), opts))).pendingFiles).toBe(0);
+    expect(await d.on(1, (db) => db.files.count())).toBe(1);
   });
 });

@@ -1,5 +1,10 @@
 # Rapport de tests — v3.13.2 (version pilote)
 
+## v3.17.1
+
+- Tests unitaires : 175/175. Tests en navigateur (serveur simulé) : 305/305.
+- Processeur ralenti 6 fois, 300 tâches : tâche envoyée en 1,2 s ; pendant l'envoi bloqué d'une photo, 1,5 s ; après une réponse perdue, 4,4 s (avant : rien après 25 s).
+
 ## v3.17.0
 
 - Tests unitaires : 173/173. Tests en navigateur (serveur simulé) : 304/304, dont inscription, désactivation, absence de doublon et relais local.

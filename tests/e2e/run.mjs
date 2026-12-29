@@ -31,6 +31,7 @@ const FAR = Math.floor(Date.now() / 1000) + 3600 * 24 * 365;
 const JWT = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: E2E_UID, aud: 'authenticated', role: 'authenticated', exp: FAR, aal: 'aal1', amr: [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) }], session_id: 'e2e' })}.c2ln`;
 const USER = { id: E2E_UID, aud: 'authenticated', role: 'authenticated', email: 'e2e@example.test', app_metadata: { provider: 'email', providers: ['email'], plan: 'free' }, user_metadata: { first_name: 'Awa', full_name: 'Awa Test' }, factors: [], created_at: '2026-01-01T00:00:00Z', last_sign_in_at: '2026-12-12T08:00:00Z' };
 const SESSION = { access_token: JWT, token_type: 'bearer', expires_in: 3600 * 24 * 365, expires_at: FAR, refresh_token: 'e2e-refresh', user: USER };
+let lostAnswers = false;
 const pushed = [], pushSubs = [], pushGone = [];
 const PUSH_KEY = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 7)]).toString('base64url');
 async function mockAccount(ctx, { signedIn = true, tourSeen = true } = {}) {
@@ -42,6 +43,7 @@ async function mockAccount(ctx, { signedIn = true, tourSeen = true } = {}) {
     if (/\/auth\/v1\/user/.test(url)) return json(USER);
     if (/\/auth\/v1\/logout/.test(url)) return route.fulfill({ status: 204 });
     if (/\/auth\/v1\/token/.test(url)) return json({ error: 'invalid_grant', error_description: 'Invalid login credentials', code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
+    if (lostAnswers && /rpc\/byk_pu(sh|ll)/.test(url)) return; // réponse perdue : jamais rendue
     if (/rpc\/byk_pull/.test(url)) return json(tourSeen && !req.postDataJSON().since ? [{ id: 'e2e00000-0000-4000-8000-0000000000aa', type: 'b3_settings', natural_key: 'settings:main', data: { tourSeen: true }, rev: 1, deleted: false }] : []);
     if (/rpc\/byk_push(\?|$)/.test(url)) { const { ops } = req.postDataJSON(); pushed.push(...ops); return json({ results: ops.map((o) => ({ op_id: o.op_id, object_id: o.object_id, status: 'applied', rev: ++rev })) }); }
     if (/rpc\/byk_push_subscribe/.test(url)) { pushSubs.push(req.postDataJSON()); return json(null); }
@@ -1554,6 +1556,15 @@ try {
   await page.waitForFunction(() => !!localStorage.getItem('byk-push'));
   pushGone.length = 0;
   await page.goto(`${BASE}/notifications`); await page.locator('.byk-notiffoot').waitFor();
+  // --- 3.17.1 : une réponse perdue ne bloque plus les envois ---
+  lostAnswers = true;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(600);
+  await page.getByRole('button', { name: /^Terminer : / }).first().click(); await page.waitForTimeout(1500);
+  lostAnswers = false;
+  const lostAt = pushed.length, lostT = Date.now();
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  while (pushed.length === lostAt && Date.now() - lostT < 12000) await page.waitForTimeout(100);
+  check('Synchronisation : repart seule après une réponse perdue', pushed.length > lostAt, `${Date.now() - lostT} ms`);
   // Tout marquer comme lu
   if (await page.getByRole('button', { name: 'Tout marquer comme lu' }).count()) await page.getByRole('button', { name: 'Tout marquer comme lu' }).click();
   await page.getByText('Rien à signaler.').waitFor();

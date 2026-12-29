@@ -1,8 +1,11 @@
-# Rapport de tests — v3.13.1 (version pilote)
+# Rapport de tests — v3.13.2 (version pilote)
 
-## Tests de bout en bout : 267/267 réussis (3.13.1) · tests unitaires : 143/143
+## Tests de bout en bout : 268/268 réussis (3.13.2) · tests unitaires : 143/143
 
 Le serveur Supabase est simulé : session de test, lecture vide, envois acceptés, temps réel factice. Aucun appel au vrai serveur.
+
+### 3.13.2
+- Fiche tâche à 288 px : un titre long s'affiche en entier.
 
 ### 3.13.1
 - À 288 px de large : dix écrans sans débordement, pied du menu sans chevauchement, un seul lien actif.

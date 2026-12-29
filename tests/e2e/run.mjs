@@ -1372,6 +1372,7 @@ try {
   await dt.fill('Liste des courses du 30/12/26 pour toute la semaine et le réveillon');
   check('Fiche tâche : titre long affiché en entier', await dt.evaluate((e) => e.clientHeight > 60 && e.scrollHeight <= e.clientHeight + 1));
   await dt.fill(dt0); await dt.blur(); await page.waitForTimeout(300);
+  await page.goto(`${BASE}/parametres`); await page.locator('.byk-page').first().waitFor();
   check('288 px : aucun écran ne déborde', spill.length === 0, spill.join(' '));
   await page.locator('.byk-topbar button').first().click();
   await page.locator('.byk-drawer .byk-sidebar__foot').waitFor();

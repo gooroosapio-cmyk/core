@@ -235,7 +235,7 @@ function Steps({ task: t }: { task: Task }) {
               onClick={() => save((st) => st.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)))}>
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><circle cx="12" cy="12" r="9.2" /><path d="M7.6 12.4l3 3 5.8-6.4" /></svg>
             </button>
-            <AutoField value={s.title} label={`Étape ${i + 1}`} className="byk-step__title" onSave={(nv) => { if (nv.trim()) save((st) => st.map((x) => (x.id === s.id ? { ...x, title: nv.trim() } : x))); }} />
+            <AutoField value={s.title} label={`Étape ${i + 1}`} className="byk-step__title" multiline rows={1} onSave={(nv) => { if (nv.trim()) save((st) => st.map((x) => (x.id === s.id ? { ...x, title: nv.trim() } : x))); }} />
             <Menu label={`Actions pour l'étape « ${s.title} »`} items={[
               i > 0 && { label: 'Monter', icon: 'arrow-left', onSelect: () => save((st) => { const a = [...st]; const j = a.findIndex((x) => x.id === s.id); if (j > 0) [a[j - 1], a[j]] = [a[j], a[j - 1]]; return a; }) },
               i < t.steps.length - 1 && { label: 'Descendre', icon: 'arrow-right', onSelect: () => save((st) => { const a = [...st]; const j = a.findIndex((x) => x.id === s.id); if (j >= 0 && j < a.length - 1) [a[j + 1], a[j]] = [a[j], a[j + 1]]; return a; }) },

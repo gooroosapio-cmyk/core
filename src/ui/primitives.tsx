@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 export type IconName =
@@ -177,6 +177,21 @@ export function AutoField({ value, onSave, multiline, placeholder, label, classN
   useEffect(() => { if (!dirty.current && document.activeElement !== el.current) setV(value); }, [value]);
   const flush = (next = v) => { clearTimeout(timer.current); if (dirty.current) { dirty.current = false; if (next !== value) onSave(next); } };
   useEffect(() => () => flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Le champ grandit avec son texte : jamais de ligne cachée (titre long, police agrandie, panneau étroit).
+  useLayoutEffect(() => {
+    const t = el.current as HTMLTextAreaElement | null;
+    if (!multiline || !t) return;
+    const fit = () => {
+      if (rows === 1) t.style.height = 'auto';
+      if (rows === 1 || t.scrollHeight > t.clientHeight) t.style.height = `${t.scrollHeight + t.offsetHeight - t.clientHeight}px`;
+    };
+    fit();
+    void document.fonts?.ready.then(fit);
+    let w = t.clientWidth;
+    const ro = new ResizeObserver(() => { if (t.clientWidth !== w) { w = t.clientWidth; fit(); } });
+    ro.observe(t);
+    return () => ro.disconnect();
+  }, [v, multiline, rows]);
   const change = (next: string) => { setV(next); dirty.current = true; clearTimeout(timer.current); timer.current = setTimeout(() => flush(next), 700); };
   const common = { ref: el, className: `byk-input ${className ?? ''}`, value: v, placeholder, 'aria-label': label, onBlur: () => flush() };
   return multiline

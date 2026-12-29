@@ -1,5 +1,11 @@
 # Fonctionnalités, limites et suite
 
+## v3.13.2 — Fiche tâche (30 décembre 2026)
+
+- Le titre et les étapes longues s'affichent en entier : le champ grandit avec le texte.
+- Boutons de choix (répétition, habitudes, type de ressource…) : forme rétablie, déformée depuis la 3.13.0.
+- Ligne « Horaire » : la durée n'est plus collée au trait.
+
 ## v3.13.1 — Écrans très étroits (29 décembre 2026)
 
 Téléphone plié avec un affichage agrandi : la page ne dispose que d'environ 288 px (testé auparavant jusqu'à 340 px seulement).

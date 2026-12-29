@@ -88,9 +88,9 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
               <Icon name="chevron-right" size={16} /></label>
             <div className="byk-prow byk-prow--stack" role="group" aria-label="Maîtrise">
               <span className="byk-prow__label">Maîtrise</span>
-              <div className="byk-seg">
+              <div className="byk-segm">
                 {(['new', 'learning', 'partial', 'mastered'] as Mastery[]).map((m) => (
-                  <button key={m} type="button" className={`byk-seg__btn ${k.mastery === m || (m === 'partial' && k.mastery === 'forgotten') ? 'is-on' : ''}`} aria-pressed={k.mastery === m} onClick={() => up({ mastery: m })}>{MASTERY_LABEL[m]}</button>
+                  <button key={m} type="button" className={`byk-segm__btn ${k.mastery === m || (m === 'partial' && k.mastery === 'forgotten') ? 'is-on' : ''}`} aria-pressed={k.mastery === m} onClick={() => up({ mastery: m })}>{MASTERY_LABEL[m]}</button>
                 ))}
               </div>
             </div>

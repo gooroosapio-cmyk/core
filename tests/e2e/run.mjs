@@ -1363,6 +1363,15 @@ try {
       || [...document.querySelectorAll('.byk-dashnav button, .byk-toolrow button')].some((e) => e.getBoundingClientRect().right > innerWidth));
     if (bad) spill.push(r);
   }
+  // 3.13.2 : dans la fiche tâche, un titre long s'affiche en entier (le champ grandit avec le texte)
+  await page.goto(`${BASE}/toutes`);
+  await page.locator('.byk-task__main').first().click();
+  const dt = page.getByRole('textbox', { name: 'Titre de la tâche' });
+  await dt.waitFor();
+  const dt0 = await dt.inputValue();
+  await dt.fill('Liste des courses du 30/12/26 pour toute la semaine et le réveillon');
+  check('Fiche tâche : titre long affiché en entier', await dt.evaluate((e) => e.clientHeight > 60 && e.scrollHeight <= e.clientHeight + 1));
+  await dt.fill(dt0); await dt.blur(); await page.waitForTimeout(300);
   check('288 px : aucun écran ne déborde', spill.length === 0, spill.join(' '));
   await page.locator('.byk-topbar button').first().click();
   await page.locator('.byk-drawer .byk-sidebar__foot').waitFor();

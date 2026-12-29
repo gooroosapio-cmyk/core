@@ -55,6 +55,6 @@ Toujours à faire de ton côté : activer « Prevent use of leaked passwords » 
 | Code livré | Aucune clé privée, aucune adresse e-mail, aucun HTML issu des données, liens limités à `http(s)`. 0 vulnérabilité dans les dépendances livrées ; 4 alertes modérées dans un outil de construction. |
 | Site en ligne | CSP, HSTS, anti-iframe, `nosniff`, caméra, micro et position coupés. |
 | Projets et personnes | Enregistrés avec les tâches, budget prévu compris ; c'est désormais écrit dans Paramètres › Confidentialité. Les dépenses gardent leur accord séparé. |
-| À renforcer (mineur) | `push_subscriptions` n'exige pas le code de double authentification pour lire ou retirer ses propres appareils. |
+| Appareils notifiés | Corrigé (`v318_push_mfa`) : `push_subscriptions` exige aussi le code si la double authentification est active, en lecture comme en retrait. |
 
 Non testé : attaque d'un compte réel par un autre avec deux sessions en direct, réception des notifications sur le téléphone.

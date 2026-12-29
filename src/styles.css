@@ -2726,3 +2726,90 @@ textarea.byk-qtitle { width: 100%; min-height: 0; resize: none; overflow: hidden
 .byk-overlay { grid-template-columns: minmax(0, 1fr); }
 .byk-tour__scene { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 359px) { .byk-tour__scene { height: 148px; padding: 10px 12px; gap: 6px; } .byk-tour__row { min-height: 36px; } }
+
+/* ======================================================================
+   3.15 : thèmes modernes plus vivants (Écran clair, Lavande claire, Nuit lavande)
+   Chaque page prend la couleur de sa tuile dans la navigation (--tone). Les textes gardent l'encre du thème.
+   ====================================================================== */
+[data-tones='vivid'] {
+  --t-lavande: #8B5CF6; --t-sauge: #16A34A; --t-lin: #F59E0B; --t-ciel: #0EA5E9; --t-rose: #EC4899; --t-graphite: #64748B; --t-late: #EF4444;
+}
+[data-tones='soft'] {
+  --t-lavande: #A891C2; --t-sauge: #8FA88F; --t-lin: #C9A86D; --t-ciel: #8FAFCB; --t-rose: #D4A3A7; --t-graphite: #8A8590; --t-late: #C0746B;
+}
+.byk-main { --tone: var(--accent); }
+.byk-main[data-section='lavande'] { --tone: var(--t-lavande); }
+.byk-main[data-section='sauge'] { --tone: var(--t-sauge); }
+.byk-main[data-section='lin'] { --tone: var(--t-lin); }
+.byk-main[data-section='ciel'] { --tone: var(--t-ciel); }
+.byk-main[data-section='rose'] { --tone: var(--t-rose); }
+.byk-main[data-section='graphite'] { --tone: var(--t-graphite); }
+.byk-main[data-section='late'] { --tone: var(--t-late); }
+
+:is([data-theme='screen'], [data-theme='clair'], [data-theme='nuit']) {
+  --r-lg: 16px;
+  .byk-main {
+    background:
+      radial-gradient(70% 300px at 100% 0, color-mix(in srgb, var(--tone) 22%, transparent), transparent 75%),
+      radial-gradient(60% 240px at 0 0, color-mix(in srgb, var(--accent) 13%, transparent), transparent 75%);
+  }
+  .byk-sidebar {
+    background:
+      radial-gradient(120% 220px at 0 0, color-mix(in srgb, var(--accent) 16%, transparent), transparent 80%),
+      radial-gradient(120% 260px at 100% 100%, color-mix(in srgb, var(--t-rose) 9%, transparent), transparent 80%),
+      var(--paper);
+    border-right: 1px solid var(--line);
+  }
+  .byk-sidebar::after, .byk-viewhead::after { display: none; }
+  .byk-viewhead { border-bottom: 0; }
+  .byk-navhead { font-family: var(--font); font-size: 13px; font-weight: 600; letter-spacing: 0; }
+  .byk-highlight { background: none; }
+
+  /* Navigation : pastilles pleines, élément actif teinté */
+  .byk-dashlink { border-color: transparent; background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 20%, var(--paper)), color-mix(in srgb, var(--t-rose) 13%, var(--paper))); }
+  .byk-tile { background: color-mix(in srgb, var(--tone, var(--accent)) 8%, var(--paper)); border-color: transparent; }
+  .byk-tile:hover { background: color-mix(in srgb, var(--tone, var(--accent)) 15%, var(--paper)); }
+  .byk-tile__ico, .byk-tool__ico { background: linear-gradient(140deg, color-mix(in srgb, var(--tone) 42%, var(--paper)), color-mix(in srgb, var(--tone) 68%, var(--paper))); }
+  .byk-tool { border-color: transparent; background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 12%, var(--paper)), color-mix(in srgb, var(--tone) 26%, var(--paper))); }
+  .byk-tile.active, .byk-tool.active { background: color-mix(in srgb, var(--tone, var(--accent)) 24%, var(--paper)); border-color: color-mix(in srgb, var(--tone, var(--accent)) 75%, transparent); box-shadow: 0 8px 18px -12px var(--tone, var(--accent)); }
+
+  /* Cartes */
+  .byk-krow, .byk-gcard { margin-bottom: 10px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--paper); box-shadow: var(--shadow); overflow: hidden; }
+  .byk-krow { transition: border-color .15s; }
+  .byk-krow:hover, .byk-gcard:hover { border-color: color-mix(in srgb, var(--tone) 55%, var(--line)); }
+  .byk-krow__main { padding: 12px; }
+  .byk-gcard { padding: 8px 10px 12px; }
+  .byk-kdomain { width: 36px; height: 36px; border-radius: 11px; background: linear-gradient(140deg, color-mix(in srgb, var(--dom) 32%, var(--paper)), color-mix(in srgb, var(--dom) 62%, var(--paper))); }
+  .byk-btn { border-radius: 999px; }
+  .byk-btn--accent, .byk-fab { border-color: transparent; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 88%, var(--ink)), color-mix(in srgb, var(--accent) 72%, var(--ink))); color: var(--bg); }
+  .byk-fab { border-radius: 20px; box-shadow: 0 14px 26px -10px color-mix(in srgb, var(--accent) 75%, transparent); }
+}
+/* Domaines des savoirs : couleurs franches avec les tons vifs */
+[data-tones='vivid'] :is(.byk-kdomain--human, .byk-kdomainhead--human, .byk-ktag--human) { --dom: #EC4899; }
+[data-tones='vivid'] :is(.byk-kdomain--world, .byk-kdomainhead--world, .byk-ktag--world) { --dom: #0EA5E9; }
+[data-tones='vivid'] :is(.byk-kdomain--value, .byk-kdomainhead--value, .byk-ktag--value) { --dom: #F59E0B; }
+
+/* 3.15 : œil de lecture directe, au bout de chaque fiche */
+.byk-krow { display: flex; align-items: stretch; }
+.byk-krow > .byk-krow__main { flex: 1; min-width: 0; }
+.byk-krow__read { flex: none; width: 52px; height: auto; border-radius: 0; border-left: 1px solid var(--line); color: var(--accent-ink); }
+.byk-krow__read:hover { background: var(--accent-soft); }
+.byk-krow__read:focus-visible { outline-offset: -3px; }
+@media (max-width: 359px) { .byk-krow__read { width: 44px; } }
+
+/* 3.15 : attente d'une page (n'apparaît que si elle dure) */
+.byk-skel { display: grid; align-content: start; gap: 12px; padding-top: 20px; animation: byk-fade .2s .15s both; }
+.byk-skel i { height: 64px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.byk-skel i:first-of-type { width: 45%; height: 32px; }
+
+/* 3.15 : les cartes hors de l'écran ne sont dessinées qu'au défilement */
+.byk-trk__cards > li, .byk-tasks > .byk-task, .byk-krow, .byk-gcard { content-visibility: auto; }
+.byk-trk__cards > li { contain-intrinsic-size: auto 260px; }
+.byk-tasks > .byk-task { contain-intrinsic-size: auto 56px; }
+.byk-krow { contain-intrinsic-size: auto 92px; }
+.byk-gcard { contain-intrinsic-size: auto 220px; }
+.byk-cell { animation: none; }
+.byk-trk__grid { animation: byk-fade .25s both; }
+/* 3.15 : contrastes (4,5:1 au moins) */
+[data-theme='screen'] { --danger: #C81E1E; --late: #C81E1E; }
+:is([data-theme='screen'], [data-theme='clair'], [data-theme='nuit']) .byk-tile.active .byk-tile__count:not(.is-late) { color: var(--ink); }

@@ -1,5 +1,16 @@
 # Fonctionnalités, limites et suite
 
+## v3.15.0 — Couleur, lecture directe et vitesse (30 décembre 2026)
+
+- **Thèmes** Écran clair, Lavande claire et Nuit lavande : chaque page prend la couleur de sa tuile dans la navigation ; tuiles, icônes et domaines des Savoirs plus colorés.
+- **Savoirs** : un œil au bout de chaque fiche ouvre la lecture directe ; fermer ramène à la liste.
+- **Vitesse** :
+  - données du compte lues par pages de 500 en une seule transaction (`applyBatch`) ; auparavant une transaction par ligne, qui bloquait les enregistrements ;
+  - seuls les éléments modifiés sont comparés et envoyés (`only`), avec une comparaison complète au démarrage, après un échec et toutes les 15 minutes ;
+  - lectures partagées et gardées en mémoire (`src/data/live.ts`) : les données s'affichent dès l'ouverture d'une page ;
+  - pages préchargées quand l'appareil est libre ; cartes hors écran non dessinées ; animation unique pour l'historique des habitudes ;
+  - « Enregistrement… » n'apparaît que si l'écriture dépasse 0,25 s.
+
 ## v3.14.0 — Lavande claire, horizons et Grandes questions (30 décembre 2026)
 
 - **Thèmes** « Lavande claire » (par défaut pour les nouveaux comptes) et « Nuit lavande », accent « Ardoise ». Le thème déjà choisi n'est pas changé.

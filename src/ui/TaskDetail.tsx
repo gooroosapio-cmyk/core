@@ -1,3 +1,4 @@
+import { useSharedList } from '../data/live';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { db } from '../data/db';
@@ -17,8 +18,8 @@ import { tagTone } from './tagTone';
 import { goalChangeMessage } from '../domain/goals';
 
 export function TaskDetail({ id, today, tz, onClose, onOpen }: { id: string; today: string; tz: string; onClose: () => void; onOpen: (id: string) => void }) {
-  const t = useLiveQuery(() => db.tasks.get(id), [id]);
-  const lists = useLiveQuery(() => db.lists.orderBy('order').toArray(), []) ?? [];
+  const t = useSharedList('tasks', () => db.tasks.toArray()).find((x) => x.id === id);
+  const lists = useSharedList('lists', () => db.lists.orderBy('order').toArray());
   const entry = useLiveQuery(() => db.days.get(`${today}|${id}`), [id, today]);
   const [picker, setPicker] = useState<null | 'due' | 'reminder' | 'repeat' | 'purge'>(null);
   const goals = useGoals();

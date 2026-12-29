@@ -1,3 +1,4 @@
+import { useSharedList } from './live';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, nowIso, uid } from './db';
 import { saving } from './save';
@@ -17,7 +18,7 @@ export const VAULT_KINDS: { key: VaultKind; label: string; icon: 'idcard' | 'pas
 export const vaultKind = (k: VaultKind) => VAULT_KINDS.find((x) => x.key === k) ?? VAULT_KINDS[6];
 export const MAX_VAULT_FILE = 15 * 1024 * 1024;
 
-export const useVault = () => useLiveQuery(() => db.vault.toArray(), []) ?? [];
+export const useVault = () => useSharedList('vault', () => db.vault.toArray());
 export const useVaultFiles = (docId: string) => useLiveQuery(() => db.vaultFiles.where('docId').equals(docId).toArray(), [docId]) ?? [];
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;

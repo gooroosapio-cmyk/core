@@ -1,3 +1,4 @@
+import { useSharedList } from '../data/live';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -15,7 +16,7 @@ export function TaskKnowledge({ task }: { task: Task }) {
   const today = useToday();
   const nav = useNavigate();
   const linked = useLiveQuery(() => db.knowledge.where('taskIds').equals(task.id).toArray(), [task.id]) ?? [];
-  const all = useLiveQuery(() => db.knowledge.toArray(), []) ?? [];
+  const all = useSharedList('knowledge', () => db.knowledge.toArray());
   const [creating, setCreating] = useState(false);
   const linkable = all.filter((k) => !k.archived && !k.taskIds.includes(task.id)).sort((a, b) => a.title.localeCompare(b.title, 'fr'));
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLists, useTasks, useToday } from '../data/hooks';
 import { blankHabit, clearDay, createHabit, deleteHabit, markDay, setTrackKind, updateHabit, useHabits, useTrackLogs } from '../data/tracker';
@@ -46,6 +46,14 @@ export function TrackerView() {
     if (t) nav(`${t.listId === SYSTEM_LIST_ID ? viewPath.tasks : viewPath.list(t.listId)}?t=${t.id}`);
   };
 
+  // Les premières cartes tout de suite, les autres dès que l'écran est affiché : la page s'ouvre sans attendre tout l'historique.
+  const [ready, setReady] = useState(3);
+  useEffect(() => {
+    if (ready >= items.length) return;
+    const t = setTimeout(() => setReady((n) => n + 2), 30);
+    return () => clearTimeout(t);
+  }, [ready, items.length]);
+
   const firstDone = useMemo(() => tasks.reduce<string | null>((m, t) => (t.completedAt && (!m || t.completedAt.slice(0, 10) < m) ? t.completedAt.slice(0, 10) : m), null), [tasks]);
 
   return (
@@ -67,7 +75,7 @@ export function TrackerView() {
           <>
             <StreakHero items={items} today={today} logs={logs} />
             <ul className="byk-trk__cards">
-              {items.map((i) => (
+              {items.slice(0, ready).map((i) => (
                 <TrackCard key={i.key} item={i} today={today} logs={logs} weeks={weeks}
                   onCell={(d) => check(i, d)}
                   onToday={() => { const s = dayState(i, today, today, logs); if (i.kind === 'measure' && s !== 'done' && s !== 'partial') void markDay(i, today, 100, today); else check(i); }}
@@ -162,7 +170,7 @@ function TrackCard({ item, today, logs, weeks, onCell, onToday, onMeasure, menu 
             const v = dayValue(item, d, logs);
             const actionable = d <= today && item.scheduled(d);
             return (
-              <button key={d} type="button" className={`byk-cell is-${s} ${d === today ? 'is-today' : ''}`} style={{ gridColumn: wi + 1, gridRow: di + 2, ['--v' as string]: s === 'partial' ? (v ?? 0) / 100 : undefined, animationDelay: `${(wi * 7 + di) * 4}ms` }}
+              <button key={d} type="button" className={`byk-cell is-${s} ${d === today ? 'is-today' : ''}`} style={{ gridColumn: wi + 1, gridRow: di + 2, ['--v' as string]: s === 'partial' ? (v ?? 0) / 100 : undefined }}
                 disabled={!actionable} onClick={() => onCell(d)} title={`${relDay(d, today)} : ${s === 'partial' ? `${v} %` : STATE_LABEL[s]}`} aria-label={`${d} : ${s === 'partial' ? `${v} %` : STATE_LABEL[s]}`}>
                 {s === 'missed' && <span aria-hidden>×</span>}
               </button>

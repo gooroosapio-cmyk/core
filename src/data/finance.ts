@@ -1,4 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useSharedList } from './live';
 import { db, nowIso, uid } from './db';
 import { saving } from './save';
 import { sensitiveCheck } from '../domain/finance';
@@ -6,12 +6,12 @@ import { secretCheck } from '../domain/resources';
 import type { Debtor, FinAccount, FinBalance, FinItem, FinMove, FinPayment, FinPoint } from './types';
 
 /** Ressources financières : comptes, soldes, points hebdomadaires, bilan, débiteurs, dépenses. Tout reste local par défaut. */
-export const useFinAccounts = () => useLiveQuery(() => db.finAccounts.orderBy('order').toArray(), []) ?? [];
-export const useFinBalances = () => useLiveQuery(() => db.finBalances.toArray(), []) ?? [];
-export const useFinPoints = () => useLiveQuery(() => db.finPoints.toArray(), []) ?? [];
-export const useFinItems = () => useLiveQuery(() => db.finItems.toArray(), []) ?? [];
-export const useDebtors = () => useLiveQuery(() => db.debtors.toArray(), []) ?? [];
-export const useFinMoves = () => useLiveQuery(() => db.finMoves.orderBy('date').reverse().toArray(), []) ?? [];
+export const useFinAccounts = () => useSharedList('finAccounts', () => db.finAccounts.orderBy('order').toArray());
+export const useFinBalances = () => useSharedList('finBalances', () => db.finBalances.toArray());
+export const useFinPoints = () => useSharedList('finPoints', () => db.finPoints.toArray());
+export const useFinItems = () => useSharedList('finItems', () => db.finItems.toArray());
+export const useDebtors = () => useSharedList('debtors', () => db.debtors.toArray());
+export const useFinMoves = () => useSharedList('finMoves', () => db.finMoves.orderBy('date').reverse().toArray());
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 /** Aucun numéro de carte ou de compte complet, code PIN, mot de passe, phrase de récupération ni clé. */

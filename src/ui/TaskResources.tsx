@@ -1,3 +1,4 @@
+import { useSharedList } from '../data/live';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -13,7 +14,7 @@ import { ResourceLogo } from './ResourceParts';
 export function TaskResources({ task }: { task: Task }) {
   const nav = useNavigate();
   const linked = useLiveQuery(() => db.resources.where('taskIds').equals(task.id).toArray(), [task.id]) ?? [];
-  const all = useLiveQuery(() => db.resources.toArray(), []) ?? [];
+  const all = useSharedList('resources', () => db.resources.toArray());
   const [creating, setCreating] = useState(false);
   const linkable = all.filter((r) => !r.archived && !r.taskIds.includes(task.id)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   return (

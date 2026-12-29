@@ -1,10 +1,10 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useSharedList } from './live';
 import { db, nowIso, uid } from './db';
 import { saving } from './save';
 import type { Metric, MetricKey } from './types';
 import { METRIC, validateMetric } from '../domain/perso';
 
-export const useMetrics = () => useLiveQuery(() => db.metrics.toArray(), []) ?? [];
+export const useMetrics = () => useSharedList('metrics', () => db.metrics.toArray());
 
 export const addMetric = (key: MetricKey, date: string, value: number, unit: string, note = '') => saving(async () => {
   const err = validateMetric(key, value);

@@ -1,5 +1,10 @@
 # Rapport de tests — v3.13.2 (version pilote)
 
+## v3.15.0
+
+- Tests unitaires : 154/154. Tests en navigateur (serveur simulé) : 281/281. Contrastes vérifiés aussi sur Écran clair et Nuit lavande (10 pages chacun).
+- Vitesse, processeur ralenti 4 fois, réseau simulé lent : première récupération de 24,5 s à environ 5 s (petit compte, environ 750 éléments) ; au-delà de 60 s à environ 7 s (environ 2 700 éléments). Changement de page : 0,1 à 0,6 s, contre 1,3 à 1,6 s pour Objectifs en quittant Habitudes.
+
 ## v3.14.0
 
 - Tests unitaires : 152/152. Tests en navigateur (serveur simulé) : 279/279, contrastes (axe) compris sur le thème Lavande claire.

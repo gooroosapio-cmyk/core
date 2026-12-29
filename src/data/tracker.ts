@@ -1,12 +1,12 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useSharedList } from './live';
 import { db, nowIso, uid } from './db';
 import { saving } from './save';
 import type { Habit, TrackKind } from './types';
 import { completeTask, reopenTask } from './actions';
 import { openOccurrence, type TrackItem } from '../domain/tracker';
 
-export const useHabits = () => useLiveQuery(() => db.habits.toArray(), []) ?? [];
-export const useTrackLogs = () => useLiveQuery(() => db.trackLogs.toArray(), []) ?? [];
+export const useHabits = () => useSharedList('habits', () => db.habits.toArray());
+export const useTrackLogs = () => useSharedList('trackLogs', () => db.trackLogs.toArray());
 
 export function blankHabit(today: string): Omit<Habit, 'id' | 'order' | 'createdAt' | 'updatedAt'> {
   return { title: '', icon: '', tone: 'sauge', kind: 'check', schedule: { kind: 'daily' }, start: today, archived: false };

@@ -1,9 +1,9 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useSharedList } from './live';
 import { db, nowIso, uid } from './db';
 import { saving } from './save';
 import type { VisionNote } from './types';
 
-export const useVisionNotes = () => useLiveQuery(() => db.vision.orderBy('order').toArray(), []) ?? [];
+export const useVisionNotes = () => useSharedList('vision', () => db.vision.orderBy('order').toArray());
 export const NOTE_COLORS = ['jaune', 'rose', 'ciel', 'sauge', 'lavande'] as const;
 
 export const createVisionNote = (text: string, color: string, goalId: string | null) => saving(async () => {

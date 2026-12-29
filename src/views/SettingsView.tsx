@@ -184,7 +184,7 @@ export function SettingsView() {
           <div className="byk-tonemodes" role="radiogroup" aria-labelledby="set-tones">
             {TONE_MODES.map((t) => {
               const on = (s.tones ?? 'auto') === t.key;
-              const mode = t.key === 'auto' ? (shown === 'screen' ? 'vivid' : 'soft') : t.key;
+              const mode = t.key === 'auto' ? (['screen', 'clair', 'nuit'].includes(shown) ? 'vivid' : 'soft') : t.key;
               return (
                 <button key={t.key} type="button" role="radio" aria-checked={on} className={`byk-tonemode ${on ? 'is-on' : ''}`} data-preview={mode} onClick={() => set({ tones: t.key })}>
                   <span className="byk-tonemode__dots" aria-hidden>{TONE_DOTS.map((d) => <i key={d} className={`byk-tone--${d}`} />)}</span>

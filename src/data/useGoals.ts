@@ -1,7 +1,7 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useSharedItem, useSharedList } from './live';
 import { db } from './db';
 
-export const useGoals = () => useLiveQuery(() => db.goals.toArray(), []) ?? [];
+export const useGoals = () => useSharedList('goals', () => db.goals.toArray());
 /** `undefined` pendant le chargement, `null` si l'objectif n'existe pas. */
-export const useGoal = (id: string | undefined) => useLiveQuery(async () => (id ? (await db.goals.get(id)) ?? null : null), [id]);
-export const useMeasures = () => useLiveQuery(() => db.measures.toArray(), []) ?? [];
+export const useGoal = (id: string | undefined) => useSharedItem('goals', () => db.goals.toArray(), id);
+export const useMeasures = () => useSharedList('measures', () => db.measures.toArray());

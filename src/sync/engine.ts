@@ -1,4 +1,4 @@
-import type { Table } from 'dexie';
+import Dexie, { type Table, type Transaction } from 'dexie';
 import { db } from '../data/db';
 import type { PushOp, Remote, RemoteRow, SyncConflict, SyncShadow } from './types';
 
@@ -33,7 +33,7 @@ export const SHARED_SETTINGS = ['timeZone', 'arbitrationTime', 'resourceCategori
   'theme', 'lightTheme', 'darkTheme', 'colorMode', 'accent', 'tones', 'texture', 'largeText', 'cardArt', 'notify', 'viewPrefs', 'navFold', 'seenNotifications', 'tourSeen', 'vaultSync'] as const;
 
 const PK: Partial<Record<SyncTable, string>> = { arbitrations: 'date' };
-const pkOf = (t: SyncTable) => PK[t] ?? 'id';
+export const pkOf = (t: SyncTable) => PK[t] ?? 'id';
 const TYPE = (t: SyncTable) => `b3_${t}`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BATCH = 200;
@@ -74,7 +74,9 @@ const filePath = (uid: string, id: string) => `${uid}/${id}`;
 const meta = async <T>(key: string, fallback: T): Promise<T> => ((await db.syncMeta.get(key))?.value as T | undefined) ?? fallback;
 const setMeta = (key: string, value: unknown) => db.syncMeta.put({ key, value });
 
-export interface SyncOptions { includePersonal: boolean; includeFinance?: boolean; includeVault?: boolean; prefer: 'local' | 'remote' }
+/** Clés modifiées par table ; absent ou null : comparer tout le contenu. */
+export type Dirty = Map<SyncTable, Set<string>>;
+export interface SyncOptions { includePersonal: boolean; includeFinance?: boolean; includeVault?: boolean; prefer: 'local' | 'remote'; only?: Dirty | null }
 export interface SyncReport { pulled: number; pushed: number; conflicts: number; pendingFiles: number; rejected?: number }
 
 const activeTables = (o: SyncOptions) => SYNC_TABLES.filter((t) => (o.includePersonal || !PERSONAL_TABLES.includes(t)) && (o.includeFinance || !FINANCE_TABLES.includes(t)) && (o.includeVault || !VAULT_TABLES.includes(t)));
@@ -187,11 +189,68 @@ async function applyRemote(remote: Remote, row: RemoteRow, o: SyncOptions): Prom
   return true;
 }
 
+/** Écriture venue du serveur (repérée par sa transaction) : elle n'a pas à repartir vers lui. */
+const REMOTE = new WeakSet<object>();
+export const isRemoteWrite = (tx: Transaction | undefined): boolean => { for (let t = tx as (Transaction & { parent?: Transaction }) | undefined; t; t = t.parent) if (REMOTE.has(t)) return true; return false; };
+const pause = () => new Promise<void>((r) => setTimeout(r, 0));
+
+/**
+ * 3.15 : applique une page de lignes en une seule transaction. Les cas simples (nouveau, inchangé ici, supprimé) couvrent presque tout ;
+ * les autres (changements des deux côtés, fichiers, réglages) sont rendus à applyRemote, ligne par ligne.
+ */
+async function applyBatch(rows: RemoteRow[], o: SyncOptions): Promise<{ done: number; rest: RemoteRow[] }> {
+  const active = new Set<SyncTable>(activeTables(o));
+  const groups = new Map<SyncTable, { row: RemoteRow; pk: string; k: string }[]>();
+  const rest: RemoteRow[] = [];
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (!row.type.startsWith('b3_') || !row.natural_key) continue;
+    const sep = row.natural_key.indexOf(':');
+    const t = row.natural_key.slice(0, sep) as SyncTable;
+    if (!active.has(t) || TYPE(t) !== row.type) continue;
+    if (t === 'settings' || BLOB_TABLES.includes(t) || seen.has(row.natural_key)) { rest.push(row); continue; }
+    seen.add(row.natural_key);
+    const g = groups.get(t) ?? []; g.push({ row, pk: row.natural_key.slice(sep + 1), k: row.natural_key }); groups.set(t, g);
+  }
+  let done = 0;
+  if (!groups.size) return { done, rest };
+  const names = [...groups.keys()];
+  await db.transaction('rw', [...names.map(table), db.syncShadow], async () => {
+    REMOTE.add(Dexie.currentTransaction);
+    for (const t of names) {
+      const g = groups.get(t)!;
+      const [shadows, locals] = await Promise.all([db.syncShadow.bulkGet(g.map((x) => x.k)), table(t).bulkGet(g.map((x) => x.pk))]);
+      const putRows: Record<string, unknown>[] = [], putShadows: SyncShadow[] = [], delRows: string[] = [], delShadows: string[] = [];
+      g.forEach(({ row, pk, k }, i) => {
+        const sh = shadows[i], local = locals[i] ? toData(t, locals[i]!) : null, data = row.data ?? {};
+        const untouched = !!local && !!sh && eq(local, sh.data); // rien changé ici depuis le dernier échange
+        if (row.deleted) {
+          if (!local) { if (sh) delShadows.push(k); done++; } else if (untouched) { delRows.push(pk); delShadows.push(k); done++; } else rest.push(row);
+          return;
+        }
+        const next: SyncShadow = { k, table: t, pk, objectId: row.id, rev: row.rev, data };
+        if (sh && eq(data, sh.data)) { if (sh.rev !== row.rev || sh.objectId !== row.id) putShadows.push({ ...next, rev: Math.max(sh.rev, row.rev) }); done++; return; }
+        if ((!local && !sh) || untouched) { putRows.push({ ...data, [pkOf(t)]: pk }); putShadows.push(next); done++; return; }
+        rest.push(row);
+      });
+      if (delRows.length) await table(t).bulkDelete(delRows);
+      if (putRows.length) await table(t).bulkPut(putRows);
+      if (delShadows.length) await db.syncShadow.bulkDelete(delShadows);
+      if (putShadows.length) await db.syncShadow.bulkPut(putShadows);
+    }
+  });
+  return { done, rest };
+}
+
 async function pullAll(remote: Remote, o: SyncOptions): Promise<number> {
   let since = await meta<number>('lastRev', 0), n = 0;
   for (;;) {
     const rows = await remote.pull(since, 500);
-    for (const r of rows) { if (await applyRemote(remote, r, o)) n++; since = Math.max(since, r.rev); }
+    const { done, rest } = await applyBatch(rows, o);
+    n += done;
+    for (const r of rest) if (await applyRemote(remote, r, o)) n++;
+    for (const r of rows) since = Math.max(since, r.rev);
+    await pause(); // l'écran reste réactif entre deux pages
     await setMeta('lastRev', since);
     if (rows.length < 500) return n;
   }
@@ -217,10 +276,16 @@ async function pushAll(remote: Remote, o: SyncOptions): Promise<{ pushed: number
   const waiting = new Set(await meta<string[]>('pendingFiles', [])); // fichiers pas encore téléchargés : absents ici, mais pas supprimés
   const ops: { op: PushOp; t: SyncTable; pk: string; data?: Record<string, unknown> }[] = [];
   for (const t of activeTables(o)) {
-    const rows = t === 'settings' ? [await db.settings.get('main')].filter(Boolean) as unknown as Record<string, unknown>[] : await table(t).toArray();
-    const shadows = new Map((await db.syncShadow.where('table').equals(t).toArray()).map((s) => [s.pk, s]));
+    const keys = o.only ? [...(o.only.get(t) ?? [])] : null;
+    if (keys && !keys.length) continue;
+    const rows = t === 'settings' ? [await db.settings.get('main')].filter(Boolean) as unknown as Record<string, unknown>[]
+      : keys ? (await table(t).bulkGet(keys)).filter((x): x is Record<string, unknown> => !!x) : await table(t).toArray();
+    const known = keys ? (await db.syncShadow.bulkGet(keys.map((pk) => `${t}:${pk}`))).filter((x): x is SyncShadow => !!x) : await db.syncShadow.where('table').equals(t).toArray();
+    const shadows = new Map(known.map((s) => [s.pk, s]));
+    let looked = 0;
     const seen = new Set<string>();
     for (const row of rows) {
+      if (++looked % 200 === 0) await pause();
       const pk = t === 'settings' ? 'main' : String(row[pkOf(t)]);
       seen.add(pk);
       const data = toData(t, row), sh = shadows.get(pk);

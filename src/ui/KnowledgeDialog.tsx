@@ -1,4 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useSharedList } from '../data/live';
 import { useState } from 'react';
 import { createKnowledge, type KnowledgeDraft } from '../data/atlas';
 import { db } from '../data/db';
@@ -16,7 +16,7 @@ import { Dialog, Icon, IconButton, toast } from './primitives';
  */
 export function KnowledgeDialog({ initial, heading, onClose, onCreated }: { initial: KnowledgeDraft; heading: string; onClose: () => void; onCreated?: (k: Knowledge) => void }) {
   const today = useToday();
-  const all = useLiveQuery(() => db.knowledge.toArray(), []) ?? [];
+  const all = useSharedList('knowledge', () => db.knowledge.toArray());
   const [d, setD] = useState<KnowledgeDraft>({ learnedOn: today, ...initial });
   const [tags, setTags] = useState((initial.tags ?? []).map((t) => '#' + t).join(' '));
   const [review, setReview] = useState(true);

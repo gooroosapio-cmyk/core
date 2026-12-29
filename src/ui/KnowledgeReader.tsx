@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import * as K from '../data/atlas';
 import { useToday } from '../data/hooks';
 import { useKnowledge } from '../data/useAtlas';
@@ -18,13 +18,14 @@ import { IconButton } from './primitives';
  */
 export function KnowledgeReader({ k, onClose }: { k: Knowledge; onClose: () => void }) {
   const nav = useNavigate();
+  const { state } = useLocation();
   const today = useToday();
   const items = useKnowledge();
   const f = { ...EMPTY_FILTER, ...JSON.parse(sessionStorage.getItem('byk-atlas') ?? '{}') };
   const order = filterKnowledge(items, f, 'learned', today);
   const i = order.findIndex((x) => x.id === k.id);
   const prev = i > 0 ? order[i - 1] : undefined, next = i >= 0 && i < order.length - 1 ? order[i + 1] : undefined;
-  const go = (x?: Knowledge) => { if (x) nav(`/savoirs/${x.id}?lire=1`, { replace: true }); };
+  const go = (x?: Knowledge) => { if (x) nav(`/savoirs/${x.id}?lire=1`, { replace: true, state }); };
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

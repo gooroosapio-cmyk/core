@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import * as K from '../data/atlas';
 import { db } from '../data/db';
 import { useTasks, useToday } from '../data/hooks';
@@ -22,7 +22,8 @@ export function KnowledgeView() {
   const { id } = useParams();
   const k = useKnowledgeItem(id);
   const nav = useNavigate();
-  if (k === undefined) return <div className="byk-view"><div className="byk-page"><EmptyState title="Fiche introuvable"><button type="button" className="byk-link" onClick={() => nav('/savoirs')}>Retour aux savoirs</button></EmptyState></div></div>;
+  if (k === undefined) return <div className="byk-view"><div className="byk-page byk-muted">Chargement…</div></div>;
+  if (k === null) return <div className="byk-view"><div className="byk-page"><EmptyState title="Fiche introuvable"><button type="button" className="byk-link" onClick={() => nav('/savoirs')}>Retour aux savoirs</button></EmptyState></div></div>;
   return <KnowledgeSheet key={k.id} k={k} />;
 }
 
@@ -42,7 +43,8 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
   const [tagText, setTagText] = useState('');
   const [params, setParams] = useSearchParams();
   const reading = params.get('lire') === '1';
-  const setReading = (on: boolean) => setParams(on ? { lire: '1' } : {}, { replace: true });
+  const fromList = (useLocation().state as { fromList?: boolean } | null)?.fromList; // ouverte par l'œil d'une liste : fermer y ramène
+  const setReading = (on: boolean) => { if (!on && fromList) nav(-1); else setParams(on ? { lire: '1' } : {}, { replace: true }); };
   const up = (p: Partial<Knowledge>) => void K.updateKnowledge(k.id, p);
   const taskById = new Map(tasks.map((t) => [t.id, t]));
   const originTask = k.originTaskId ? taskById.get(k.originTaskId) : undefined;

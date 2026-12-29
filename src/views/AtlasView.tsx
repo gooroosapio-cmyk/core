@@ -11,7 +11,7 @@ import { relDay } from '../domain/dates';
 import { dueState, isDue, MASTERY_LABEL, STEP_LABEL } from '../domain/review';
 import { KnowledgeDialog } from '../ui/KnowledgeDialog';
 import { tagTone } from '../ui/tagTone';
-import { Dialog, EmptyState, Icon, MainAction } from '../ui/primitives';
+import { Dialog, EmptyState, Icon, IconButton, MainAction } from '../ui/primitives';
 
 const SORTS: Record<KnowledgeSort, string> = { learned: "Date d'apprentissage", next: 'Prochaine révision', title: 'Titre', updated: 'Dernière modification' };
 
@@ -25,6 +25,7 @@ export function ReviewBadge({ k, today }: { k: Knowledge; today: string }) {
 }
 
 export function KnowledgeRow({ k, today, onOpen }: { k: Knowledge; today: string; onOpen: () => void }) {
+  const nav = useNavigate();
   return (
     <li className="byk-krow">
       <button type="button" className="byk-krow__main" onClick={onOpen}>
@@ -41,6 +42,7 @@ export function KnowledgeRow({ k, today, onOpen }: { k: Knowledge; today: string
           </span>
         </span>
       </button>
+      <IconButton icon="eye" label={`Lire « ${k.title} »`} className="byk-krow__read" onClick={() => nav(`/savoirs/${k.id}?lire=1`, { state: { fromList: true } })} />
     </li>
   );
 }

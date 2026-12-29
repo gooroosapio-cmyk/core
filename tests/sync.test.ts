@@ -225,6 +225,33 @@ describe('Synchronisation (lot C)', () => {
     expect(d.server.files.has(`u1/${f}`)).toBe(false);
   });
 
+  it('3.15 lecture par lots : beaucoup de lignes, changements locaux gardés, suppressions appliquées', async () => {
+    const d = await devices();
+    const id = (n: number) => `16161616-1616-4616-8616-${String(n).padStart(12, '0')}`;
+    await d.on(0, (db) => db.tasks.bulkPut(Array.from({ length: 1200 }, (_, n) => task(id(n), `T${n}`))));
+    await d.sync(0); await d.sync(1);
+    expect(await d.on(1, (db) => db.tasks.count())).toBe(await d.on(0, (db) => db.tasks.count()));
+    await d.on(0, async (db) => { await db.tasks.update(id(1), { title: 'Serveur' }); await db.tasks.update(id(2), { title: 'Serveur' }); await db.tasks.delete(id(3)); await db.tasks.delete(id(4)); });
+    await d.on(1, async (db) => { await db.tasks.update(id(2), { important: true }); await db.tasks.update(id(4), { title: 'Modifiée ici' }); });
+    await d.sync(0); await d.sync(1);
+    const got = await d.on(1, (db) => db.tasks.bulkGet([id(1), id(2), id(3), id(4)]));
+    expect(got[0]?.title).toBe('Serveur');
+    expect(got[1]).toMatchObject({ title: 'Serveur', important: true }); // les deux changements sont réunis
+    expect(got[2]).toBeUndefined();
+    expect(await d.on(1, (db) => db.tasks.filter((t) => t.title === 'Modifiée ici').count())).toBe(1); // jamais perdue
+  });
+
+  it('3.15 envoi ciblé : seuls les éléments signalés partent, création, modification et suppression', async () => {
+    const d = await devices(); const a = '17171717-1717-4717-8717-171717171717', b = '18181818-1818-4818-8818-181818181818';
+    await d.on(0, (db) => db.tasks.bulkPut([task(a, 'A'), task(b, 'B')])); await d.sync(0);
+    await d.on(0, async (db) => { await db.tasks.update(a, { title: 'A2' }); await db.tasks.delete(b); });
+    const r = await d.sync(0, { ...opts, only: new Map([['tasks', new Set([a])]]) });
+    expect(r.pushed).toBe(1);
+    const r2 = await d.sync(0, { ...opts, only: new Map([['tasks', new Set([b])]]) });
+    expect(r2.pushed).toBe(1);
+    expect((await d.sync(0)).pushed).toBe(0); // le contrôle complet ne trouve rien d'oublié
+  });
+
   it('3.14 fichier non téléchargé (réseau coupé) : gardé en attente, jamais pris pour une suppression', async () => {
     const d = await devices(); const f = '15151515-1515-4515-8515-151515151515';
     await d.on(0, (db) => db.files.put({ id: f, noteId: '', taskId: '', name: 'a', type: 'x', size: 1, blob: new Blob(['a']), createdAt: '' } as never));

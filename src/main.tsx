@@ -37,7 +37,7 @@ function ThemeSync() {
       root.dataset.texture = s.texture && !['screen', 'clair', 'nuit'].includes(theme) ? 'on' : 'off';
       root.dataset.mode = DARK.has(theme) ? 'dark' : 'light';
       root.dataset.accent = s.accent ?? 'theme';
-      root.dataset.tones = (s.tones ?? 'auto') === 'auto' ? (theme === 'screen' ? 'vivid' : 'soft') : s.tones!;
+      root.dataset.tones = (s.tones ?? 'auto') === 'auto' ? (['screen', 'clair', 'nuit'].includes(theme) ? 'vivid' : 'soft') : s.tones!;
       root.dataset.text = s.largeText ? 'large' : 'normal';
       root.dataset.cardart = s.cardArt === false ? 'off' : 'on';
       document.querySelector('meta[name=theme-color]')?.setAttribute('content', BG[theme]);

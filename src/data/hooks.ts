@@ -1,4 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useShared, useSharedList } from './live';
 import { useEffect, useState } from 'react';
 import { db } from './db';
 import { DEFAULT_SETTINGS, type Settings } from './types';
@@ -6,8 +6,13 @@ import { today as todayIn } from '../domain/dates';
 import { getSaveState, onSaveState, type SaveState } from './save';
 
 export function useSettings(): Settings {
-  const s = useLiveQuery(() => db.settings.get('main'), []);
-  return { ...DEFAULT_SETTINGS, ...(s ?? {}), notify: { ...DEFAULT_SETTINGS.notify, ...(s?.notify ?? {}) } };
+  return full(useShared('settings', () => db.settings.get('main')));
+}
+// Même objet tant que les réglages n'ont pas changé : les calculs qui en dépendent ne sont pas refaits à chaque affichage.
+let lastRaw: Settings | undefined, lastFull: Settings = DEFAULT_SETTINGS;
+function full(s: Settings | undefined): Settings {
+  if (s !== lastRaw) { lastRaw = s; lastFull = { ...DEFAULT_SETTINGS, ...(s ?? {}), notify: { ...DEFAULT_SETTINGS.notify, ...(s?.notify ?? {}) } }; }
+  return lastFull;
 }
 
 /** Horloge à la minute : la journée change à minuit dans le fuseau configuré, sans rechargement. */
@@ -28,12 +33,12 @@ export function useToday(): string {
   return todayIn(timeZone, now);
 }
 
-export const useTasks = () => useLiveQuery(() => db.tasks.toArray(), []) ?? [];
-export const useLists = () => useLiveQuery(() => db.lists.orderBy('order').toArray(), []) ?? [];
-export const useGroups = () => useLiveQuery(() => db.groups.orderBy('order').toArray(), []) ?? [];
-export const useDays = () => useLiveQuery(() => db.days.toArray(), []) ?? [];
-export const useNotes = () => useLiveQuery(() => db.notes.toArray(), []) ?? [];
-export const useArbitrations = () => useLiveQuery(() => db.arbitrations.toArray(), []) ?? [];
+export const useTasks = () => useSharedList('tasks', () => db.tasks.toArray());
+export const useLists = () => useSharedList('lists', () => db.lists.orderBy('order').toArray());
+export const useGroups = () => useSharedList('groups', () => db.groups.orderBy('order').toArray());
+export const useDays = () => useSharedList('days', () => db.days.toArray());
+export const useNotes = () => useSharedList('notes', () => db.notes.toArray());
+export const useArbitrations = () => useSharedList('arbitrations', () => db.arbitrations.toArray());
 
 export function useSaveState(): SaveState {
   const [s, setS] = useState(getSaveState());

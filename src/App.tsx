@@ -25,7 +25,7 @@ import { MyDay } from './views/MyDay';
 import { Tour } from './ui/Tour';
 import { PremiumPrompt, PremiumView } from './views/PremiumView';
 import { LoginView, WelcomeView, wasWelcomed } from './views/WelcomeView';
-import { useSync } from './sync/controller';
+import { useSession } from './sync/controller';
 import { FullscreenManager, useFullscreen } from './ui/fullscreen';
 const SyncNotice = lazy(() => import('./ui/SyncNotice'));
 
@@ -53,6 +53,37 @@ const VaultView = lazy(() => import('./views/VaultView').then((m) => ({ default:
 const ReportView = lazy(() => import('./views/ReportView').then((m) => ({ default: m.ReportView })));
 const NotificationsView = lazy(() => import('./views/NotificationsView').then((m) => ({ default: m.NotificationsView })));
 
+/** Après l'ouverture, les autres pages sont chargées une par une, quand l'appareil est libre : elles s'affichent ensuite sans attente. */
+const PAGES = [
+  () => import('./views/SearchView'),
+  () => import('./views/HistoryView'),
+  () => import('./views/TrashView'),
+  () => import('./views/SettingsView'),
+  () => import('./views/AtlasView'),
+  () => import('./views/KnowledgeView'),
+  () => import('./views/QuestionView'),
+  () => import('./views/ReviewView'),
+  () => import('./views/GoalsView'),
+  () => import('./views/GoalView'),
+  () => import('./views/ResourcesView'),
+  () => import('./views/ResourceView'),
+  () => import('./views/DashboardView'),
+  () => import('./views/TrackerView'),
+  () => import('./views/JournalsView'),
+  () => import('./views/VisionView'),
+  () => import('./views/EvolutionsView'),
+  () => import('./views/ProfileView'),
+  () => import('./views/FinanceView'),
+  () => import('./views/VaultView'),
+  () => import('./views/ReportView'),
+  () => import('./views/NotificationsView'),
+];
+export function preloadPages() {
+  const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 3000 }) : setTimeout(f, 200));
+  const next = (i: number) => { if (i < PAGES.length) idle(() => void PAGES[i]().catch(() => undefined).then(() => next(i + 1))); };
+  next(0);
+}
+
 /** Anciennes adresses /atlas/:id et /connaissances/:id (favoris, notifications) → /savoirs/:id. */
 function LegacyKnowledge() { const { id } = useParams(); return <Navigate to={`/savoirs/${id ?? ''}`} replace />; }
 
@@ -70,6 +101,14 @@ function useLayout(): Layout {
   return l;
 }
 
+/** Couleur de la page : la même que sa tuile dans la navigation. */
+const SECTION: [RegExp, string][] = [[/^\/objectifs/, 'lavande'], [/^\/ressources/, 'lin'], [/^\/(coffre|corbeille)/, 'graphite'], [/^\/(savoirs|reviser)/, 'sauge'], [/^\/tracker/, 'ciel'], [/^\/journaux/, 'rose'],
+  [/^\/important/, 'rose'], [/^\/planifie/, 'ciel'], [/^\/en-retard/, 'late'], [/^\/(recurrentes|terminees)/, 'sauge'], [/^\/toutes/, 'lavande'], [/^\/$/, 'lin']];
+const sectionOf = (path: string) => SECTION.find(([re]) => re.test(path))?.[1];
+
+/** Isolé dans son composant : une tâche modifiée ne redessine pas toute l'application. */
+function ReminderWatcher() { useReminderWatcher(); return null; }
+
 export function App() {
   const layout = useLayout();
   const settings = useSettings();
@@ -79,11 +118,11 @@ export function App() {
   const loc = useLocation();
   useEffect(() => setDrawer(false), [loc.pathname]);
   useEffect(() => { if (layout === 'wide') setDrawer(false); }, [layout]);
-  useReminderWatcher();
   // Séries récurrentes : une seule occurrence ouverte, les occurrences dépassées passent à l'historique (sans rouge).
   useEffect(() => { const h = setTimeout(() => void A.rollSeries(today), 1200); return () => clearTimeout(h); }, [today]);
+  useEffect(() => { const h = setTimeout(preloadPages, 800); return () => clearTimeout(h); }, []);
   // Premier lancement sans compte : l'écran d'accueil précède la page de connexion.
-  const sync = useSync();
+  const sync = useSession();
 
   // Avec une fiche ouverte : en écran moyen, la fiche remplace la colonne de navigation ;
   // en écran étroit, elle occupe tout l'écran (retour = fermer).
@@ -147,10 +186,10 @@ export function App() {
         </div>
       )}
 
-      <main id="byk-main" ref={mainRef} className={`byk-main ${chromeHidden ? 'is-chrome-hidden' : ''}`} aria-hidden={layout === 'narrow' && detailOpen ? true : undefined}>
+      <main id="byk-main" data-section={sectionOf(loc.pathname)} ref={mainRef} className={`byk-main ${chromeHidden ? 'is-chrome-hidden' : ''}`} aria-hidden={layout === 'narrow' && detailOpen ? true : undefined}>
         <TopBar onMenu={sidebarVisible ? undefined : () => setDrawer(true)} compact={layout === 'narrow'} />
         {sync.configured && <Suspense fallback={null}><SyncNotice /></Suspense>}
-        <Suspense fallback={<div className="byk-page byk-muted">Chargement…</div>}>
+        <Suspense fallback={<div className="byk-page byk-skel" role="status"><span className="byk-sr">Chargement…</span><i /><i /><i /><i /></div>}>
           <Routes>
             <Route path="/" element={<MyDay />} />
             <Route path="/important" element={<ListView kind="important" />} />
@@ -200,6 +239,7 @@ export function App() {
       {detailOpen && (
         <TaskDetail key={openId} id={openId!} today={today} tz={settings.timeZone} onClose={() => open(null)} onOpen={(id) => open(id)} />
       )}
+      <ReminderWatcher />
       <Tour />
       <PremiumPrompt />
       <FullscreenManager />

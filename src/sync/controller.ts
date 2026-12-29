@@ -4,7 +4,7 @@ import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import Dexie from 'dexie';
 import { db, dbOwner } from '../data/db';
 import { authMessage, getClient, hasSessionHint, supabaseRemote, syncConfigured, urlAuthError } from './client';
-import { bindAccount, resetCursor, SYNC_TABLES, syncMeta, syncOnce, type SyncReport } from './engine';
+import { bindAccount, isRemoteWrite, pkOf, resetCursor, SYNC_TABLES, syncMeta, syncOnce, type Dirty, type SyncReport, type SyncTable } from './engine';
 
 /**
  * Pilote de la synchronisation : compte, activation (toujours un choix explicite de l'utilisateur),
@@ -52,6 +52,15 @@ export const getSyncState = () => state;
 export function useSync(): SyncState {
   return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => state, () => state);
 }
+
+/** Session seulement : ne change pas à chaque cycle de synchronisation (évite de redessiner toute l'application). */
+type Session = Pick<SyncState, 'configured' | 'ready' | 'user' | 'mfaRequired'>;
+let session: Session = { configured: state.configured, ready: state.ready, user: state.user, mfaRequired: state.mfaRequired };
+const getSession = () => {
+  if (session.ready !== state.ready || session.user !== state.user || session.mfaRequired !== state.mfaRequired) session = { configured: state.configured, ready: state.ready, user: state.user, mfaRequired: state.mfaRequired };
+  return session;
+};
+export const useSession = (): Session => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, getSession, getSession);
 
 let sb: SupabaseClient | null = null;
 let channel: RealtimeChannel | null = null;
@@ -310,6 +319,7 @@ export async function disableSync() {
 export async function setIncludeFinance(on: boolean) {
   await db.syncMeta.put({ key: 'includeFinance', value: on });
   if (on) await resetCursor();
+  dirty = null;
   set({ includeFinance: on });
   schedule(0);
 }
@@ -324,12 +334,14 @@ async function applyVaultChoice() {
   if (on === state.includeVault) return;
   await db.syncMeta.put({ key: 'includeVault', value: on });
   if (on) await resetCursor();
+  dirty = null;
   set({ includeVault: on });
   schedule(0);
 }
 export async function setIncludePersonal(on: boolean) {
   await db.syncMeta.put({ key: 'includePersonal', value: on });
   if (on) await resetCursor(); // relit le compte pour récupérer le Profil déjà envoyé depuis un autre appareil
+  dirty = null;
   set({ includePersonal: on });
   schedule(0);
 }
@@ -341,22 +353,36 @@ export function schedule(ms = 2500) {
   timer = setTimeout(() => void syncNow(), ms);
 }
 
+/** Éléments modifiés ici depuis le dernier envoi réussi. `null` : tout comparer (démarrage, nouvel accord, échec, contrôle régulier). */
+let dirty: Dirty | null = null;
+let lastFull = 0;
+const FULL_EVERY = 15 * 60_000;
+function mark(t: SyncTable, pk: unknown) {
+  if (dirty) { const s = dirty.get(t) ?? new Set<string>(); s.add(String(pk)); dirty.set(t, s); }
+  schedule();
+}
+
 export async function syncNow(): Promise<SyncReport | null> {
   if (!state.enabled || !state.user) return null;
   if (running) { again = true; return null; }
   if (!navigator.onLine) { set({ status: 'offline' }); return null; }
   running = true;
   set({ status: 'syncing', error: null });
+  const only = Date.now() - lastFull > FULL_EVERY ? null : dirty;
+  dirty = new Map();
   try {
     const c = await client();
     const prefer = await syncMeta<'local' | 'remote'>('prefer', 'local');
     await applyVaultChoice();
-    const report = await syncOnce(supabaseRemote(c, state.user.id), { includePersonal: state.includePersonal, includeFinance: state.includeFinance, includeVault: state.includeVault, prefer });
+    const report = await syncOnce(supabaseRemote(c, state.user.id), { includePersonal: state.includePersonal, includeFinance: state.includeFinance, includeVault: state.includeVault, prefer, only });
+    if (!only) lastFull = Date.now();
+    if (report.rejected) dirty = null;
     await applyVaultChoice(); // l'accord vient peut-être d'arriver d'un autre appareil
     await db.syncMeta.put({ key: 'prefer', value: 'local' }); // le choix « compte prioritaire » ne vaut que pour la première fusion
     set({ status: 'idle', last: report, lastSync: new Date().toISOString() });
     return report;
   } catch (e) {
+    dirty = null; // rien n'est oublié : le prochain cycle compare tout
     set({ status: navigator.onLine ? 'error' : 'offline', error: authMessage(e) });
     return null;
   } finally {
@@ -370,9 +396,9 @@ function hookTables() {
   hooked = true;
   for (const t of SYNC_TABLES) {
     const tb = db.table(t);
-    tb.hook('creating', () => { schedule(); });
-    tb.hook('updating', () => { schedule(); });
-    tb.hook('deleting', () => { schedule(); });
+    tb.hook('creating', (pk, obj, tx) => { if (!isRemoteWrite(tx)) mark(t, pk ?? (obj as Record<string, unknown>)[pkOf(t)]); });
+    tb.hook('updating', (_mods, pk, _obj, tx) => { if (!isRemoteWrite(tx)) mark(t, pk); });
+    tb.hook('deleting', (pk, _obj, tx) => { if (!isRemoteWrite(tx)) mark(t, pk); });
   }
 }
 
@@ -380,6 +406,7 @@ const onOnline = () => schedule(0);
 const onVisible = () => { if (document.visibilityState === 'visible') schedule(0); };
 
 function startLoop() {
+  dirty = null;
   hookTables();
   window.addEventListener('online', onOnline);
   document.addEventListener('visibilitychange', onVisible);

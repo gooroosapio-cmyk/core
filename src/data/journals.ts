@@ -1,11 +1,12 @@
+import { useSharedList } from './live';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, nowIso, uid } from './db';
 import { saving } from './save';
 import type { Annotation, Attachment, BlockType, Journal, JournalBlock, JournalEntry, JournalModel, Sticker } from './types';
 import { MODEL, newBlock, withIds } from '../domain/journals';
 
-export const useJournals = () => useLiveQuery(() => db.journals.toArray(), []) ?? [];
-export const useEntries = () => useLiveQuery(() => db.entries.toArray(), []) ?? [];
+export const useJournals = () => useSharedList('journals', () => db.journals.toArray());
+export const useEntries = () => useSharedList('entries', () => db.entries.toArray());
 export const useEntry = (id: string | undefined) => useLiveQuery(() => (id ? db.entries.get(id) : undefined), [id]);
 
 const MAX_IMAGE = 20 * 1024 * 1024;

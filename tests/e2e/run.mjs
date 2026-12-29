@@ -314,11 +314,11 @@ try {
 
   // bibliothèque et fiche
   await page.goto(`${BASE}/savoirs`);
-  await page.getByRole('button', { name: /Règle des 50\/30\/20/ }).waitFor();
+  await page.getByRole('button', { name: /^Règle des 50\/30\/20/ }).waitFor();
   check('ATLAS : fiche listée (domaine VALUE, révision due aujourd’hui)', /J\+1 · aujourd'hui/.test(await page.locator('.byk-rbadge').first().textContent()));
   await page.screenshot({ path: `${SHOTS}/1280-atlas.png` });
   await axe(page, 'ATLAS 1280');
-  await page.getByRole('button', { name: /Règle des 50\/30\/20/ }).click();
+  await page.getByRole('button', { name: /^Règle des 50\/30\/20/ }).click();
   await page.getByRole('list', { name: 'Étapes du cycle' }).waitFor();
   check('Fiche : frise J+1…J+30', (await page.getByRole('list', { name: 'Étapes du cycle' }).locator('li').count()) === 5);
   check('Fiche : cocher l’étape en 3 niveaux (À revoir · Moyen · Maîtrisé)', (await page.locator('.byk-stepcheck button').count()) === 3 && /À revoir/.test(await page.locator('.byk-stepcheck').textContent()));
@@ -1400,6 +1400,13 @@ try {
   check('Grandes questions : onglet mémorisé, carte affichée', (await page.locator('.byk-qcard').count()) === 1);
   await axe(page, 'liste des grandes questions');
   await page.getByRole('tab', { name: /^Fiches/ }).click();
+  // 3.15 : œil de lecture directe
+  await page.locator('.byk-krow__read').first().click();
+  await page.locator('.byk-kreader').waitFor();
+  check('Savoirs : l’œil ouvre la lecture directe', /lire=1/.test(page.url()));
+  await page.getByRole('button', { name: 'Fermer la lecture' }).click();
+  await page.locator('.byk-krow').first().waitFor();
+  check('Savoirs : fermer la lecture ramène à la liste', new URL(page.url()).pathname === '/savoirs');
   await page.goto(`${BASE}/objectifs`);
   await page.getByRole('tablist', { name: 'Horizon des objectifs' }).waitFor();
   check('Objectifs : 4 onglets d’horizon', (await page.getByRole('tablist', { name: 'Horizon des objectifs' }).getByRole('tab').count()) === 4);

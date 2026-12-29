@@ -40,7 +40,7 @@ export class BykDB extends Dexie {
   syncConflicts!: Table<SyncConflict, string>;
 
   constructor(name = 'byakugan-v2') {
-    super(name);
+    super(name, { chromeTransactionDurability: 'relaxed' });
     this.version(1).stores({
       tasks: 'id, listId, status, important, dueDate, seriesId, deletedAt, updatedAt',
       lists: 'id, groupId, order',

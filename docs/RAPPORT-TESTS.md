@@ -2,7 +2,7 @@
 
 ## v3.17.0
 
-- Tests unitaires : 173/173. Tests en navigateur (serveur simulé) : 304 vérifications, dont inscription, désactivation, absence de doublon et relais local.
+- Tests unitaires : 173/173. Tests en navigateur (serveur simulé) : 304/304, dont inscription, désactivation, absence de doublon et relais local.
 - Réception testée dans un Chromium complet : message affiché avec texte et boutons ; message illisible remplacé par un texte neutre.
 - Serveur réel : tâche planifiée exécutée, calcul fait sur le compte de présentation, envoi tenté vers une adresse factice, puis inscription morte retirée. Accès refusés sans secret ni session.
 - Reste à vérifier sur le téléphone : la réception réelle, application fermée.

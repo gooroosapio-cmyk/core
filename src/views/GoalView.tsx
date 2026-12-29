@@ -130,7 +130,7 @@ function GoalSheet({ g }: { g: Goal }) {
           </div>
         )}
         {late && (
-          <p className="byk-hint byk-hint--warn"><Icon name="warning" size={18} /> Date limite dépassée de {-left!} jour{-left! > 1 ? 's' : ''}. C'est une information, pas un échec : ajuste la date limite dans les critères, mets l'objectif en pause ou clôture-le.</p>
+          <p className="byk-hint byk-hint--warn byk-hint--row"><Icon name="warning" size={18} /><span>Date limite dépassée de {-left!} jour{-left! > 1 ? 's' : ''}</span><button type="button" className="byk-link" onClick={() => setEditing(true)}>Ajuster</button></p>
         )}
 
         <section className="byk-sheet" aria-labelledby="g-progress">
@@ -143,13 +143,13 @@ function GoalSheet({ g }: { g: Goal }) {
           {g.indicator && <p className="byk-muted">Indicateur : {g.indicator}</p>}
           <ResultBar goal={g} p={result} />
           <ActionBar p={actions} />
-          <p className="byk-hint">Les deux progressions sont indépendantes : terminer des tâches ne change pas la valeur mesurée, et inversement.{elapsed !== null && ` Temps écoulé depuis le début : ${Math.round(elapsed)} %.`}</p>
+          {elapsed !== null && <p className="byk-hint">Temps écoulé : {Math.round(elapsed)} %.</p>}
           {g.state !== 'archived' && <MeasureForm g={g} today={today} />}
         </section>
 
         <section className="byk-sheet" aria-labelledby="g-lists">
           <h2 id="g-lists" className="byk-hand byk-sheet__title">Listes associées <span className="byk-count">{own.length}</span></h2>
-          {!own.length && <p className="byk-muted">Aucune liste. Crée une liste d'actions ou associe une liste existante : ses tâches comptent dans la progression des actions.</p>}
+          {!own.length && <p className="byk-muted">Aucune liste d’actions.</p>}
           <ul className="byk-plain">
             {own.map((l, i) => {
               const el = eligibleTasks(tasks, new Set([l.id]), today);
@@ -263,7 +263,9 @@ function NewListInline({ onCreate }: { onCreate: (title: string) => void }) {
   );
 }
 
+/** Mesure en un geste : un bouton « + Mesure » ouvre une feuille avec le clavier numérique, la date du jour et le commentaire replié. */
 function MeasureForm({ g, today }: { g: Goal; today: string }) {
+  const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
   const [date, setDate] = useState(today);
   const [comment, setComment] = useState('');
@@ -273,19 +275,31 @@ function MeasureForm({ g, today }: { g: Goal; today: string }) {
     if (n === null) return;
     await G.addMeasure(g.id, n, date || today, comment);
     toast(`Mesure enregistrée : ${fmtValue(n, g)}. La progression réelle est recalculée.`);
-    setValue(''); setComment(''); setDate(today);
+    setValue(''); setComment(''); setDate(today); setOpen(false);
   };
   return (
-    <form className="byk-gmeasure" onSubmit={(e) => { e.preventDefault(); void submit(); }} aria-label="Nouvelle mesure">
-      <label className="byk-field"><span className="byk-field__label">Nouvelle mesure{unitSuffix(g) ? ` (${unitSuffix(g)})` : ''}</span>
-        <input className="byk-input" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder={g.initial !== null ? String(g.initial).replace('.', ',') : '0'} aria-invalid={bad || undefined} />
-        {bad && <span className="byk-field__error">Nombre invalide.</span>}</label>
-      <label className="byk-field"><span className="byk-field__label">Date</span>
-        <input type="date" className="byk-input" value={date} max={today} onChange={(e) => setDate(e.target.value)} /></label>
-      <label className="byk-field byk-grow"><span className="byk-field__label">Commentaire (facultatif)</span>
-        <input className="byk-input" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={300} /></label>
-      <button type="submit" className="byk-btn byk-btn--accent" disabled={n === null}>Enregistrer la mesure</button>
-    </form>
+    <>
+      <button type="button" className="byk-btn byk-btn--accent byk-gmeasure__open" onClick={() => setOpen(true)}><Icon name="plus" size={20} />Mesure</button>
+      {open && (
+        <Dialog title="Nouvelle mesure" onClose={() => setOpen(false)} footer={<>
+          <button type="button" className="byk-btn" onClick={() => setOpen(false)}>Annuler</button>
+          <button type="submit" form="byk-gmeasure" className="byk-btn byk-btn--accent" disabled={n === null}>Enregistrer la mesure</button>
+        </>}>
+          <form id="byk-gmeasure" className="byk-gmeasure" onSubmit={(e) => { e.preventDefault(); void submit(); }} aria-label="Nouvelle mesure">
+            <label className="byk-field"><span className="byk-field__label">Nouvelle mesure{unitSuffix(g) ? ` (${unitSuffix(g)})` : ''}</span>
+              <input className="byk-input byk-gmeasure__value" inputMode="decimal" autoFocus value={value} onChange={(e) => setValue(e.target.value)} placeholder={g.initial !== null ? String(g.initial).replace('.', ',') : '0'} aria-invalid={bad || undefined} />
+              {bad && <span className="byk-field__error">Nombre invalide.</span>}</label>
+            <label className="byk-prow"><span className="byk-prow__label">Date</span>
+              <input type="date" className="byk-prow__value" value={date} max={today} onChange={(e) => setDate(e.target.value)} /></label>
+            <details className="byk-details" open={!!comment}>
+              <summary>Ajouter un commentaire</summary>
+              <label className="byk-field"><span className="byk-field__label">Commentaire (facultatif)</span>
+                <input className="byk-input" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={300} /></label>
+            </details>
+          </form>
+        </Dialog>
+      )}
+    </>
   );
 }
 
@@ -362,7 +376,7 @@ function SmartSummary({ g }: { g: Goal }) {
           <dl>{rows[k].filter(([, v]) => v && v !== '—').map(([l, v]) => <div key={l}><dt>{l}</dt><dd className="byk-prewrap">{v}</dd></div>)}</dl>
         </div>
       ))}
-      <p className="byk-hint">Vérification de complétude uniquement : elle ne garantit pas que l'objectif est atteignable.</p>
+
     </div>
   );
 }

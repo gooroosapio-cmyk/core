@@ -74,7 +74,7 @@ export const VisionSection = forwardRef<HTMLDetailsElement, { g: Goal; onAdd: ()
   return (
     <details ref={ref} className="byk-sheet byk-details byk-vision" open={ids.length > 0 || undefined}>
       <summary className="byk-hand byk-sheet__title">Images de visualisation ({ids.length})</summary>
-      <p className="byk-muted">Des images qui représentent l'objectif atteint. L'une d'elles peut servir de fond, en fondu, à l'en-tête de la fiche et à sa carte. Elles restent sur cet appareil.</p>
+      <p className="byk-muted">L’objectif atteint, en images ; l’une peut servir de couverture.</p>
       {ids.length > 0 && (
         <ul className="byk-vgrid">
           {ids.map((id, i) => (

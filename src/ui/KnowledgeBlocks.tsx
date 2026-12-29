@@ -21,7 +21,6 @@ export function KBlocksEditor({ k }: { k: Knowledge }) {
   return (
     <section className="byk-sheet byk-kblocks" aria-labelledby="kb-title">
       <h2 id="kb-title" className="byk-hand byk-sheet__title">Approfondir</h2>
-      {!blocks.length && <p className="byk-hint">Ajoute ici tout ce qui enrichit la fiche : texte, citation, liste, image, pièce jointe, exemple personnel, question de rappel, tableau, formule ou code.</p>}
       {blocks.map((b, i) => (
         <div key={b.id} className={`byk-kblock byk-kblock--${b.type}`}>
           <div className="byk-kblock__bar">
@@ -35,8 +34,7 @@ export function KBlocksEditor({ k }: { k: Knowledge }) {
         </div>
       ))}
       <div className="byk-row byk-jtools">
-        <Menu label="Ajouter un bloc" icon="plus" className="byk-btnmenu" items={TYPES.map((t) => ({ label: K.KBLOCK_LABEL[t.type], icon: t.icon, onSelect: () => void K.addKBlock(k.id, t.type) }))} />
-        <span className="byk-muted">Ajouter un bloc</span>
+        <Menu label="Ajouter un bloc" text="Ajouter un bloc" icon="plus" items={TYPES.map((t) => ({ label: K.KBLOCK_LABEL[t.type], icon: t.icon, onSelect: () => void K.addKBlock(k.id, t.type) }))} />
       </div>
     </section>
   );

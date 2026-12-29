@@ -1,5 +1,23 @@
 # Fonctionnalités, limites et suite
 
+## v3.13.0 — Savoirs et Objectifs allégés (29 décembre 2026)
+
+D'après la 2ᵉ partie de l'audit (« Savoirs et Objectifs »).
+
+- **En-tête des fiches réparé** (savoir, objectif, ressource) : retour de 48 px, titre sur toute la largeur restante, menu « ··· », infos sur une ligne dessous. Sur l'écran fermé, Modifier et Lecture de la fiche savoir passent dans « ··· ».
+- **Fiche savoir** :
+  - Domaine, Catégorie et Date d'apprentissage en lignes de 52 px, libellé à gauche et valeur à droite ; Maîtrise en boutons segmentés ;
+  - en modification, seules les rubriques remplies s'affichent, avec « + Ajouter une rubrique » (une fiche vide commence par la définition) ;
+  - « Réviser maintenant » reste en bas de l'écran quand une révision est due ;
+  - « + Ajouter un bloc » remplace le paragraphe d'aide.
+- **Liste des savoirs** : sur l'écran fermé, 3 pastilles rapides (À réviser, En cours, Tous) et un bouton « Filtres · N » qui ouvre une feuille avec toutes les familles. Pastille de retard courte : « En retard · 14 déc. ».
+- **Nouvel objectif en 3 informations** : titre, cible chiffrée avec unité, date limite. Départ à 0 et début aujourd'hui. Le plan SMART complet reste à un toucher (« Plan SMART complet »). Sur l'écran fermé, l'assistant affiche « Étape 2 sur 5 · Mesurable » et une barre fine.
+- **Mesure en un geste** : bouton « + Mesure » qui ouvre une feuille, clavier numérique prêt, date du jour, commentaire replié.
+- **Fiche objectif** : chiffres en police de lecture (valeur actuelle en 28 px gras) ; avertissement de date dépassée en une ligne avec « Ajuster » ; progression en recul écrite « 75 / 85 kg · − 2 depuis le départ » ; « aucune action pour l'instant » au lieu de « non calculable… ».
+- **Mes objectifs** : la photo devient une vignette de 48 px à gauche du titre (plus jamais derrière les chiffres) ; seuls les onglets d'état non vides s'affichent ; espace laissé sous la dernière carte pour le bouton « + ».
+- **Aides retirées ou raccourcies** : progressions indépendantes, listes associées, critères SMART, images de l'objectif.
+- **Pas encore fait** : barre de navigation en bas (Ma journée, Tâches, Savoirs, Objectifs, Plus).
+
 ## v3.12.0 — écran fermé du Fold lisible (29 décembre 2026)
 
 D'après l'audit « rendre l'interface lisible sur l'écran fermé du Fold ». Règles chiffrées dans `docs/DESIGN.md`.

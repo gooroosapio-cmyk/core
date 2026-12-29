@@ -29,6 +29,13 @@ Source : audit « rendre l'interface lisible sur l'écran fermé du Fold » (29 
 - 48 × 48 px pour tout ce qui se touche, 8 px d'écart. Minimum absolu 24 × 24 px (WCAG 2.5.8).
 - Case à cocher d'une tâche : cercle visible de 20 à 24 px, zone touchable de 48 px.
 
+## Fiches
+- En-tête : retour 48 px, titre sur toute la largeur restante, menu « ··· » ; infos sur une ligne dessous.
+- Propriétés : lignes de 52 px, libellé à gauche, valeur à droite ; 2 à 4 choix en boutons segmentés.
+- N'afficher que les rubriques remplies, avec « + Ajouter une rubrique ».
+- Saisie minimale : un objectif = titre, cible, date limite ; une mesure = la valeur.
+- Filtres en compact : 3 pastilles rapides et un bouton « Filtres · N ».
+
 ## Champs et ajout
 - Champ : 48 px (56 au plus), texte saisi en 16 px, libellé toujours visible.
 - Beaucoup de réglages : lignes de 56 px, libellé à gauche, valeur à droite.

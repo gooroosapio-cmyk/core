@@ -2,7 +2,7 @@ import { useState } from 'react';
 import * as G from '../data/goals';
 import type { Goal, GoalPriority, GoalUnit } from '../data/types';
 import { parseNumber, PRIORITY_LABEL, SMART_NAMES, smartCheck, UNIT_LABEL, type SmartKey } from '../domain/goals';
-import { Dialog, Icon, toast } from './primitives';
+import { Dialog, Icon, toast, useCompact } from './primitives';
 
 const STEPS: SmartKey[] = ['S', 'M', 'A', 'R', 'T'];
 const numText = (n: number | null) => (n === null ? '' : String(n).replace('.', ','));
@@ -17,6 +17,9 @@ export function GoalWizard({ goal, today, onClose, onSaved }: { goal?: Goal; tod
   const [targetText, setTargetText] = useState(numText(goal?.target ?? null));
   const [step, setStep] = useState<SmartKey>('S');
   const [busy, setBusy] = useState(false);
+  // Création : 3 informations suffisent (titre, cible chiffrée, date limite) ; le plan SMART complet reste à un toucher.
+  const [full, setFull] = useState(!!goal);
+  const compact = useCompact();
   const set = (p: Partial<Goal>) => setD((x) => ({ ...x, ...p }));
   const current: Goal = { ...d, initial: parseNumber(initialText), target: parseNumber(targetText) };
   const check = smartCheck(current);
@@ -29,6 +32,7 @@ export function GoalWizard({ goal, today, onClose, onSaved }: { goal?: Goal; tod
     setBusy(true);
     try {
       const out: Goal = { ...current, title: current.title.trim(), ...(state ? { state } : {}) };
+      if (!full && out.initial === null && out.target !== null) out.initial = 0; // départ à 0 par défaut
       if (goal) {
         // Seuls les champs du formulaire sont enregistrés : état, listes, bilan et dates de clôture ne sont jamais écrasés.
         const { title, description, domain, priority, specific, outcome, indicator, unit, unitLabel, initial, target, means, skills, obstacles, why, coherence, constraints, start, deadline } = out;
@@ -36,7 +40,7 @@ export function GoalWizard({ goal, today, onClose, onSaved }: { goal?: Goal; tod
         onSaved?.(out);
       }
       else { const g = await G.createGoal(out); onSaved?.(g); }
-      if (!goal) toast(state === 'active' ? (check.complete ? 'Objectif SMART activé.' : 'Objectif activé. Certains critères SMART restent à compléter.') : 'Brouillon enregistré.');
+      if (!goal) toast(state === 'active' ? (check.complete ? 'Objectif SMART activé.' : full ? 'Objectif activé. Certains critères SMART restent à compléter.' : 'Objectif créé. Complète le plan SMART depuis la fiche quand tu veux.') : 'Brouillon enregistré.');
       onClose();
     } finally { setBusy(false); }
   };
@@ -49,6 +53,32 @@ export function GoalWizard({ goal, today, onClose, onSaved }: { goal?: Goal; tod
     </label>
   );
 
+  if (!full) {
+    return (
+      <Dialog title="Nouvel objectif" onClose={onClose} footer={<>
+        <button type="button" className="byk-btn byk-btn--ghost" onClick={() => setFull(true)}>Plan SMART complet</button>
+        <span className="byk-dialog__sp" />
+        <button type="submit" form="byk-gquick" className="byk-btn byk-btn--accent" disabled={busy || !d.title.trim()}>Créer l'objectif</button>
+      </>}>
+        <form id="byk-gquick" className="byk-wizard" onSubmit={(e) => { e.preventDefault(); void save('active'); }}>
+          <label className="byk-field"><span className="byk-field__label">Titre de l'objectif</span>
+            <input className="byk-input" autoFocus value={d.title} placeholder="Ex. Épargner 600 000 FCFA" onChange={(e) => set({ title: e.target.value })} /></label>
+          <div className="byk-gquick__target">
+            <label className="byk-field"><span className="byk-field__label">Valeur cible</span>
+              <input className="byk-input" inputMode="decimal" value={targetText} onChange={(e) => setTargetText(e.target.value)} aria-invalid={badNumber(targetText) || undefined} />
+              {badNumber(targetText) && <span className="byk-field__error">Nombre invalide.</span>}</label>
+            <label className="byk-field"><span className="byk-field__label">Unité</span>
+              <select className="byk-input" value={d.unit} onChange={(e) => set({ unit: e.target.value as GoalUnit })}>
+                {Object.entries(UNIT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          </div>
+          <label className="byk-field"><span className="byk-field__label">Date limite</span>
+            <input type="date" className="byk-input" value={d.deadline ?? ''} min={d.start ?? undefined} onChange={(e) => set({ deadline: e.target.value || null })} /></label>
+          <p className="byk-hint">Départ à 0, début aujourd’hui.</p>
+        </form>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog wide title={goal ? 'Critères SMART' : 'Nouvel objectif SMART'} onClose={onClose} footer={<>
       {!goal && <button type="button" className="byk-btn" disabled={busy} onClick={() => void save('draft')}>Enregistrer en brouillon</button>}
@@ -60,7 +90,13 @@ export function GoalWizard({ goal, today, onClose, onSaved }: { goal?: Goal; tod
         : <button type="button" className="byk-btn byk-btn--accent" disabled={busy} onClick={() => void save('active')}>Activer l'objectif</button>)}
       {goal && i < STEPS.length - 1 && <button type="button" className="byk-btn" disabled={busy} onClick={() => void save()}>Enregistrer</button>}
     </>}>
-      <div className="byk-smartsteps" role="tablist" aria-label="Dimensions SMART">
+      {compact && (
+        <div className="byk-stepper" aria-hidden>
+          <p className="byk-stepper__text">Étape {i + 1} sur {STEPS.length} · {SMART_NAMES[step]}</p>
+          <span className="byk-stepper__track"><span className="byk-stepper__fill" style={{ width: `${((i + 1) / STEPS.length) * 100}%` }} /></span>
+        </div>
+      )}
+      <div className={`byk-smartsteps ${compact ? 'byk-sr' : ''}`} role="tablist" aria-label="Dimensions SMART">
         {STEPS.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={step === k} className={`byk-smartstep ${step === k ? 'is-on' : ''} ${check.ok[k] ? 'is-ok' : ''}`} onClick={() => setStep(k)}>
             <span className="byk-smartstep__letter" aria-hidden>{k}</span>

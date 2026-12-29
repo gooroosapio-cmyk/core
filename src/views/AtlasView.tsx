@@ -18,7 +18,9 @@ export function ReviewBadge({ k, today }: { k: Knowledge; today: string }) {
   const s = dueState(k.review, today);
   if (s === 'off') return <span className="byk-rbadge is-off">Révision désactivée</span>;
   if (s === 'done') return <span className="byk-rbadge is-done">Cycle terminé</span>;
-  return <span className={`byk-rbadge is-${s}`}>{STEP_LABEL[Math.min(k.review.step, 4)]}{k.review.retry ? ' (nouvelle tentative)' : ''} · {s === 'overdue' ? 'en retard, ' : ''}{relDay(k.review.next!, today).toLowerCase()}</span>;
+  // Pastille courte : « En retard · 14 déc. » plutôt que « J+1 (nouvelle tentative) · en retard, lun. 14 déc. ».
+  if (s === 'overdue') return <span className="byk-rbadge is-overdue" title={`${STEP_LABEL[Math.min(k.review.step, 4)]}${k.review.retry ? ' (nouvelle tentative)' : ''}`}>En retard · {new Date(k.review.next! + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</span>;
+  return <span className={`byk-rbadge is-${s}`}>{STEP_LABEL[Math.min(k.review.step, 4)]}{k.review.retry ? ' (2ᵉ essai)' : ''} · {relDay(k.review.next!, today).toLowerCase()}</span>;
 }
 
 export function KnowledgeRow({ k, today, onOpen }: { k: Knowledge; today: string; onOpen: () => void }) {
@@ -74,7 +76,11 @@ export function AtlasView() {
       </header>
       <div className="byk-page">
         <div className="byk-toolrow">
-          <FilterBar label="Filtres des savoirs" count={shown.length} onClearAll={() => set({ ...EMPTY_FILTER })} families={[
+          <FilterBar label="Filtres des savoirs" count={shown.length} onClearAll={() => set({ ...EMPTY_FILTER })} quick={[
+            { label: 'À réviser', on: f.due === 'due', onSelect: () => set({ due: f.due === 'due' ? '' : 'due' }) },
+            { label: 'En cours', on: f.mastery === 'learning', onSelect: () => set({ mastery: f.mastery === 'learning' ? '' : 'learning' }) },
+            { label: 'Tous', on: JSON.stringify({ ...f, q: '' }) === JSON.stringify({ ...EMPTY_FILTER }), onSelect: () => set({ ...EMPTY_FILTER, q: f.q }) },
+          ]} families={[
             { key: 'domain', label: 'Domaine', icon: 'savoirs', value: f.domain === 'all' ? '' : f.domain === '' ? '∅' : f.domain, onChange: (v) => set({ domain: (v === '' ? 'all' : v === '∅' ? '' : v) as AtlasDomain | 'all', category: '' }),
               options: ([...DOMAINS.map((d) => d.key), ''] as AtlasDomain[]).filter((d) => d !== '' || count('') > 0).map((d) => ({ value: d || '∅', label: DOMAIN_LABEL[d], count: count(d) })) },
             { key: 'category', label: 'Catégorie', icon: 'layers', value: f.category, onChange: (v) => set({ category: v }),
@@ -82,7 +88,7 @@ export function AtlasView() {
             { key: 'mastery', label: 'Maîtrise', icon: 'chart', value: f.mastery, onChange: (v) => set({ mastery: v as Mastery | '' }),
               options: MASTERY_ORDER.map((m) => ({ value: m, label: MASTERY_LABEL[m], count: items.filter((k) => !k.archived && k.mastery === m && (f.domain === 'all' || k.domain === f.domain)).length })) },
             { key: 'due', label: 'Révision', icon: 'brain', value: f.due, onChange: (v) => set({ due: v as KnowledgeFilter['due'] }),
-              options: [{ value: 'overdue', label: 'En retard' }, { value: 'today', label: "Aujourd'hui" }, { value: 'upcoming', label: 'À venir' }, { value: 'done', label: 'Cycle terminé' }, { value: 'off', label: 'Sans révision' }] },
+              options: [{ value: 'due', label: 'À réviser' }, { value: 'overdue', label: 'En retard' }, { value: 'today', label: "Aujourd'hui" }, { value: 'upcoming', label: 'À venir' }, { value: 'done', label: 'Cycle terminé' }, { value: 'off', label: 'Sans révision' }] },
             { key: 'tag', label: 'Tag', icon: 'filter', value: f.tag, onChange: (v) => set({ tag: v }), options: tags.map((t) => ({ value: t, label: `#${t}` })) },
             ...(originTasks.length ? [{ key: 'task', label: 'Tâche', icon: 'check' as const, value: f.taskId, onChange: (v: string) => set({ taskId: v }), options: originTasks.map((t) => ({ value: t.id, label: t.title })) }] : []),
             { key: 'archived', label: 'Archives', icon: 'archive', value: f.archived ? 'on' : '', onChange: (v) => set({ archived: v === 'on' }), options: [{ value: 'on', label: 'Afficher les archives' }] },
@@ -92,7 +98,7 @@ export function AtlasView() {
         </div>
         {!shown.length && (
           <EmptyState title={items.length ? 'Aucune fiche ne correspond' : 'Bibliothèque vide'}>
-            {items.length ? 'Modifie les filtres.' : 'Crée une fiche ci-dessous, ou transforme une note utile depuis la fiche d’une tâche.'}
+            {items.length ? 'Modifie les filtres.' : 'Crée ta première fiche avec « + ».'}
           </EmptyState>
         )}
         <ul className="byk-plain">{shown.map((k) => <KnowledgeRow key={k.id} k={k} today={today} onOpen={() => nav(`/savoirs/${k.id}`)} />)}</ul>

@@ -107,7 +107,7 @@ export function MenuPanel({ label, items, at, onClose, anchor }: { label: string
 }
 
 /** Menu contextuel léger, ancré sous son bouton. */
-export function Menu({ label, items, icon = 'more', className }: { label: string; items: (MenuItem | null | false)[]; icon?: IconName; className?: string }) {
+export function Menu({ label, items, icon = 'more', className, text }: { label: string; items: (MenuItem | null | false)[]; icon?: IconName; className?: string; text?: string }) {
   const [at, setAt] = useState<{ x: number; y: number; bottom: number; right: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const list = items.filter(Boolean) as MenuItem[];
@@ -127,8 +127,8 @@ export function Menu({ label, items, icon = 'more', className }: { label: string
   };
   return (
     <>
-      <button ref={btn} type="button" className={`byk-iconbtn ${className ?? ''}`} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={!!at} data-ctx-main={icon === 'more' ? '' : undefined} onClick={toggle}>
-        <Icon name={icon} size={22} />
+      <button ref={btn} type="button" className={`${text ? 'byk-btn byk-btn--ghost' : 'byk-iconbtn'} ${className ?? ''}`} aria-label={text ? undefined : label} title={label} aria-haspopup="menu" aria-expanded={!!at} data-ctx-main={icon === 'more' ? '' : undefined} onClick={toggle}>
+        <Icon name={icon} size={text ? 20 : 22} />{text}
       </button>
       {at && <MenuPanel label={label} items={list} at={at} onClose={close} anchor={btn.current} />}
     </>

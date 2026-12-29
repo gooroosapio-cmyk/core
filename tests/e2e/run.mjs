@@ -368,6 +368,10 @@ try {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${BASE}/objectifs`);
   await page.getByRole('button', { name: 'Nouvel objectif' }).click();
+  // 3.13 : création en 3 informations ; le plan SMART complet reste accessible
+  const gq3 = page.getByRole('dialog', { name: 'Nouvel objectif', exact: true });
+  check('Nouvel objectif : 3 informations (titre, cible et unité, date limite)', (await gq3.locator('input, select').count()) === 4);
+  await gq3.getByRole('button', { name: 'Plan SMART complet' }).click();
   const gw = page.getByRole('dialog', { name: 'Nouvel objectif SMART' });
   await gw.getByRole('textbox', { name: "Titre de l'objectif" }).fill('Épargne de précaution');
   await gw.getByRole('textbox', { name: "Quel est l'objectif précis ?" }).fill('Mettre de côté trois mois de dépenses courantes');
@@ -392,7 +396,7 @@ try {
   check('Objectif créé et actif', /Actif/.test(await page.locator('.byk-gstate').textContent()));
   const actionsText = () => page.getByRole('progressbar', { name: 'Progression des actions' }).getAttribute('aria-valuetext');
   const resultText = () => page.getByRole('progressbar', { name: 'Progression réelle' }).getAttribute('aria-valuetext');
-  check('Sans tâche : progression des actions « non calculable »', await page.getByText(/non calculable/).count() === 1);
+  check('Sans tâche : progression des actions « aucune action »', await page.getByText(/aucune action pour l’instant/).count() === 1);
 
   // deux listes : une nouvelle, une existante
   await page.getByRole('textbox', { name: 'Titre de la nouvelle liste' }).fill('Réduire les dépenses');
@@ -415,7 +419,11 @@ try {
   check('Terminer une tâche : actions 1/3, résultat inchangé', /^33 % · 1 tâche terminée sur 3$/.test(a1 ?? '') && /^0 %/.test(r1 ?? ''), `${a1} | ${r1}`);
 
   // mesure : seule la progression réelle bouge
+  // 3.13 : la mesure s'ouvre d'un geste (bouton « Mesure »), commentaire replié
+  await page.getByRole('button', { name: 'Mesure', exact: true }).click();
+  check('Mesure : champ de valeur prêt à la saisie', await page.getByRole('textbox', { name: /Nouvelle mesure/ }).evaluate((el) => el === document.activeElement));
   await page.getByRole('textbox', { name: /Nouvelle mesure/ }).fill('150 000');
+  await page.getByText('Ajouter un commentaire').click();
   await page.getByRole('textbox', { name: 'Commentaire (facultatif)' }).fill('Premier virement');
   await page.getByRole('button', { name: 'Enregistrer la mesure' }).click();
   await page.waitForFunction(() => /^25 %/.test(document.querySelector('[aria-label="Progression réelle"]')?.getAttribute('aria-valuetext') ?? ''));

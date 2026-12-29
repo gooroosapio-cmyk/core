@@ -10,7 +10,7 @@ import { categoriesFor, DOMAINS, KNOWLEDGE_FIELDS } from '../domain/atlas';
 import { longDay, relDay } from '../domain/dates';
 import { dueState, MASTERY_LABEL, RATING_HINT, RATING_LABEL, STEP_LABEL, timeline } from '../domain/review';
 import { Markdown } from '../ui/Markdown';
-import { AutoField, Dialog, EmptyState, Icon, IconButton, Menu, toast } from '../ui/primitives';
+import { AutoField, Dialog, EmptyState, Icon, IconButton, Menu, toast, useCompact } from '../ui/primitives';
 import { ReviewBadge } from './AtlasView';
 import { KBlockRead, KBlocksEditor } from '../ui/KnowledgeBlocks';
 import { KnowledgeReader } from '../ui/KnowledgeReader';
@@ -33,6 +33,10 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
   const logs = useReviewLogs(k.id).sort((a, b) => b.at.localeCompare(a.at));
   const originNote = useLiveQuery(() => (k.originNoteId ? db.notes.get(k.originNoteId) : undefined), [k.originNoteId]);
   const [edit, setEdit] = useState(() => !KNOWLEDGE_FIELDS.some((f) => k[f.key].trim()));
+  // Rubriques affichées en modification : celles qui sont remplies, plus celles ajoutées à la main (« + Ajouter une rubrique »).
+  // Une fiche vide commence par la définition.
+  const [added, setAdded] = useState<Set<string>>(() => new Set(KNOWLEDGE_FIELDS.some((f) => k[f.key].trim()) ? [] : ['definition']));
+  const missing = KNOWLEDGE_FIELDS.filter((f) => !k[f.key].trim() && !added.has(f.key));
   const [confirm, setConfirm] = useState<null | 'delete' | 'restart'>(null);
   const [tagText, setTagText] = useState('');
   const [params, setParams] = useSearchParams();
@@ -45,6 +49,7 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
   const linkable = tasks.filter((t) => !t.deletedAt && !k.taskIds.includes(t.id) && !K.isReviewTask(t)).sort((a, b) => a.title.localeCompare(b.title, 'fr'));
   const state = dueState(k.review, today);
   const openTask = (tid: string) => nav(`/toutes?t=${tid}`);
+  const compact = useCompact(); // écran compact : Modifier et Lecture passent dans « ··· », le titre garde la largeur
 
   return (
     <div className="byk-view">
@@ -53,12 +58,14 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
           <IconButton icon="arrow-left" label="Retour aux savoirs" onClick={() => nav('/savoirs')} />
           <div className="byk-khead__main">
             <AutoField value={k.title} label="Titre de la connaissance" className="byk-ktitle byk-hand" onSave={(v) => v.trim() && up({ title: v.trim() })} />
-            <p className="byk-viewhead__date">Créée le {new Date(k.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })} à {new Date(k.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · apprise le {longDay(k.learnedOn).toLowerCase()} · <ReviewBadge k={k} today={today} />{k.archived ? ' · archivée' : ''}</p>
+            <p className="byk-viewhead__date" title={`Créée le ${new Date(k.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })} à ${new Date(k.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}>Apprise le {new Date(k.learnedOn + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' })} · <ReviewBadge k={k} today={today} />{k.archived ? ' · archivée' : ''}</p>
           </div>
           <div className="byk-viewhead__tools">
-            <button type="button" className="byk-btn byk-btn--ghost" aria-pressed={edit} onClick={() => setEdit((e) => !e)}><Icon name={edit ? 'eye' : 'edit'} size={20} />{edit ? 'Aperçu' : 'Modifier'}</button>
-            <button type="button" className="byk-btn byk-btn--ghost" onClick={() => setReading(true)}><Icon name="book" size={20} />Lecture</button>
+            {!compact && <button type="button" className="byk-btn byk-btn--ghost byk-btn--squeeze" aria-pressed={edit} aria-label={edit ? 'Aperçu' : 'Modifier'} title={edit ? 'Aperçu' : 'Modifier'} onClick={() => setEdit((e) => !e)}><Icon name={edit ? 'eye' : 'edit'} size={20} /><span>{edit ? 'Aperçu' : 'Modifier'}</span></button>}
+            {!compact && <button type="button" className="byk-btn byk-btn--ghost byk-btn--squeeze" aria-label="Lecture" title="Lecture" onClick={() => setReading(true)}><Icon name="book" size={20} /><span>Lecture</span></button>}
             <Menu label="Options de la fiche" items={[
+              compact && { label: edit ? 'Aperçu' : 'Modifier', icon: edit ? 'eye' : 'edit', onSelect: () => setEdit((e) => !e) },
+              compact && { label: 'Lecture', icon: 'book', onSelect: () => setReading(true) },
               { label: 'Copier la fiche', icon: 'copy', onSelect: () => void navigator.clipboard.writeText(`${k.title}\n\n${KNOWLEDGE_FIELDS.filter((f) => k[f.key]).map((f) => `${f.label} :\n${k[f.key]}`).join('\n\n')}`).then(() => toast('Fiche copiée.'), () => toast('Copie impossible.')) },
               { label: k.archived ? 'Désarchiver' : 'Archiver', icon: 'archive', onSelect: () => { up({ archived: !k.archived }); toast(k.archived ? 'Fiche restaurée.' : 'Fiche archivée (filtre « Archives » des savoirs).'); } },
               { label: 'Supprimer…', icon: 'trash', danger: true, onSelect: () => setConfirm('delete') },
@@ -69,18 +76,26 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
 
       <div className="byk-page byk-ksheet">
         <section className="byk-sheet">
-          <div className="byk-kgrid">
-            <label className="byk-field"><span className="byk-field__label">Domaine</span>
-              <select className="byk-input" value={k.domain} onChange={(e) => up({ domain: e.target.value as AtlasDomain })}>
-                <option value="">À classer</option>{DOMAINS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}</select></label>
-            <label className="byk-field"><span className="byk-field__label">Catégorie</span>
-              <AutoField value={k.category} label="Catégorie" list={`cats-${k.id}`} onSave={(v) => up({ category: v.trim() })} />
-              <datalist id={`cats-${k.id}`}>{categoriesFor(k.domain, all).map((c) => <option key={c} value={c} />)}</datalist></label>
-            <label className="byk-field"><span className="byk-field__label">Maîtrise</span>
-              <select className="byk-input" value={k.mastery} onChange={(e) => up({ mastery: e.target.value as Mastery })}>
-                {Object.entries(MASTERY_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-            <label className="byk-field"><span className="byk-field__label">Date d'apprentissage</span>
-              <input type="date" className="byk-input" value={k.learnedOn} max={today} onChange={(e) => e.target.value && void K.setLearnedOn(k.id, e.target.value)} /></label>
+          {/* Lignes « libellé à gauche, valeur à droite » (52 px) au lieu de grands cadres empilés */}
+          <div className="byk-props">
+            <label className="byk-prow"><span className="byk-prow__label">Domaine</span>
+              <select className="byk-prow__value" value={k.domain} onChange={(e) => up({ domain: e.target.value as AtlasDomain })}>
+                <option value="">À classer</option>{DOMAINS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}</select>
+              <Icon name="chevron-right" size={16} /></label>
+            <label className="byk-prow"><span className="byk-prow__label">Catégorie</span>
+              <AutoField value={k.category} label="Catégorie" list={`cats-${k.id}`} placeholder="Ajouter" className="byk-prow__value" onSave={(v) => up({ category: v.trim() })} />
+              <datalist id={`cats-${k.id}`}>{categoriesFor(k.domain, all).map((c) => <option key={c} value={c} />)}</datalist>
+              <Icon name="chevron-right" size={16} /></label>
+            <div className="byk-prow byk-prow--stack" role="group" aria-label="Maîtrise">
+              <span className="byk-prow__label">Maîtrise</span>
+              <div className="byk-seg">
+                {(['new', 'learning', 'partial', 'mastered'] as Mastery[]).map((m) => (
+                  <button key={m} type="button" className={`byk-seg__btn ${k.mastery === m || (m === 'partial' && k.mastery === 'forgotten') ? 'is-on' : ''}`} aria-pressed={k.mastery === m} onClick={() => up({ mastery: m })}>{MASTERY_LABEL[m]}</button>
+                ))}
+              </div>
+            </div>
+            <label className="byk-prow"><span className="byk-prow__label">Date d'apprentissage</span>
+              <input type="date" className="byk-prow__value" value={k.learnedOn} max={today} onChange={(e) => e.target.value && void K.setLearnedOn(k.id, e.target.value)} /></label>
           </div>
           <div className="byk-field"><span className="byk-field__label">Tags</span>
             <div className="byk-tags">
@@ -92,12 +107,13 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
         </section>
 
         <section className="byk-sheet">
-          {KNOWLEDGE_FIELDS.map((f) => edit ? (
+          {KNOWLEDGE_FIELDS.map((f) => edit ? (!k[f.key].trim() && !added.has(f.key) ? null :
             <label key={f.key} className="byk-field"><span className="byk-field__label">{f.label}</span>
               <AutoField value={k[f.key]} label={f.label} multiline rows={f.rows} placeholder={f.hint} onSave={(v) => up({ [f.key]: v })} /></label>
           ) : k[f.key].trim() ? (
             <div key={f.key} className="byk-kfield"><h3 className="byk-kfield__label">{f.label}</h3><Markdown src={k[f.key]} /></div>
           ) : null)}
+          {edit && missing.length > 0 && <Menu label="Ajouter une rubrique" text="Ajouter une rubrique" icon="plus" className="byk-addrubric" items={missing.map((f) => ({ label: f.label, onSelect: () => setAdded((a) => new Set(a).add(f.key)) }))} />}
           {!edit && !KNOWLEDGE_FIELDS.some((f) => k[f.key].trim()) && <p className="byk-muted">Fiche vide. <button type="button" className="byk-link" onClick={() => setEdit(true)}>Compléter</button></p>}
         </section>
 
@@ -177,6 +193,10 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
         </section>
       </div>
 
+      {/* Révision due : le bouton reste visible en bas de l'écran */}
+      {k.review.enabled && !k.review.doneAt && (state === 'today' || state === 'overdue') && (
+        <div className="byk-dock byk-dock--review"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => nav(`/reviser?k=${k.id}`)}><Icon name="brain" size={20} />Réviser maintenant</button></div>
+      )}
       {reading && <KnowledgeReader k={k} onClose={() => setReading(false)} />}
       {confirm === 'delete' && (
         <Dialog title="Supprimer la fiche ?" onClose={() => setConfirm(null)} footer={<>

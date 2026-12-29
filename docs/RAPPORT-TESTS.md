@@ -1,8 +1,13 @@
-# Rapport de tests — v3.12.0 (version pilote)
+# Rapport de tests — v3.13.0 (version pilote)
 
-## Tests de bout en bout : 263/263 réussis (3.12.0) · tests unitaires : 143/143
+## Tests de bout en bout : 265/265 réussis (3.13.0) · tests unitaires : 143/143
 
 Le serveur Supabase est simulé : session de test, lecture vide, envois acceptés, temps réel factice. Aucun appel au vrai serveur.
+
+### 3.13.0
+- Nouvel objectif : 3 informations (titre, cible et unité, date limite) ; le plan SMART complet s'ouvre depuis ce formulaire.
+- Mesure : le bouton « Mesure » ouvre la feuille, champ de valeur prêt à la saisie, commentaire replié.
+- Objectif sans tâche : « aucune action pour l'instant ».
 
 ### 3.12.0
 - Écran compact (412 px) : bouton rond « + » de 56 px ; la feuille d'ajout s'ouvre, garde le focus pour enchaîner et se ferme avec Échap.

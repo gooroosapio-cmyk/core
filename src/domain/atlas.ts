@@ -18,7 +18,7 @@ export function categoriesFor(domain: AtlasDomain, items: Knowledge[]): string[]
 }
 
 export type KnowledgeSort = 'learned' | 'next' | 'title' | 'updated';
-export interface KnowledgeFilter { q: string; domain: AtlasDomain | 'all'; category: string; tag: string; mastery: Mastery | ''; taskId: string; due: DueState | ''; archived: boolean }
+export interface KnowledgeFilter { q: string; domain: AtlasDomain | 'all'; category: string; tag: string; mastery: Mastery | ''; taskId: string; due: DueState | 'due' | ''; archived: boolean }
 export const EMPTY_FILTER: KnowledgeFilter = { q: '', domain: 'all', category: '', tag: '', mastery: '', taskId: '', due: '', archived: false };
 
 export const knowledgeText = (k: Knowledge) => [k.title, k.category, k.tags.map((t) => '#' + t).join(' '), k.definition, k.explanation, k.examples, k.application, k.sources, k.question, k.answer].join('\n');
@@ -33,7 +33,8 @@ export function filterKnowledge(items: Knowledge[], f: KnowledgeFilter, sort: Kn
     if (f.tag && !k.tags.includes(f.tag)) return false;
     if (f.mastery && k.mastery !== f.mastery) return false;
     if (f.taskId && k.originTaskId !== f.taskId && !k.taskIds.includes(f.taskId)) return false;
-    if (f.due && dueState(k.review, today) !== f.due) return false;
+    if (f.due === 'due') { const st = dueState(k.review, today); if (st !== 'today' && st !== 'overdue') return false; }
+    else if (f.due && dueState(k.review, today) !== f.due) return false;
     if (words.length) { const n = normalize(knowledgeText(k)); if (!words.every((w) => n.includes(w))) return false; }
     return true;
   }).sort((a, b) => {

@@ -57,7 +57,8 @@ export function GoalsView() {
       <div className="byk-page">
         <VisionStrip onOpen={() => nav('/objectifs/vision')} />
         <div className="byk-tabs" role="tablist" aria-label="État des objectifs">
-          {TABS.map((t) => (
+          {/* Seuls les onglets non vides (et l'onglet choisi) : pas de rangée d'onglets à zéro coupée à droite */}
+          {TABS.filter((t) => t.key === tab || count(t.key) > 0).map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`byk-tabbtn ${tab === t.key ? 'is-on' : ''}`} onClick={() => choose(t.key)}>
               {t.label} <span className="byk-count">{count(t.key)}</span>
             </button>
@@ -68,7 +69,7 @@ export function GoalsView() {
         )}
         {!shown.length && (
           <EmptyState title={goals.length ? 'Aucun objectif ici' : 'Aucun objectif pour l’instant'}>
-            {goals.length ? 'Change d’onglet ou de recherche.' : 'Crée un objectif SMART : un résultat mesurable, des listes d’actions, une échéance.'}
+            {goals.length ? 'Change d’onglet ou de recherche.' : 'Crée ton premier objectif avec « + ».'}
           </EmptyState>
         )}
         <ul className="byk-plain byk-goals">

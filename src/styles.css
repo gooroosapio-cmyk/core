@@ -2348,7 +2348,7 @@ button.byk-footlink { border: 0; background: none; width: 100%; font: inherit; f
   .byk-viewhead__date, .byk-viewhead__desc, .byk-viewhead__sort, .byk-viewhead__count, .byk-viewhead__goal { font-size: 14px; line-height: 20px; margin-top: 0; }
   .byk-viewhead__desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .byk-viewhead__row { align-items: center; }
-  .byk-viewhead__row > :first-child { flex: 1 1 140px; }
+  .byk-viewhead__row > :first-child:not(.byk-iconbtn) { flex: 1 1 140px; }
   .byk-viewhead__tools .byk-btn { min-height: 40px; padding: 0 8px; }
   .byk-ribbon { display: none; }
   .byk-viewhead--myday .byk-viewhead__tools { margin-right: 0; }
@@ -2433,3 +2433,82 @@ button.byk-footlink { border: 0; background: none; width: 100%; font: inherit; f
 /* Jour choisi du planning : fond assombri pour un texte blanc à plus de 4,5:1 */
 .byk-plan__day.is-on { background: color-mix(in srgb, var(--pl) 68%, #000); }
 .byk-plan__day.is-on small { color: #fff; }
+
+/* ======================================================================
+   3.13 : Savoirs et Objectifs (audit, 2ᵉ partie)
+   ====================================================================== */
+
+/* Lignes « libellé à gauche, valeur à droite » (52 px), comme dans la fiche tâche */
+.byk-props { display: flex; flex-direction: column; margin: 0 0 8px; border-top: 1px solid var(--line); }
+.byk-prow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 0; border-bottom: 1px solid var(--line); color: var(--muted); cursor: pointer; }
+.byk-prow__label { flex: none; font-size: 14px; line-height: 20px; color: var(--ink); }
+.byk-prow__value, .byk-prow .byk-prow__value.byk-input { flex: 1; min-width: 0; min-height: 44px; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; text-align: right; text-align-last: right; font-size: 16px; color: var(--accent-ink); appearance: none; -webkit-appearance: none; }
+.byk-prow__value::placeholder { color: var(--accent-ink); opacity: .75; }
+.byk-prow__value:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.byk-prow > .byk-icon { color: var(--faint); }
+.byk-prow--stack { flex-wrap: wrap; cursor: default; padding: 8px 0; }
+.byk-seg { display: inline-flex; margin-left: auto; border: 1px solid var(--line-strong); border-radius: 20px; overflow: hidden; max-width: 100%; }
+.byk-seg__btn { min-height: 40px; padding: 0 12px; border: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.byk-seg__btn + .byk-seg__btn { border-left: 1px solid var(--line-strong); }
+.byk-seg__btn.is-on { background: var(--accent-soft); color: var(--accent-ink); }
+.byk-addrubric { margin-top: 4px; }
+
+/* Bouton à texte qui devient icône seule en écran compact (le nom accessible reste) */
+.byk-btn--squeeze > span { white-space: nowrap; }
+
+/* Filtres compacts : 3 pastilles rapides + « Filtres · N » ; feuille avec toutes les familles */
+.byk-fbar--compact .byk-fbar__row { flex-wrap: nowrap; }
+.byk-fquick { padding: 0 14px; }
+.byk-fquick.is-on, .byk-fbar--compact .byk-fchip.is-on { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }
+.byk-fsheet { border: 0; margin: 0 0 16px; padding: 0; min-width: 0; }
+.byk-fsheet__label { display: flex; align-items: center; gap: 6px; padding: 0; margin: 0 0 8px; font-size: 14px; font-weight: 500; color: var(--ink); }
+.byk-fsheet__opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.byk-fsheet__opts .byk-chip { min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); border-radius: 20px; font-size: 14px; }
+.byk-fsheet__opts .byk-chip small { color: var(--muted); margin-left: 4px; }
+.byk-fsheet__opts .byk-chip.is-on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+
+/* Objectifs : chiffres en police de lecture, valeur actuelle en 28 px gras */
+.byk-gvalues__num { font-family: var(--font); font-size: 22px; line-height: 28px; font-weight: 500; }
+.byk-gvalues > div:first-child .byk-gvalues__num { font-size: 28px; line-height: 32px; font-weight: 700; }
+.byk-gvalues__num--sm { font-size: 18px; }
+.byk-gmeasure__open { margin-top: 12px; }
+.byk-gmeasure__value { font-size: 22px; min-height: 56px; }
+.byk-gquick__target { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
+.byk-hint--row { align-items: center; flex-wrap: wrap; }
+.byk-hint--row > span { flex: 1; min-width: 0; }
+
+/* Carte objectif : la photo devient une vignette de 48 px à gauche, jamais derrière du texte */
+.byk-gcard.has-cover { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 12px; align-items: start; }
+.byk-gcard.has-cover > .byk-cover--card { position: static; inset: auto; z-index: auto; grid-row: 1 / span 2; width: 48px; height: 48px; margin-top: 8px; border-radius: 12px; -webkit-mask-image: none; mask-image: none; }
+.byk-gcard.has-cover > .byk-cover--card img { opacity: 1; filter: none; }
+.byk-gcard.has-cover > .byk-gcard__main, .byk-gcard.has-cover > .byk-gcard__bars { grid-column: 2; }
+
+/* Assistant SMART en écran compact : « Étape 2 sur 5 · Mesurable » et une barre fine */
+.byk-stepper { margin: 0 0 12px; }
+.byk-stepper__text { margin: 0 0 6px; font-size: 14px; font-weight: 500; }
+.byk-stepper__track { display: block; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.byk-stepper__fill { display: block; height: 100%; background: var(--accent-ink); transition: width .2s var(--ease); }
+
+/* Fiche savoir : « Réviser » reste en bas quand une révision est due */
+.byk-dock--review { position: sticky; bottom: 0; }
+.byk-view:has(> .byk-dock--review) > .byk-page { padding-bottom: 24px; }
+
+.byk-app--narrow {
+  /* En-têtes des fiches (savoir, objectif, ressource) : retour 48 px, titre sur toute la largeur restante, menu ; infos dessous */
+  .byk-kdomainhead .byk-viewhead__row, .byk-goalhead .byk-viewhead__row, .byk-rhead .byk-viewhead__row { flex-wrap: nowrap; align-items: center; gap: 4px; }
+  .byk-khead__main, .byk-goalhead__main { flex: 1 1 0; min-width: 0; }
+  .byk-kdomainhead .byk-viewhead__tools { flex-basis: auto; margin-left: 0; }
+  .byk-viewhead__row > .byk-iconbtn:first-child { flex: none; margin-left: -12px; }
+  .byk-viewhead__date { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .byk-btn--squeeze { width: 44px; padding: 0; gap: 0; }
+  .byk-btn--squeeze > span { display: none; }
+  .byk-goalhead.has-cover { min-height: 120px; }
+  .byk-gvalues { gap: 8px 16px; }
+  .byk-view:has(> .byk-fab) .byk-goals { padding-bottom: 88px; }
+  .byk-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+}
+.byk-app--narrow {
+  .byk-sheet__title, .byk-sheet__title.byk-hand { font-family: var(--font); font-size: 18px; line-height: 24px; font-weight: 500; }
+  .byk-set__row--wrap { flex-direction: column; align-items: stretch; }
+  .byk-set__row--wrap > .byk-btn { align-self: flex-start; }
+}

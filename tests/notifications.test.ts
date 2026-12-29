@@ -6,6 +6,7 @@ import { markSeen, patchNotifs, postponeTask, snooze } from '../src/data/notifs'
 import { DEFAULT_SETTINGS, type Knowledge, type Settings, type Task } from '../src/data/types';
 import { addDays, timeOf } from '../src/domain/dates';
 import { computeNotifications, devicePushes, groupNotifications, headline, inQuietHours } from '../src/domain/notifications';
+import { serverPushes, type PushData } from '../src/domain/serverPush';
 
 const D = '2026-12-29', NOW = new Date('2026-12-29T10:00:00Z'), TZ = 'Africa/Abidjan';
 const S: Settings = { ...DEFAULT_SETTINGS };
@@ -164,5 +165,29 @@ describe('3.16 : notifications de l’appareil', () => {
     const back = go([t], '2026-12-30T08:01:00Z', s, sent);
     expect(back).toHaveLength(1);
     expect(go([t], '2026-12-30T09:00:00Z', s, new Set([...sent, ...back[0].ids]))).toHaveLength(0);
+  });
+});
+
+describe('3.17 : envoi par le serveur', () => {
+  const data = (p: Partial<PushData> = {}): PushData => ({ settings: null, days: [], closed: [], tasks: [], knowledge: [], ...p });
+  const at = (iso: string) => new Date(iso);
+  it('même texte que dans l’application, réglages absents compris', () => {
+    const [p] = serverPushes(data({ tasks: [task('a', { title: 'Appeler', reminderAt: '2026-12-29T09:59:30Z' })] }), NOW, new Set());
+    expect(p).toMatchObject({ tag: 'task:a', title: 'Appeler', body: "Rappel à l'instant", url: '/?t=a' });
+    expect(p.actions.map((x) => x.title)).toEqual(['Terminer', 'Plus tard']);
+  });
+  it('jamais deux fois, ni avant l’heure, ni pendant les heures calmes', () => {
+    const d = data({ tasks: [task('a', { reminderAt: '2026-12-29T10:00:00Z' })] });
+    expect(serverPushes(d, at('2026-12-29T09:59:00Z'), new Set())).toHaveLength(0);
+    const [p] = serverPushes(d, NOW, new Set());
+    expect(serverPushes(d, at('2026-12-29T10:01:00Z'), new Set(p.ids))).toHaveLength(0);
+    expect(serverPushes(d, at('2026-12-29T23:00:00Z'), new Set())).toHaveLength(0);
+  });
+  it('fuseau et réglages du compte respectés', () => {
+    const tasks = [task('a', { dueDate: D })];
+    expect(serverPushes(data({ tasks, settings: { timeZone: 'Europe/Paris' } }), at('2026-12-29T07:00:00Z'), new Set())).toHaveLength(1);
+    expect(serverPushes(data({ tasks }), at('2026-12-29T07:30:00Z'), new Set())).toHaveLength(0);
+    expect(serverPushes(data({ tasks, settings: { notify: { due: false } as Settings['notify'] } }), NOW, new Set())).toHaveLength(0);
+    expect(serverPushes(data({ tasks, settings: { notifState: { 'task:a': { seen: `${D}|` } } } }), NOW, new Set())).toHaveLength(0);
   });
 });

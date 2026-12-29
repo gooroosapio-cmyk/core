@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { markSeen, patchNotifs } from '../data/notifs';
 import { headline, type NotifLevel } from '../domain/notifications';
+import { usePushState } from '../sync/push';
 import { LEVEL, NotifCard } from '../ui/NotifCard';
 import { EmptyState, Icon, toast } from '../ui/primitives';
 import { useNotifications } from '../ui/useNotifications';
@@ -9,6 +10,7 @@ const ORDER: NotifLevel[] = ['urgent', 'today', 'soon'];
 
 export function NotificationsView() {
   const { groups: g } = useNotifications();
+  const push = usePushState();
   const fresh = ORDER.flatMap((l) => g[l]);
   const markAll = async () => {
     const before = await markSeen(fresh);
@@ -40,7 +42,7 @@ export function NotificationsView() {
             <ul className="byk-ncards">{g.seen.map((n) => <NotifCard key={n.key} n={n} seen />)}</ul>
           </details>
         )}
-        <p className="byk-notiffoot">Les notifications de l'appareil ne s'affichent que lorsque B.I.KUGAN est ouverte. <Link to="/parametres#notifications">Régler les notifications</Link></p>
+        <p className="byk-notiffoot">{push === 'on' ? 'Cet appareil est prévenu même quand B.I.KUGAN est fermée.' : 'Pour être prévenu quand B.I.KUGAN est fermée, active les notifications de cet appareil.'} <Link to="/parametres#notifications">Régler les notifications</Link></p>
       </div>
     </div>
   );

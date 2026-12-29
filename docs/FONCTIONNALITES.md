@@ -1,5 +1,13 @@
 # Fonctionnalités, limites et suite
 
+## v3.17.0 — Notifications application fermée et nouvelle icône (29 décembre 2026)
+
+- **Envoi par le serveur** : rappels, échéances du jour, révisions et arbitrage arrivent même quand B.I.KUGAN est fermée. À activer une fois par appareil (Paramètres › Notifications). Mêmes textes, mêmes heures calmes, mêmes « vu » et « plus tard » que dans l'application, car c'est le même calcul.
+- **Pas de doublon** : quand l'appareil est inscrit, l'application ouverte laisse le serveur envoyer ; hors ligne ou si l'inscription échoue, elle prend le relais.
+- **Arrêt** : désactiver ou se déconnecter retire l'inscription de l'appareil ; « Se déconnecter partout » retire celles de tous les appareils.
+- **Limites** : l'appareil doit avoir du réseau ; une modification faite hors ligne n'est connue du serveur qu'à la synchronisation ; objectifs et abonnements restent dans le centre de notifications ; sur iPhone, l'application doit être ajoutée à l'écran d'accueil.
+- **Icône** : nouvel œil irisé (écran d'accueil, onglet, notifications), version pleine pour les icônes rondes d'Android, pastille blanche pour la barre d'état.
+
 ## v3.16.0 — Notifications refondues (29 décembre 2026)
 
 - **Une carte par chose à faire** : retard, échéance et rappel d'une même tâche sont réunis, avec une phrase claire (« En retard de 16 jours · prévue le 13 déc. »).

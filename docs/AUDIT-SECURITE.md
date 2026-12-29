@@ -8,7 +8,8 @@ Vérifié sur le code, l'historique Git, le site en production et le projet Supa
 |---|---|
 | Clés | Seules l'URL Supabase et la clé **publishable** sont dans l'app (prévues pour être publiques). Aucune clé `service_role` / `sb_secret`, aucun mot de passe, aucune adresse e-mail dans le code, le bundle ni l'historique Git. |
 | Base de données | RLS activé sur les 7 tables. Chaque ligne n'est lisible et modifiable que par son propriétaire (`owner_id = auth.uid()`). Les visiteurs non connectés ne lisent rien. |
-| Tables privées | `byk_private.admins`, `push_keys`, `notification_log` : RLS sans règle = accès refusé à tous côté client (voulu). |
+| Tables privées | `byk_private.admins`, `byk_private.push_keys`, `public.notification_log` : RLS sans règle = accès refusé à tous côté client (voulu). |
+| Notifications (3.17) | Clé privée d'envoi lisible du serveur seul. Appel planifié protégé par un secret du coffre Supabase. Inscription liée au compte connecté (code MFA exigé s'il est activé), dix appareils au plus, adresses limitées aux services Google, Mozilla, Apple et Microsoft. Le texte (titre de tâche compris) est chiffré pour l'appareil ; il s'affiche sur l'écran verrouillé selon les réglages du téléphone. Finances, Coffre, notes et journaux ne sont jamais lus. |
 | Synchronisation | `byk_push` s'exécute avec les droits de l'utilisateur, refuse un objet d'un autre compte, limite les lots à 500 opérations, rejoue sans doublon. |
 | Fonctions admin | `byk_is_admin` / `byk_admin_stats` : vérification côté serveur, e-mail confirmé exigé, `search_path` verrouillé. Signalées par l'outil d'analyse car exécutables par un utilisateur connecté : c'est voulu, elles refusent tout non-admin. |
 | Fichiers | Bucket `attachments` privé, 10 Mo max, chaque utilisateur limité à son dossier `uid/`. |

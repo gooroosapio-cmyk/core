@@ -4,6 +4,7 @@ import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import Dexie from 'dexie';
 import { db, dbOwner } from '../data/db';
 import { authMessage, getClient, hasSessionHint, supabaseRemote, syncConfigured, urlAuthError } from './client';
+import { disablePush } from './push';
 import { bindAccount, isRemoteWrite, pkOf, resetCursor, SYNC_TABLES, syncMeta, syncOnce, type Dirty, type SyncReport, type SyncTable } from './engine';
 
 /**
@@ -90,7 +91,7 @@ export async function initSync() {
   started = true;
   const [enabled, includePersonal, includeFinance, includeVault, lastSync] = await Promise.all([syncMeta('enabled', false), syncMeta('includePersonal', false), syncMeta('includeFinance', false), syncMeta('includeVault', false), syncMeta<string | null>('lastSync', null)]);
   set({ enabled, includePersonal, includeFinance, includeVault, lastSync });
-  if (!hasSessionHint()) { set({ ready: true }); return; }
+  if (!hasSessionHint()) { void disablePush(); set({ ready: true }); return; }
   await attach();
 }
 
@@ -100,7 +101,7 @@ async function attach() {
   const c = await client();
   c.auth.onAuthStateChange((event, session) => {
     set({ user: toUser(session?.user), ...(event === 'PASSWORD_RECOVERY' ? { recovery: true } : {}) });
-    if (event === 'SIGNED_OUT') { stopLoop(); if (dbOwner) switchProfile(); }
+    if (event === 'SIGNED_OUT') { stopLoop(); void disablePush(); if (dbOwner) switchProfile(); }
     if ((event === 'SIGNED_IN' || event === 'MFA_CHALLENGE_VERIFIED') && session) void resume(session.user.id);
   });
   // Retour de Google ou d'un lien e-mail : l'erreur éventuelle est affichée, jamais avalée.
@@ -117,7 +118,7 @@ async function attach() {
   }
   set({ ready: true });
   if (state.user) await resume(state.user.id);
-  else if (dbOwner) switchProfile(); // session expirée ou retirée : la base du compte reste fermée
+  else if (dbOwner) { await disablePush(); switchProfile(); } // session expirée ou retirée : la base du compte reste fermée
 }
 
 /** Change de profil : la page se recharge et ouvre la base locale du compte (ou l'écran de connexion). Une seule fois par cible. */
@@ -217,6 +218,7 @@ export async function signOut(opts: { everywhere?: boolean } = {}) {
   }
   stopLoop();
   set({ enabled: false, status: 'idle' });
+  await disablePush(!!opts.everywhere); // plus aucune notification de ce compte sur cet appareil
   try { await (await client()).auth.signOut({ scope: opts.everywhere ? 'global' : 'local' }); } catch { /* hors ligne : la session locale est tout de même retirée ci-dessous */ }
   try { for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); } catch { /* indisponible */ }
   if (dbOwner && sent) {
@@ -289,6 +291,7 @@ export async function deleteAccount() {
     const { error: e2 } = await bucket.remove(data.map((f) => `${uid}/${f.name}`));
     if (e2) throw new Error(authMessage(e2));
   }
+  await disablePush(true);
   const { error } = await c.rpc('byk_delete_account');
   if (error) throw new Error(/mfa_required/.test(error.message) ? 'Confirme ton code de double authentification avant de supprimer le compte.' : authMessage(error));
   try { await c.auth.signOut({ scope: 'local' }); } catch { /* le compte n'existe plus */ }

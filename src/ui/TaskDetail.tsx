@@ -300,7 +300,7 @@ function ReminderDialog({ initial, tz, today, onClose, onSave }: { initial: stri
         <label className="byk-field"><span className="byk-field__label">Date</span><input type="date" className="byk-input" value={d} onChange={(e) => setD(e.target.value)} /></label>
         <label className="byk-field"><span className="byk-field__label">Heure</span><input type="time" className="byk-input" value={h} onChange={(e) => setH(e.target.value)} /></label>
       </div>
-      <p className="byk-hint">Fuseau : {tz}. Le rappel apparaît dans le centre de notifications ; une notification de l'appareil n'est possible que si tu l'as autorisée et que l'application est ouverte.</p>
+      <p className="byk-hint">Fuseau : {tz}. Le rappel apparaît dans le centre de notifications ; si tu as activé les notifications de cet appareil, il te prévient aussi application fermée.</p>
     </Dialog>
   );
 }

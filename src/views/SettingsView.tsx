@@ -4,6 +4,7 @@ import * as A from '../data/actions';
 import { exportCsv, exportJson, parseBackup, resetDevice, restoreBackup, type Backup } from '../data/backup';
 import { openTour } from '../ui/Tour';
 import * as S from '../sync/controller';
+import { disablePush, enablePush, testPush, usePushState, type PushState } from '../sync/push';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useFullscreen } from '../ui/fullscreen';
 import { useSettings } from '../data/hooks';
@@ -37,6 +38,13 @@ const MODES: { key: ColorMode; label: string; hint: string; icon: 'sun' | 'moon'
   { key: 'dark', label: 'Sombre', hint: 'Repos des yeux', icon: 'moon' },
   { key: 'system', label: 'Système', hint: 'Suit l’appareil', icon: 'system' },
 ];
+const PUSH_TEXT: Record<PushState, string> = {
+  on: 'Cet appareil reçoit les notifications même quand l’application est fermée.',
+  pending: 'Inscription de cet appareil…',
+  off: 'Les notifications s’affichent quand l’application est ouverte.',
+  error: 'L’inscription auprès du serveur n’a pas abouti : les notifications s’affichent seulement quand l’application est ouverte.',
+  unsupported: 'Ce navigateur ne permet pas les notifications application fermée : elles s’affichent quand elle est ouverte.',
+};
 const SECTIONS: [string, string][] = [['compte', 'Compte'], ['securite', 'Sécurité'], ['confidentialite', 'Confidentialité'], ['apparence', 'Apparence'], ['affichage', 'Affichage'], ['preferences', 'Date et révisions'], ['notifications', 'Notifications'], ['donnees', 'Données'], ['a-propos', 'À propos']];
 
 function StylePick({ title, keys, value, onPick }: { title: string; keys: ThemeKey[]; value: ThemeKey; onPick: (k: ThemeKey) => void }) {
@@ -117,15 +125,17 @@ export function SettingsView() {
       nav('/');
     } catch (e) { toast((e as Error).message); }
   };
+  const push = usePushState();
   const tryNotification = async () => {
     if (Notification.permission !== 'granted') { await askPermission(); if ((Notification.permission as string) !== 'granted') { toast('Autorise d’abord les notifications pour cet appareil.'); return; } }
+    if (push === 'on') { toast(await testPush() ? 'Envoyée par le serveur : elle arrive dans quelques secondes.' : 'Le serveur n’a pas pu joindre cet appareil. Désactive puis réactive les notifications.'); return; }
     toast(await showOnDevice({ tag: 'essai', title: 'Notification d’essai', body: 'Tes rappels s’afficheront comme ceci.', url: '/notifications', actions: [], ids: [] })
       ? 'Notification envoyée.' : 'L’appareil n’a pas pu afficher la notification.');
   };
   const askPermission = async () => {
     if (perm === 'unsupported') return;
     const r = await Notification.requestPermission();
-    if (r === 'granted') set({ deviceNotifications: true });
+    if (r === 'granted') { set({ deviceNotifications: true }); void enablePush(); }
     force((x) => x + 1);
   };
 
@@ -223,7 +233,7 @@ export function SettingsView() {
 
         <section className="byk-set" id="notifications" tabIndex={-1}>
           <h2 className="byk-set__title">Notifications</h2>
-          <div className="byk-notifgrid">
+          <div className="byk-ntilegrid">
             {NOTIFS.map(([k, icon, label, hint]) => (
               <label key={k} className={`byk-ntile ${n[k] ? 'is-on' : ''}`}>
                 <input type="checkbox" checked={n[k]} onChange={(e) => set({ notify: { ...n, [k]: e.target.checked } })} />
@@ -239,8 +249,9 @@ export function SettingsView() {
           <div className="byk-set__row">
             <span>Notifications de l'appareil : {perm === 'granted' ? (s.deviceNotifications ? 'activées' : 'autorisées, désactivées') : perm === 'denied' ? 'bloquées par le navigateur' : perm === 'unsupported' ? 'non prises en charge' : 'non demandées'}</span>
             {perm === 'default' && <button type="button" className="byk-btn" onClick={() => void askPermission()}>Autoriser</button>}
-            {perm === 'granted' && <button type="button" className="byk-btn" onClick={() => set({ deviceNotifications: !s.deviceNotifications })}>{s.deviceNotifications ? 'Désactiver' : 'Activer'}</button>}
+            {perm === 'granted' && <button type="button" className="byk-btn" onClick={() => { const on = !s.deviceNotifications; set({ deviceNotifications: on }); void (on ? enablePush() : disablePush()); }}>{s.deviceNotifications ? 'Désactiver' : 'Activer'}</button>}
           </div>
+          {perm === 'granted' && s.deviceNotifications && <p className="byk-hint" role="status">{PUSH_TEXT[push]}{push === 'error' && <> <button type="button" className="byk-btn" onClick={() => void enablePush()}>Réessayer</button></>}</p>}
           <div className="byk-notiftimes">
             <label className="byk-field"><span>Résumé du matin</span>
               <input type="time" className="byk-input" value={s.morningTime} onChange={(e) => e.target.value && set({ morningTime: e.target.value })} /></label>
@@ -253,7 +264,7 @@ export function SettingsView() {
           </div>
           <label className="byk-switch"><input type="checkbox" checked={s.quietHours.on} onChange={(e) => set({ quietHours: { ...s.quietHours, on: e.target.checked } })} /><span>Heures calmes : rien sur l'appareil pendant ces heures</span></label>
           <div className="byk-set__actions"><button type="button" className="byk-btn" disabled={perm === 'unsupported' || perm === 'denied'} onClick={() => void tryNotification()}><Icon name="bell" size={20} />Envoyer une notification d'essai</button></div>
-          <p className="byk-hint">Cette version ne dispose pas de serveur de notifications : les rappels sur l'appareil ne s'affichent que lorsque l'application est ouverte (même en arrière-plan d'onglet). Le centre de notifications interne fonctionne toujours.</p>
+          <p className="byk-hint">À activer une fois sur chaque appareil. Le serveur vérifie chaque minute les rappels, échéances du jour, révisions et arbitrages ; le texte est chiffré jusqu'à ton appareil. Tout s'arrête si tu désactives ou te déconnectes. Sur iPhone, ajoute d'abord l'application à l'écran d'accueil.</p>
         </section>
 
         <section className="byk-set" id="donnees" tabIndex={-1}>

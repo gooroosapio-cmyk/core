@@ -31,7 +31,8 @@ const FAR = Math.floor(Date.now() / 1000) + 3600 * 24 * 365;
 const JWT = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: E2E_UID, aud: 'authenticated', role: 'authenticated', exp: FAR, aal: 'aal1', amr: [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) }], session_id: 'e2e' })}.c2ln`;
 const USER = { id: E2E_UID, aud: 'authenticated', role: 'authenticated', email: 'e2e@example.test', app_metadata: { provider: 'email', providers: ['email'], plan: 'free' }, user_metadata: { first_name: 'Awa', full_name: 'Awa Test' }, factors: [], created_at: '2026-01-01T00:00:00Z', last_sign_in_at: '2026-12-12T08:00:00Z' };
 const SESSION = { access_token: JWT, token_type: 'bearer', expires_in: 3600 * 24 * 365, expires_at: FAR, refresh_token: 'e2e-refresh', user: USER };
-const pushed = [];
+const pushed = [], pushSubs = [], pushGone = [];
+const PUSH_KEY = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 7)]).toString('base64url');
 async function mockAccount(ctx, { signedIn = true, tourSeen = true } = {}) {
   let rev = 0;
   if (signedIn) await ctx.addInitScript(([k, v]) => { try { if (!localStorage.getItem(k) && !localStorage.getItem('byk-e2e-out')) localStorage.setItem(k, v); } catch { /* */ } }, [`sb-${REF}-auth-token`, JSON.stringify(SESSION)]);
@@ -42,7 +43,10 @@ async function mockAccount(ctx, { signedIn = true, tourSeen = true } = {}) {
     if (/\/auth\/v1\/logout/.test(url)) return route.fulfill({ status: 204 });
     if (/\/auth\/v1\/token/.test(url)) return json({ error: 'invalid_grant', error_description: 'Invalid login credentials', code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
     if (/rpc\/byk_pull/.test(url)) return json(tourSeen && !req.postDataJSON().since ? [{ id: 'e2e00000-0000-4000-8000-0000000000aa', type: 'b3_settings', natural_key: 'settings:main', data: { tourSeen: true }, rev: 1, deleted: false }] : []);
-    if (/rpc\/byk_push/.test(url)) { const { ops } = req.postDataJSON(); pushed.push(...ops); return json({ results: ops.map((o) => ({ op_id: o.op_id, object_id: o.object_id, status: 'applied', rev: ++rev })) }); }
+    if (/rpc\/byk_push(\?|$)/.test(url)) { const { ops } = req.postDataJSON(); pushed.push(...ops); return json({ results: ops.map((o) => ({ op_id: o.op_id, object_id: o.object_id, status: 'applied', rev: ++rev })) }); }
+    if (/rpc\/byk_push_subscribe/.test(url)) { pushSubs.push(req.postDataJSON()); return json(null); }
+    if (/functions\/v1\/byk-notify/.test(url)) return json(req.method() === 'GET' ? { publicKey: PUSH_KEY } : { sent: 1 }, 200, { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' });
+    if (/rest\/v1\/push_subscriptions/.test(url)) { pushGone.push(url); return route.fulfill({ status: 204 }); }
     if (/rpc\/byk_is_admin/.test(url)) return json(false);
     if (/\/rest\/v1\/objects/.test(url)) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/0' }, body: '[]' });
     if (/\/storage\/v1\//.test(url)) return json({ Key: 'ok' });
@@ -1508,7 +1512,7 @@ try {
   await nCard('Préparer la réunion').waitFor({ state: 'detached' });
   check('Notification de l’appareil : « Terminer » appliqué une fois, adresse nettoyée', !/notif=/.test(page.url()));
   // Envoi vers l'appareil : l'autorisation (toujours refusée sans écran) et l'affichage du système sont simulés
-  await page.addInitScript(() => { window.bykShown = []; Object.defineProperty(Notification, 'permission', { get: () => 'granted' }); ServiceWorkerRegistration.prototype.showNotification = async (title, o) => { window.bykShown.push({ title, body: o.body, tag: o.tag, actions: (o.actions ?? []).map((a) => a.title) }); }; });
+  await page.addInitScript(() => { window.bykShown = []; PushManager.prototype.subscribe = async () => { throw new Error('refus'); }; /* inscription impossible : l’appli ouverte prend le relais */ Object.defineProperty(Notification, 'permission', { get: () => 'granted' }); ServiceWorkerRegistration.prototype.showNotification = async (title, o) => { window.bykShown.push({ title, body: o.body, tag: o.tag, actions: (o.actions ?? []).map((a) => a.title) }); }; });
   await nSeed([nTask(5, { title: 'Rappel du jour', reminderAt: new Date(Date.now() - 60_000).toISOString() })]);
   await page.evaluate(async (uid) => {
     const db = await new Promise((ok) => { const r = indexedDB.open(`byakugan-v2-${uid}`); r.onsuccess = () => ok(r.result); });
@@ -1522,6 +1526,34 @@ try {
   check('Appareil : rappel envoyé, texte clair et boutons', nOne.length === 1 && /^Rappel (à l'instant|il y a \d+ min)$/.test(nOne[0].body) && nOne[0].actions.join() === 'Terminer,Plus tard' && nOne[0].tag.startsWith('task:'), JSON.stringify(nOne));
   await page.reload(); await nCard('Rappel du jour').waitFor(); await page.waitForTimeout(800);
   check('Appareil : jamais envoyé deux fois', (await nShown()).length === 0);
+  // --- 3.17 : envoi par le serveur, application fermée (inscription du navigateur simulée, réception réelle) ---
+  await page.addInitScript(() => {
+    const P = PushManager.prototype;
+    const mk = (key) => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/e2e', options: { applicationServerKey: key }, toJSON: () => ({ keys: { p256dh: 'cle', auth: 'secret' } }), unsubscribe: async () => { localStorage.removeItem('e2e-push'); return true; } });
+    P.subscribe = async (o) => { localStorage.setItem('e2e-push', [...o.applicationServerKey].join()); return mk(o.applicationServerKey.buffer); };
+    P.getSubscription = async () => { const k = localStorage.getItem('e2e-push'); return k ? mk(new Uint8Array(k.split(',').map(Number)).buffer) : null; };
+  });
+  await page.goto(`${BASE}/parametres#notifications`);
+  await page.getByText('même quand l’application est fermée').waitFor({ timeout: 15000 });
+  check('Serveur : appareil inscrit au compte à l’ouverture', pushSubs.length >= 1 && pushSubs[0].p_endpoint.startsWith('https://fcm.googleapis.com/') && pushSubs[0].p_p256dh === 'cle' && pushSubs[0].p_auth === 'secret');
+  await page.getByText('même quand l’application est fermée').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await axe(page, 'réglages des notifications');
+  await page.screenshot({ path: `${SHOTS}/412-notifications-serveur.png` });
+  await page.getByRole('button', { name: "Envoyer une notification d'essai" }).click();
+  await page.getByText('Envoyée par le serveur').waitFor();
+  check('Serveur : essai demandé au serveur', true);
+  await nSeed([nTask(6, { title: 'Rappel serveur', reminderAt: new Date(Date.now() - 60_000).toISOString() })]);
+  await page.goto(`${BASE}/notifications`); await nCard('Rappel serveur').waitFor(); await page.waitForTimeout(800);
+  check('Serveur actif : l’appli ouverte n’affiche pas de doublon', (await page.evaluate(() => window.bykShown.length)) === 0);
+  await page.goto(`${BASE}/parametres#notifications`);
+  await page.getByRole('button', { name: 'Désactiver', exact: true }).first().click();
+  await page.waitForFunction(() => !localStorage.getItem('e2e-push') && !localStorage.getItem('byk-push'));
+  for (let i = 0; i < 20 && !pushGone.length; i++) await page.waitForTimeout(100);
+  check('Serveur : désactiver retire l’inscription partout', pushGone.some((u) => /endpoint=eq/.test(u)), pushGone.join());
+  await page.locator('#notifications').getByRole('button', { name: 'Activer', exact: true }).click();
+  await page.waitForFunction(() => !!localStorage.getItem('byk-push'));
+  pushGone.length = 0;
+  await page.goto(`${BASE}/notifications`); await page.locator('.byk-notiffoot').waitFor();
   // Tout marquer comme lu
   if (await page.getByRole('button', { name: 'Tout marquer comme lu' }).count()) await page.getByRole('button', { name: 'Tout marquer comme lu' }).click();
   await page.getByText('Rien à signaler.').waitFor();

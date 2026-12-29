@@ -1,9 +1,10 @@
 {
   "name": "byakugan",
   "private": true,
-  "version": "3.16.0",
+  "version": "3.17.0",
   "type": "module",
   "scripts": {
+    "build:push": "esbuild supabase/functions/byk-notify/index.ts --bundle --format=esm --target=es2022 --charset=utf8 --minify-syntax --external:npm:* --outfile=supabase/functions/byk-notify/dist/index.js",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",

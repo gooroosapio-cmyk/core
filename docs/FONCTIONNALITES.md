@@ -1,5 +1,13 @@
 # Fonctionnalités, limites et suite
 
+## v3.21.0 — Habitudes : vue réduite, groupes, favoris (29 décembre 2026)
+
+- **Réduire / Étendre** : une ligne par habitude avec sa case du jour, ou les cartes avec le suivi des cases.
+- **Grouper / Dégrouper** : avec ou sans titres de groupe.
+- **Trier** : « Favoris » (favoris, du jour, libres aujourd'hui) ou « Couleur » (favoris, puis une couleur après l'autre). Dans chaque groupe, les habitudes sont rangées par couleur. Pointer ne change pas l'ordre.
+- **Favoris** : appui long (ou « ⋯ ») › Ajouter aux favoris. Pour une tâche répétée, le favori est l'étoile « importante » de la tâche : elle passe aussi en tête de Ma journée et dans « Important ».
+- L'affichage choisi est retenu sur l'appareil ; les favoris suivent le compte.
+
 ## v3.20.0 — Modifier une habitude (29 décembre 2026)
 
 - **Appui long (ou « ⋯ ») sur une habitude › Modifier l'habitude…** : nom, icône, couleur, pointage (oui/non ou %), jours où agir. Fonctionne aussi pour une habitude née d'une tâche répétée.

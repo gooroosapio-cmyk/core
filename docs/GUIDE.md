@@ -64,7 +64,7 @@ Touche le logo BYAKUGAN en haut de la navigation. Chaque indicateur est cliquabl
 - **Ajouter à Ma journée** crée une seule tâche « Réviser N connaissances ». Le cycle se désactive ou se relance depuis la fiche.
 
 ## Tracker
-Navigation › Tracker. « Nouvelle habitude » : nom, icône, couleur, Oui / non ou Mesure en %, jours où agir. En tête, la liste « Aujourd'hui » : cocher, ou « % » pour une mesure. Les tâches récurrentes y apparaissent d'elles-mêmes. Touchez une case de la grille pour pointer un jour passé programmé ; le menu « … » change le type de pointage, modifie, archive ou supprime.
+Navigation › Tracker. « Nouvelle habitude » : nom, icône, couleur, Oui / non ou Mesure en %, jours où agir. En tête, la liste « Aujourd'hui » : cocher, ou « % » pour une mesure. Les tâches récurrentes y apparaissent d'elles-mêmes. Touchez une case de la grille pour pointer un jour passé programmé ; le menu « … » change le type de pointage, met en favori, modifie, archive ou supprime. En haut : « Réduire » (une ligne par habitude), « Grouper » et le tri par favoris ou par couleur.
 
 ## Journaux
 Navigation › Journal › « Nouveau journal » : un titre et un modèle. Dans le journal, « Nouvelle page » crée la page du jour à partir des blocs du modèle. Le menu « … » de chaque bloc permet de le monter, le descendre, insérer un bloc dessous ou le supprimer ; « Ajouter un bloc » en bas de page. « Autocollants » : touche un émoji pour le coller, puis fais-le glisser (au clavier : flèches, R pour tourner, Suppr pour retirer). L'étoile met un journal ou une page en favori.

@@ -1,21 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLists, useTasks, useToday } from '../data/hooks';
-import { blankHabit, clearDay, createHabit, deleteHabit, markDay, setTrackKind, updateHabit, updateSeries, useHabits, useTrackLogs } from '../data/tracker';
+import { blankHabit, clearDay, createHabit, deleteHabit, markDay, setFavorite, setTrackKind, updateHabit, updateSeries, useHabits, useTrackLogs } from '../data/tracker';
 import { SYSTEM_LIST_ID, type Habit, type HabitSchedule } from '../data/types';
 import { longDay, relDay } from '../domain/dates';
 import { describeRecurrence } from '../domain/recurrence';
-import { dayState, dayValue, globalStreak, logMap, openTask, scheduleText, seriesHealth, streak, toSchedule, weekRuns, type DayRun, successRate, trackItems, weekGrid, WEEKDAY_SHORT, type DayState, type TrackItem } from '../domain/tracker';
-import { Dialog, EmptyState, Icon, Menu, toast, MainAction } from '../ui/primitives';
+import { dayState, dayValue, globalStreak, logMap, openTask, scheduleText, seriesHealth, streak, toSchedule, weekRuns, type DayRun, successRate, TONES, trackGroups, trackItems, weekGrid, WEEKDAY_SHORT, type DayState, type TrackItem, type TrackSort } from '../domain/tracker';
+import { Dialog, EmptyState, Icon, Menu, StarFilled, toast, MainAction } from '../ui/primitives';
 import { ProjectRefs } from '../ui/ProjectParts';
 import { viewPath } from '../ui/nav';
 import { BucketChart, bucketCount, ChartCard } from '../ui/ChartCard';
 import { doneByWeek } from '../domain/evolutions';
 
-const TONES = ['sauge', 'lavande', 'rose', 'lin', 'ciel', 'graphite'];
 const MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' });
 const STATE_LABEL: Record<DayState, string> = {
   off: 'non programmé', future: 'à venir', pending: 'à faire', done: 'fait', partial: 'en partie', missed: 'non fait', extra: 'fait (jour libre)',
+};
+
+/** Affichage de la liste, retenu sur l'appareil. */
+interface Look { compact: boolean; grouped: boolean; sort: TrackSort }
+const LOOK_KEY = 'byk-track-look';
+const readLook = (): Look => {
+  const d: Look = { compact: false, grouped: true, sort: 'rank' };
+  try { const s = JSON.parse(localStorage.getItem(LOOK_KEY) ?? '{}') as Partial<Look>; return { compact: s.compact === true, grouped: s.grouped !== false, sort: s.sort === 'tone' ? 'tone' : 'rank' }; } catch { return d; }
 };
 
 /** Tracker d'habitudes : habitudes dédiées + tâches récurrentes. Les jours non programmés restent neutres. */
@@ -30,6 +37,8 @@ export function TrackerView() {
   const [measure, setMeasure] = useState<{ item: TrackItem; date: string } | null>(null);
   const [narrow] = useState(() => window.innerWidth < 600);
   const weeks = narrow ? 13 : 20;
+  const [look, setLookState] = useState(readLook);
+  const setLook = (p: Partial<Look>) => { const n = { ...look, ...p }; setLookState(n); try { localStorage.setItem(LOOK_KEY, JSON.stringify(n)); } catch { /* stockage indisponible */ } };
 
   const liveIds = useMemo(() => new Set(lists.filter((l) => !l.archived).map((l) => l.id)), [lists]);
   const items = useMemo(() => trackItems(habits, tasks, liveIds, today), [habits, tasks, liveIds, today]);
@@ -56,6 +65,22 @@ export function TrackerView() {
     return () => clearTimeout(t);
   }, [ready, items.length]);
 
+  const groups = useMemo(() => {
+    const g = trackGroups(items, today, look.sort);
+    return look.grouped ? g : [{ key: 'all', label: '', items: g.flatMap((x) => x.items) }];
+  }, [items, today, look.sort, look.grouped]);
+  const toggleToday = (i: TrackItem) => { const s = dayState(i, today, today, logs); if (i.kind === 'measure' && s !== 'done' && s !== 'partial') void markDay(i, today, 100, today); else check(i); };
+  const menuOf = (i: TrackItem): Parameters<typeof Menu>[0]['items'] => [
+    { label: "Modifier l'habitude…", icon: 'edit', onSelect: () => setEditing(i) },
+    { label: i.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris', icon: 'star', onSelect: () => void setFavorite(i, !i.favorite).then(() => { if (i.source === 'series') toast(i.favorite ? "La tâche n'est plus importante." : 'La tâche est aussi marquée importante.'); }, (e: Error) => toast(e.message)) },
+    { label: i.kind === 'check' ? 'Pointer en % (mesure)' : 'Pointer en oui / non', icon: 'sync', onSelect: () => void setTrackKind(i, i.kind === 'check' ? 'measure' : 'check') },
+    i.kind === 'measure' && { label: "Saisir le % d'aujourd'hui…", icon: 'edit', onSelect: () => setMeasure({ item: i, date: today }) },
+    i.source === 'series' && { label: 'Ouvrir la tâche', icon: 'inbox', onSelect: () => openSeries(i) },
+    !!i.habit && { label: 'Archiver', icon: 'archive', onSelect: () => { void updateHabit(i.key, { archived: true }); toast('Habitude archivée.', [{ label: 'Annuler', run: () => void updateHabit(i.key, { archived: false }) }]); } },
+    !!i.habit && { label: "Supprimer l'habitude…", icon: 'trash', danger: true, onSelect: () => { if (confirm(`Supprimer « ${i.title} » et son historique de pointage ?`)) void deleteHabit(i.key); } },
+  ];
+  let shown = 0; // cartes déjà affichées, tous groupes confondus
+
   const firstDone = useMemo(() => tasks.reduce<string | null>((m, t) => (t.completedAt && (!m || t.completedAt.slice(0, 10) < m) ? t.completedAt.slice(0, 10) : m), null), [tasks]);
 
   return (
@@ -75,26 +100,32 @@ export function TrackerView() {
           <EmptyState title="Aucune habitude suivie">Crée une habitude, ou donne une répétition à une tâche : elle apparaîtra ici automatiquement.</EmptyState>
         ) : (
           <>
-            <StreakHero items={items} today={today} logs={logs} />
-            <ul className="byk-trk__cards">
-              {items.slice(0, ready).map((i) => (
-                <TrackCard key={i.key} item={i} today={today} logs={logs} weeks={weeks}
-                  onCell={(d) => check(i, d)}
-                  onToday={() => { const s = dayState(i, today, today, logs); if (i.kind === 'measure' && s !== 'done' && s !== 'partial') void markDay(i, today, 100, today); else check(i); }}
-                  onMeasure={() => setMeasure({ item: i, date: today })}
-                  menu={[
-                    { label: "Modifier l'habitude…", icon: 'edit', onSelect: () => setEditing(i) },
-                    { label: i.kind === 'check' ? 'Pointer en % (mesure)' : 'Pointer en oui / non', icon: 'sync', onSelect: () => void setTrackKind(i, i.kind === 'check' ? 'measure' : 'check') },
-                    i.kind === 'measure' && { label: "Saisir le % d'aujourd'hui…", icon: 'edit', onSelect: () => setMeasure({ item: i, date: today }) },
-                    i.source === 'series' && { label: 'Ouvrir la tâche', icon: 'inbox', onSelect: () => openSeries(i) },
-                    !!i.habit && { label: 'Archiver', icon: 'archive', onSelect: () => { void updateHabit(i.key, { archived: true }); toast('Habitude archivée.', [{ label: 'Annuler', run: () => void updateHabit(i.key, { archived: false }) }]); } },
-                    !!i.habit && { label: "Supprimer l'habitude…", icon: 'trash', danger: true, onSelect: () => { if (confirm(`Supprimer « ${i.title} » et son historique de pointage ?`)) void deleteHabit(i.key); } },
-                  ]} />
-              ))}
-            </ul>
-            <p className="byk-trk__legend" aria-hidden>
+            <div className="byk-trk__tools" role="group" aria-label="Affichage des habitudes">
+              <button type="button" className="byk-btn" onClick={() => setLook({ compact: !look.compact })}><Icon name={look.compact ? 'unfold' : 'fold'} size={18} />{look.compact ? 'Étendre' : 'Réduire'}</button>
+              <button type="button" className="byk-btn" onClick={() => setLook({ grouped: !look.grouped })}><Icon name="layers" size={18} />{look.grouped ? 'Dégrouper' : 'Grouper'}</button>
+              <label className="byk-trk__sort"><Icon name="sort" size={18} />
+                <select className="byk-input" aria-label="Trier les habitudes" value={look.sort} onChange={(e) => setLook({ sort: e.target.value as TrackSort })}>
+                  <option value="rank">Favoris</option><option value="tone">Couleur</option>
+                </select></label>
+            </div>
+            {!look.compact && <StreakHero items={items} today={today} logs={logs} />}
+            {groups.map((g) => {
+              const list = look.compact ? g.items : g.items.slice(0, Math.max(0, ready - shown));
+              shown += g.items.length;
+              return list.length > 0 && (
+                <section key={g.key} className="byk-trk__group" aria-label={g.label || 'Habitudes'}>
+                  {g.label && <h2 className={`byk-trk__gtitle ${g.tone ? `byk-tone--${g.tone}` : ''}`}>{g.key === 'fav' ? <StarFilled size={16} /> : g.tone ? <i aria-hidden /> : null}{g.label}<span className="byk-count">{g.items.length}</span></h2>}
+                  <ul className={look.compact ? 'byk-trk__list' : 'byk-trk__cards'}>
+                    {list.map((i) => look.compact
+                      ? <TrackRow key={i.key} item={i} today={today} logs={logs} onToday={() => toggleToday(i)} menu={menuOf(i)} />
+                      : <TrackCard key={i.key} item={i} today={today} logs={logs} weeks={weeks} onCell={(d) => check(i, d)} onToday={() => toggleToday(i)} onMeasure={() => setMeasure({ item: i, date: today })} menu={menuOf(i)} />)}
+                  </ul>
+                </section>
+              );
+            })}
+            {!look.compact && <p className="byk-trk__legend" aria-hidden>
               <span><i className="is-done" />fait</span><span><i className="is-partial" />en partie</span><span><i className="is-missed">×</i>non fait</span><span><i className="is-off" />non programmé</span>
-            </p>
+            </p>}
           </>
         )}
         <div className="byk-trk__done">
@@ -136,6 +167,32 @@ function StreakHero({ items, today, logs }: { items: TrackItem[]; today: string;
 
 const RUN_LABEL: Record<DayRun, string> = { kept: 'journée tenue', missed: 'journée manquée', free: 'rien de programmé', pending: 'en cours', future: 'à venir' };
 
+const FavMark = () => <span className="byk-trk__fav" role="img" aria-label="Favori" title="Favori"><StarFilled size={16} /></span>;
+
+/** Case du jour, commune à la carte et à la liste réduite. */
+function TodayCheck({ item, today, logs, onToday }: { item: TrackItem; today: string; logs: Map<string, number>; onToday: () => void }) {
+  const ts = dayState(item, today, today, logs);
+  const on = ts === 'done' || ts === 'partial';
+  return (
+    <button type="button" className={`byk-trk__check ${on ? 'is-on' : ''}`} aria-pressed={on} aria-label={on ? `Annuler le pointage de « ${item.title} »` : `Marquer « ${item.title} » comme fait`} onClick={onToday}>
+      {ts === 'partial' ? <small>{dayValue(item, today, logs)} %</small> : <Icon name="check" size={20} />}
+    </button>
+  );
+}
+
+/** Vue réduite : une ligne par habitude, sans l'historique. */
+function TrackRow({ item, today, logs, onToday, menu }: { item: TrackItem; today: string; logs: Map<string, number>; onToday: () => void; menu: Parameters<typeof Menu>[0]['items'] }) {
+  return (
+    <li className={`byk-trk__row byk-tone--${item.tone} is-${dayState(item, today, today, logs)}`}>
+      <span className="byk-trk__ico" aria-hidden>{item.icon || <Icon name={item.source === 'series' ? 'repeat' : 'tracker'} size={18} />}</span>
+      <span className="byk-trk__name">{item.title}</span>
+      {item.favorite && <FavMark />}
+      {item.scheduled(today) ? <TodayCheck item={item} today={today} logs={logs} onToday={onToday} /> : <span className="byk-trk__free" title="Rien de programmé aujourd'hui">libre</span>}
+      <Menu label={`Options de « ${item.title} »`} items={menu} />
+    </li>
+  );
+}
+
 function TrackCard({ item, today, logs, weeks, onCell, onToday, onMeasure, menu }: { item: TrackItem; today: string; logs: Map<string, number>; weeks: number; onCell: (d: string) => void; onToday: () => void; onMeasure: () => void; menu: Parameters<typeof Menu>[0]['items'] }) {
   const grid = weekGrid(today, weeks);
   const st = streak(item, today, logs);
@@ -150,11 +207,10 @@ function TrackCard({ item, today, logs, weeks, onCell, onToday, onMeasure, menu 
       <div className="byk-trk__head">
         <span className="byk-trk__badge" aria-hidden>{item.icon || <Icon name={item.source === 'series' ? 'repeat' : 'tracker'} size={20} />}</span>
         <strong className="byk-trk__title">{item.title}</strong>
+        {item.favorite && <FavMark />}
         {due ? <>
           {item.kind === 'measure' && !on && <button type="button" className="byk-trk__pct" onClick={onMeasure} aria-label={`Mesurer « ${item.title} »`}>%</button>}
-          <button type="button" className={`byk-trk__check ${on ? 'is-on' : ''}`} aria-pressed={on} aria-label={on ? `Annuler le pointage de « ${item.title} »` : `Marquer « ${item.title} » comme fait`} onClick={onToday}>
-            {ts === 'partial' ? <small>{dayValue(item, today, logs)} %</small> : <Icon name="check" size={20} />}
-          </button>
+          <TodayCheck item={item} today={today} logs={logs} onToday={onToday} />
         </> : <span className="byk-trk__free" title="Rien de programmé aujourd'hui">libre</span>}
         <Menu label={`Options de « ${item.title} »`} items={menu} />
       </div>

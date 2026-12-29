@@ -36,18 +36,26 @@ export const updateSeries = (item: TrackItem, p: SeriesPatch, today: string) => 
   const title = p.title.trim();
   if (!title) throw new Error("Donne un nom à l'habitude.");
   if (p.schedule?.kind === 'days' && !p.schedule.days.length) throw new Error('Choisis au moins un jour.');
-  await db.transaction('rw', db.tasks, async () => {
-    const all = (await db.tasks.bulkGet(item.occurrences.map((t) => t.id))).filter((t): t is Task => !!t && !t.deletedAt);
-    const last = all.filter((t) => t.status === 'done').sort((a, b) => (a.completedAt ?? '').localeCompare(b.completedAt ?? '')).pop();
-    for (const t of all.filter((x) => x.status === 'todo' || x === last)) {
-      const rec = p.schedule && t.recurrence ? recurrencePatch(t, toRecurrence(p.schedule), today) : {};
-      await db.tasks.update(t.id, {
-        title, trackIcon: p.icon, trackTone: p.tone, trackKind: p.kind, ...(t.seriesTemplate ? { seriesTemplate: { ...t.seriesTemplate, title } } : {}), ...rec,
-        // Occurrence créée d'office et jamais touchée : elle le reste, pour que « annuler le pointage » puisse la retirer.
-        ...(t.createdAt === t.updatedAt && last ? {} : { updatedAt: nowIso() }),
-      });
-    }
-  });
+  await patchSeries(item, (t) => ({
+    title, trackIcon: p.icon, trackTone: p.tone, trackKind: p.kind, ...(t.seriesTemplate ? { seriesTemplate: { ...t.seriesTemplate, title } } : {}),
+    ...(p.schedule && t.recurrence ? recurrencePatch(t, toRecurrence(p.schedule), today) : {}),
+  }));
+});
+
+/** Applique un changement à la tâche ouverte de la série et à la dernière occurrence terminée. */
+const patchSeries = (item: TrackItem, patch: (t: Task) => Partial<Task>) => db.transaction('rw', db.tasks, async () => {
+  const all = (await db.tasks.bulkGet(item.occurrences.map((t) => t.id))).filter((t): t is Task => !!t && !t.deletedAt);
+  const last = all.filter((t) => t.status === 'done').sort((a, b) => (a.completedAt ?? '').localeCompare(b.completedAt ?? '')).pop();
+  for (const t of all.filter((x) => x.status === 'todo' || x === last)) {
+    // Occurrence créée d'office et jamais touchée : elle le reste, pour que « annuler le pointage » puisse la retirer.
+    await db.tasks.update(t.id, { ...patch(t), ...(t.createdAt === t.updatedAt && last ? {} : { updatedAt: nowIso() }) });
+  }
+});
+
+/** Favori : habitude mise en tête ; pour une tâche répétée, c'est son étoile « importante », reprise par les suivantes. */
+export const setFavorite = (item: TrackItem, on: boolean) => saving(async () => {
+  if (item.source === 'habit') { await db.habits.update(item.key, { favorite: on, updatedAt: nowIso() }); return; }
+  await patchSeries(item, (t) => ({ important: on, ...(t.seriesTemplate ? { seriesTemplate: { ...t.seriesTemplate, important: on } } : {}) }));
 });
 
 /** Supprime une habitude et ses pointages (les tâches ne sont jamais touchées). */

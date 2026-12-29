@@ -14,6 +14,8 @@ export interface TrackItem {
   icon: string;
   tone: string;
   kind: TrackKind;
+  /** Habitude favorite, ou tâche répétée marquée d'une étoile. */
+  favorite: boolean;
   start: string;
   habit?: Habit;
   seriesId?: string;
@@ -69,7 +71,7 @@ const seriesKey = (t: Task) => t.seriesId ?? t.id;
 /** Habitudes actives + séries récurrentes actives (une occurrence ouverte dans une liste vivante). */
 export function trackItems(habits: Habit[], tasks: Task[], liveListIds: Set<string>, horizon: string): TrackItem[] {
   const out: TrackItem[] = habits.filter((h) => !h.archived).sort((a, b) => a.order - b.order).map((h) => ({
-    key: h.id, source: 'habit', title: h.title, icon: h.icon, tone: h.tone, kind: h.kind, start: h.start, habit: h,
+    key: h.id, source: 'habit', title: h.title, icon: h.icon, tone: h.tone, kind: h.kind, favorite: !!h.favorite, start: h.start, habit: h,
     occurrences: [], scheduled: (d: string) => habitScheduled(h, d), scheduleText: scheduleText(h.schedule),
   }));
   const series = new Map<string, Task[]>();
@@ -87,11 +89,32 @@ export function trackItems(habits: Habit[], tasks: Task[], liveListIds: Set<stri
     let d = start;
     for (let i = 0; i < 800 && d <= horizon; i++) { days.add(d); d = nextDue(open.recurrence!, d); }
     out.push({
-      key: `s:${sid}`, source: 'series', title: (open.seriesTemplate ?? open).title, icon: open.trackIcon ?? '', tone: open.trackTone ?? 'sauge', kind: open.trackKind ?? 'check', start,
+      key: `s:${sid}`, source: 'series', title: (open.seriesTemplate ?? open).title, icon: open.trackIcon ?? '', tone: open.trackTone ?? 'sauge', kind: open.trackKind ?? 'check', favorite: (open.seriesTemplate ?? open).important, start,
       seriesId: sid, occurrences: occ, scheduled: (x: string) => x >= start && days.has(x), scheduleText: describeRecurrence(open.recurrence!),
     });
   }
   return out;
+}
+
+export const TONES = ['sauge', 'lavande', 'rose', 'lin', 'ciel', 'graphite'];
+export type TrackSort = 'rank' | 'tone';
+export interface TrackGroup { key: string; label: string; tone?: string; items: TrackItem[] }
+const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
+
+/**
+ * Ordre d'affichage : favoris en tête, puis « du jour » et « libres » (rank) ou une couleur après l'autre (tone).
+ * Dans chaque groupe, les habitudes sont rangées par couleur, sinon dans leur ordre d'origine. Pointer ne déplace rien.
+ */
+export function trackGroups(items: TrackItem[], today: string, sort: TrackSort): TrackGroup[] {
+  const toneAt = (i: TrackItem) => { const n = TONES.indexOf(i.tone); return n < 0 ? TONES.length : n; };
+  const groups = new Map<string, TrackGroup>([['fav', { key: 'fav', label: 'Favoris', items: [] }]]);
+  if (sort === 'rank') { groups.set('today', { key: 'today', label: 'Du jour', items: [] }); groups.set('free', { key: 'free', label: "Libres aujourd'hui", items: [] }); }
+  for (const i of [...items].sort((a, b) => toneAt(a) - toneAt(b))) {
+    const key = i.favorite ? 'fav' : sort === 'tone' ? i.tone : i.scheduled(today) ? 'today' : 'free';
+    if (!groups.has(key)) groups.set(key, { key, label: cap(i.tone), tone: i.tone, items: [] });
+    groups.get(key)!.items.push(i);
+  }
+  return [...groups.values()].filter((g) => g.items.length);
 }
 
 /** Valeur du jour : pointage explicite, sinon occurrence terminée (100 %), sinon rien. */

@@ -989,6 +989,24 @@ textarea.byk-input { resize: vertical; line-height: 1.5; }
 .byk-trk__check:hover { color: color-mix(in srgb, var(--tone) 80%, var(--ink)); }
 .byk-trk__check.is-on { background: var(--tone); color: #fff; border-color: var(--tone); animation: byk-pop .35s var(--ease); }
 .byk-trk__pct { flex: none; width: 40px; height: 40px; border-radius: 12px; border: 1px dashed var(--line-strong); background: none; color: var(--muted); font-weight: 600; }
+.byk-trk__row .byk-trk__name { overflow-wrap: anywhere; font-size: 16px; line-height: 20px; }
+.byk-trk__row .byk-trk__check { width: 48px; height: 48px; }
+.byk-trk__fav { flex: none; display: inline-flex; color: var(--accent-ink); }
+.byk-trk__tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.byk-trk__tools .byk-btn { min-height: 48px; padding: 0 12px; gap: 6px; font-size: 14px; white-space: nowrap; }
+.byk-trk__sort { position: relative; flex: 1 1 92px; max-width: 150px; }
+.byk-trk__sort > svg { position: absolute; left: 10px; top: 15px; pointer-events: none; }
+.byk-trk__sort select { width: 100%; min-height: 48px; padding: 0 8px 0 34px; font-size: 14px; }
+@media (max-width: 399px) { /* une seule ligne dès 360 px */
+  .byk-trk__tools { gap: 6px; }
+  .byk-trk__tools .byk-btn { padding: 0 10px; }
+  .byk-trk__sort > svg { display: none; }
+  .byk-trk__sort select { padding: 0 4px 0 10px; }
+}
+.byk-trk__group { margin-bottom: 16px; }
+.byk-trk__gtitle { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.byk-trk__gtitle .byk-count { margin-left: 0; padding-left: 0; }
+.byk-trk__gtitle i { width: 12px; height: 12px; border-radius: 50%; background: var(--tone); }
 .byk-trk__cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px; }
 .byk-trk__card { padding: 12px 12px 10px; border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--line)); border-radius: 16px; background: var(--paper); box-shadow: 0 1px 0 var(--line), 0 10px 22px -18px color-mix(in srgb, var(--tone) 90%, #000); }
 .byk-trk__head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }

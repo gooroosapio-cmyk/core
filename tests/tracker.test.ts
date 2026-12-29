@@ -5,7 +5,7 @@ import * as A from '../src/data/actions';
 import * as T from '../src/data/tracker';
 import { buildBackup, restoreBackup } from '../src/data/backup';
 import { addDays, weekday } from '../src/domain/dates';
-import { dayState, habitScheduled, logMap, scheduleText, streak, successRate, toSchedule, trackItems, weekGrid } from '../src/domain/tracker';
+import { dayState, habitScheduled, logMap, scheduleText, streak, successRate, toSchedule, trackGroups, trackItems, weekGrid } from '../src/domain/tracker';
 import { dayTasks } from '../src/ui/Planner';
 
 (globalThis as Record<string, unknown>).__APP_VERSION__ = 'test';
@@ -169,5 +169,36 @@ describe('3.20 : modifier une habitude née d’une tâche', () => {
     await expect(T.updateSeries(await one(), { ...look, title: ' ' }, D)).rejects.toThrow('nom');
     await expect(T.updateSeries(await one(), { ...look, title: 'X', schedule: { kind: 'days', days: [] } }, D)).rejects.toThrow('jour');
     expect((await db.tasks.get(id))!.title).toBe('Lire');
+  });
+});
+
+describe('3.21 : favoris, couleurs et groupes', () => {
+  const add = (title: string, tone: string, days?: number[]) => T.createHabit({ ...T.blankHabit(D), title, tone, ...(days ? { schedule: { kind: 'days' as const, days } } : {}) });
+  const view = async (sort: 'rank' | 'tone') => trackGroups(await items(), D, sort).map((g) => `${g.label} : ${g.items.map((i) => i.title).join(', ')}`);
+
+  it('favoris, du jour, libres ; ou favoris puis une couleur après l’autre', async () => {
+    await add('Eau', 'ciel'); await add('Piano', 'rose', [1]); await add('Lire', 'sauge'); await add('Sport', 'ciel', [1]);
+    expect(await view('rank')).toEqual(['Du jour : Lire, Eau', "Libres aujourd'hui : Piano, Sport"]);
+    await T.setFavorite((await items()).find((i) => i.title === 'Sport')!, true);
+    expect(await view('rank')).toEqual(['Favoris : Sport', 'Du jour : Lire, Eau', "Libres aujourd'hui : Piano"]);
+    expect(await view('tone')).toEqual(['Favoris : Sport', 'Sauge : Lire', 'Rose : Piano', 'Ciel : Eau']);
+    await T.markDay((await items()).find((i) => i.title === 'Lire')!, D, 100, D);
+    expect((await view('rank'))[1]).toBe('Du jour : Lire, Eau'); // pointer ne déplace rien
+    expect(trackGroups([], D, 'tone')).toEqual([]);
+  });
+
+  it('tâche répétée : l’étoile fait le favori, gardée par la suivante, et annuler un pointage ne crée pas de doublon', async () => {
+    const t = await A.createTask('Loyer');
+    await A.updateTask(t.id, { dueDate: D });
+    await A.setRecurrence((await db.tasks.get(t.id))!, { kind: 'daily', interval: 1, unit: 'day' }, D);
+    await A.toggleImportant((await db.tasks.get(t.id))!);
+    expect((await items())[0].favorite).toBe(true);
+    await T.markDay((await items())[0], D, 100, D);
+    expect((await items())[0].favorite).toBe(true);
+    await T.setFavorite((await items())[0], false);
+    expect((await db.tasks.toArray()).every((x) => !x.important)).toBe(true);
+    await T.clearDay((await items())[0], D);
+    const open = (await db.tasks.toArray()).filter((x) => x.status === 'todo' && !x.deletedAt);
+    expect(open.map((x) => [x.id, x.important])).toEqual([[t.id, false]]);
   });
 });

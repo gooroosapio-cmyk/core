@@ -1,5 +1,10 @@
 # Rapport de tests — v3.13.2 (version pilote)
 
+## v3.21.0
+
+- Tests unitaires : 207/207. En navigateur : général 305/305, Projets 65/65, carte 28/28, habitudes 31/31 (vue réduite à 280, 360, 412 et 1280 px).
+- Les parcours en navigateur demandent un build avec `VITE_SUPABASE_URL` (adresse du projet) et `VITE_SUPABASE_PUBLISHABLE_KEY` (valeur factice acceptée : le serveur est simulé).
+
 ## v3.20.0
 
 - Tests unitaires : 205/205. En navigateur : général 305/305, Projets 65/65, carte 28/28, habitudes 15/15 (`npm run test:e2e:habitudes`, dont l'appui long tactile simulé).

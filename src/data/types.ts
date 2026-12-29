@@ -463,6 +463,7 @@ export interface Habit {
   schedule: HabitSchedule;
   start: string;         // AAAA-MM-JJ : aucun jour n'est attendu avant
   archived: boolean;
+  favorite?: boolean;    // 3.21 : en tête de la liste (série de tâches : l'étoile de la tâche)
   order: number;
   createdAt: string;
   updatedAt: string;

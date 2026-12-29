@@ -3109,4 +3109,4 @@ textarea.byk-qtitle { width: 100%; min-height: 0; resize: none; overflow: hidden
 .byk-domask p { margin: 0 0 8px; }
 .byk-domitem .byk-tones { flex-wrap: wrap; }
 .byk-domitem .byk-toneSw { width: 44px; height: 44px; }
-@media (min-width: 341px) { .byk-atlashead .byk-viewhead__row > div:first-child { flex: 1 1 80px; } .byk-atlashead .byk-viewhead__title, .byk-atlashead .byk-viewhead__date { white-space: nowrap; } }
+@media (min-width: 341px) { .byk-atlashead .byk-viewhead__row > div:first-child { flex: 1 1 80px !important; } .byk-atlashead .byk-viewhead__title, .byk-atlashead .byk-viewhead__date { white-space: nowrap; } }

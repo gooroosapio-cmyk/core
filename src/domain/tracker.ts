@@ -1,6 +1,6 @@
-import type { Habit, HabitSchedule, Task, TrackKind, TrackLog } from '../data/types';
+import type { Habit, HabitSchedule, Recurrence, Task, TrackKind, TrackLog } from '../data/types';
 import { addDays, daysBetween, weekday } from './dates';
-import { nextDue } from './recurrence';
+import { describeRecurrence, modeOf, nextDue } from './recurrence';
 import { isLive } from './views';
 
 /**
@@ -46,6 +46,24 @@ export function habitScheduled(h: Pick<Habit, 'schedule' | 'start'>, d: string):
   return daysBetween(h.start, d) % Math.max(1, Math.floor(s.n) || 1) === 0;
 }
 
+/** Répétition d'une tâche exprimée comme les jours d'une habitude ; null = répétition plus riche (mensuelle, après réalisation…), à garder telle quelle. */
+export function toSchedule(r: Recurrence): HabitSchedule | null {
+  const mode = modeOf(r);
+  if (mode === 'days') return { kind: 'days', days: r.days ?? [] };
+  if (mode === 'after') return null;
+  if (r.kind === 'daily') return { kind: 'daily' };
+  if (r.kind === 'weekdays') return { kind: 'days', days: [1, 2, 3, 4, 5] };
+  if (r.kind === 'custom' && r.unit === 'day') return r.interval > 1 ? { kind: 'every', n: r.interval } : { kind: 'daily' };
+  return null;
+}
+export function toRecurrence(s: HabitSchedule): Recurrence {
+  if (s.kind === 'days') return { kind: 'weekly', interval: 1, unit: 'week', mode: 'days', days: [...s.days].sort((a, b) => a - b) };
+  if (s.kind === 'every' && s.n > 1) return { kind: 'custom', interval: s.n, unit: 'day', mode: 'fixed' };
+  return { kind: 'daily', interval: 1, unit: 'day', mode: 'fixed' };
+}
+/** La série porte encore cette occurrence ouverte (celle qui donne son nom, sa couleur et son rythme à la carte). */
+export const openTask = (item: TrackItem) => item.occurrences.find((t) => isLive(t) && t.status === 'todo' && !!t.recurrence);
+
 const seriesKey = (t: Task) => t.seriesId ?? t.id;
 
 /** Habitudes actives + séries récurrentes actives (une occurrence ouverte dans une liste vivante). */
@@ -69,8 +87,8 @@ export function trackItems(habits: Habit[], tasks: Task[], liveListIds: Set<stri
     let d = start;
     for (let i = 0; i < 800 && d <= horizon; i++) { days.add(d); d = nextDue(open.recurrence!, d); }
     out.push({
-      key: `s:${sid}`, source: 'series', title: open.title, icon: '', tone: 'sauge', kind: open.trackKind ?? 'check', start,
-      seriesId: sid, occurrences: occ, scheduled: (x: string) => x >= start && days.has(x), scheduleText: 'Tâche récurrente',
+      key: `s:${sid}`, source: 'series', title: (open.seriesTemplate ?? open).title, icon: open.trackIcon ?? '', tone: open.trackTone ?? 'sauge', kind: open.trackKind ?? 'check', start,
+      seriesId: sid, occurrences: occ, scheduled: (x: string) => x >= start && days.has(x), scheduleText: describeRecurrence(open.recurrence!),
     });
   }
   return out;

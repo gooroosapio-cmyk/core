@@ -5,7 +5,7 @@ import * as A from '../src/data/actions';
 import * as T from '../src/data/tracker';
 import { buildBackup, restoreBackup } from '../src/data/backup';
 import { addDays, weekday } from '../src/domain/dates';
-import { dayState, habitScheduled, logMap, scheduleText, streak, successRate, trackItems, weekGrid } from '../src/domain/tracker';
+import { dayState, habitScheduled, logMap, scheduleText, streak, successRate, toSchedule, trackItems, weekGrid } from '../src/domain/tracker';
 import { dayTasks } from '../src/ui/Planner';
 
 (globalThis as Record<string, unknown>).__APP_VERSION__ = 'test';
@@ -114,5 +114,60 @@ describe('Planner', () => {
     expect(next.dueDate).toBe(addDays(D, 1));
     expect(next.startTime).toBe('11:59');
     expect(next.durationMin).toBe(60);
+  });
+});
+
+describe('3.20 : modifier une habitude née d’une tâche', () => {
+  const daily = { kind: 'daily', interval: 1, unit: 'day' } as const;
+  const make = async () => {
+    const t = await A.createTask('Lire');
+    await A.updateTask(t.id, { dueDate: D });
+    await A.setRecurrence((await db.tasks.get(t.id))!, daily, D);
+    return t.id;
+  };
+  const one = async (today = D) => (await items(today))[0];
+
+  it('nom, icône, couleur et pointage : gardés par les occurrences suivantes, historique intact', async () => {
+    await make();
+    await T.markDay(await one(), D, 100, D);
+    await T.updateSeries(await one(), { title: ' Lecture ', icon: '📖', tone: 'ciel', kind: 'measure' }, D);
+    const D1 = addDays(D, 1);
+    let it = await one(D1);
+    expect([it.title, it.icon, it.tone, it.kind, it.scheduleText]).toEqual(['Lecture', '📖', 'ciel', 'measure', 'Tous les jours']);
+    expect(dayState(it, D, D1, await logs())).toBe('done');
+    await T.markDay(it, D1, 100, D1);
+    it = await one(addDays(D, 2));
+    expect([it.title, it.icon, it.tone, it.kind]).toEqual(['Lecture', '📖', 'ciel', 'measure']);
+  });
+
+  it('annuler le pointage après une modification : pas de doublon ouvert, réglages gardés', async () => {
+    await make();
+    await T.markDay(await one(), D, 100, D);
+    await T.updateSeries(await one(), { title: 'Lecture', icon: '📖', tone: 'rose', kind: 'check' }, D);
+    await T.clearDay(await one(), D);
+    const open = (await db.tasks.toArray()).filter((t) => t.status === 'todo' && !t.deletedAt);
+    expect(open.map((t) => [t.title, t.trackTone, t.dueDate])).toEqual([['Lecture', 'rose', D]]);
+  });
+
+  it('changer le rythme : échéance au prochain jour prévu ; rythme mensuel jamais touché sans le demander', async () => {
+    const id = await make();
+    const look = { title: 'Lire', icon: '', tone: 'lin', kind: 'check' as const };
+    await T.updateSeries(await one(), { ...look, schedule: { kind: 'days', days: [1, 3] } }, D);
+    expect((await db.tasks.get(id))!.dueDate).toBe(addDays(D, 3)); // lundi
+    expect(toSchedule((await db.tasks.get(id))!.recurrence!)).toEqual({ kind: 'days', days: [1, 3] });
+    await A.setRecurrence((await db.tasks.get(id))!, { kind: 'monthly', interval: 1, unit: 'month', mode: 'fixed' }, D);
+    const before = (await db.tasks.get(id))!;
+    expect(toSchedule(before.recurrence!)).toBeNull();
+    await T.updateSeries(await one(addDays(D, 40)), look, D);
+    const after = (await db.tasks.get(id))!;
+    expect([after.recurrence, after.dueDate]).toEqual([before.recurrence, before.dueDate]);
+  });
+
+  it('nom vide ou aucun jour : refusé, rien ne change', async () => {
+    const id = await make();
+    const look = { icon: '', tone: 'lin', kind: 'check' as const };
+    await expect(T.updateSeries(await one(), { ...look, title: ' ' }, D)).rejects.toThrow('nom');
+    await expect(T.updateSeries(await one(), { ...look, title: 'X', schedule: { kind: 'days', days: [] } }, D)).rejects.toThrow('jour');
+    expect((await db.tasks.get(id))!.title).toBe('Lire');
   });
 });

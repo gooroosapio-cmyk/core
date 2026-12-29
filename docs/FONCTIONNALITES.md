@@ -1,5 +1,12 @@
 # Fonctionnalités, limites et suite
 
+## v3.20.0 — Modifier une habitude (29 décembre 2026)
+
+- **Appui long (ou « ⋯ ») sur une habitude › Modifier l'habitude…** : nom, icône, couleur, pointage (oui/non ou %), jours où agir. Fonctionne aussi pour une habitude née d'une tâche répétée.
+- **Habitude née d'une tâche** : la tâche ouverte et les suivantes prennent les réglages (le nom de la tâche change aussi) ; les pointages passés sont gardés.
+- **Rythme** : un rythme plus riche (mensuel, après réalisation…) reste « Rythme actuel » tant qu'on n'en choisit pas un autre. Un nouveau rythme relit aussi les anciens jours sans pointage.
+- La carte affiche le vrai rythme de la tâche au lieu de « Tâche récurrente ».
+
 ## v3.19.0 — Domaines et sous-domaines à toi (29 décembre 2026)
 
 - **Savoirs › Domaines** : créer un domaine et ses sous-domaines, renommer, choisir une couleur, retirer. Aussi depuis une fiche (« Nouveau domaine… »).

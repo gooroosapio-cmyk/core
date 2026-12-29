@@ -75,6 +75,9 @@ export interface Task {
   durationMin?: number | null;
   /** Tracker : une tâche récurrente se coche (oui/non) ou se mesure (% d'accomplissement). */
   trackKind?: TrackKind;
+  /** Habitudes : icône et couleur choisies pour la série (3.20). Reprises par les occurrences suivantes. */
+  trackIcon?: string;
+  trackTone?: string;
 }
 
 export interface TaskList {

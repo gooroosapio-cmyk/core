@@ -1,9 +1,9 @@
 import { useSharedList } from './live';
 import { db, nowIso, uid } from './db';
 import { saving } from './save';
-import type { Habit, TrackKind } from './types';
-import { completeTask, reopenTask } from './actions';
-import { openOccurrence, type TrackItem } from '../domain/tracker';
+import type { Habit, HabitSchedule, Task, TrackKind } from './types';
+import { completeTask, recurrencePatch, reopenTask } from './actions';
+import { openOccurrence, toRecurrence, type TrackItem } from '../domain/tracker';
 
 export const useHabits = () => useSharedList('habits', () => db.habits.toArray());
 export const useTrackLogs = () => useSharedList('trackLogs', () => db.trackLogs.toArray());
@@ -22,8 +22,32 @@ export const createHabit = (h: Omit<Habit, 'id' | 'order' | 'createdAt' | 'updat
 });
 
 export const updateHabit = (id: string, patch: Partial<Habit>) => saving(async () => {
+  if (patch.title !== undefined && !patch.title.trim()) throw new Error("Donne un nom à l'habitude.");
   if (patch.schedule?.kind === 'days' && !patch.schedule.days.length) throw new Error('Choisis au moins un jour.');
   await db.habits.update(id, { ...patch, updatedAt: nowIso() });
+});
+
+export interface SeriesPatch { title: string; icon: string; tone: string; kind: TrackKind; /** Absent = rythme inchangé. */ schedule?: HabitSchedule }
+/**
+ * Modifie une habitude née d'une tâche répétée : la tâche ouverte change, les suivantes en héritent.
+ * La dernière occurrence terminée suit aussi : si on annule son pointage, elle rouvre avec les mêmes réglages.
+ */
+export const updateSeries = (item: TrackItem, p: SeriesPatch, today: string) => saving(async () => {
+  const title = p.title.trim();
+  if (!title) throw new Error("Donne un nom à l'habitude.");
+  if (p.schedule?.kind === 'days' && !p.schedule.days.length) throw new Error('Choisis au moins un jour.');
+  await db.transaction('rw', db.tasks, async () => {
+    const all = (await db.tasks.bulkGet(item.occurrences.map((t) => t.id))).filter((t): t is Task => !!t && !t.deletedAt);
+    const last = all.filter((t) => t.status === 'done').sort((a, b) => (a.completedAt ?? '').localeCompare(b.completedAt ?? '')).pop();
+    for (const t of all.filter((x) => x.status === 'todo' || x === last)) {
+      const rec = p.schedule && t.recurrence ? recurrencePatch(t, toRecurrence(p.schedule), today) : {};
+      await db.tasks.update(t.id, {
+        title, trackIcon: p.icon, trackTone: p.tone, trackKind: p.kind, ...(t.seriesTemplate ? { seriesTemplate: { ...t.seriesTemplate, title } } : {}), ...rec,
+        // Occurrence créée d'office et jamais touchée : elle le reste, pour que « annuler le pointage » puisse la retirer.
+        ...(t.createdAt === t.updatedAt && last ? {} : { updatedAt: nowIso() }),
+      });
+    }
+  });
 });
 
 /** Supprime une habitude et ses pointages (les tâches ne sont jamais touchées). */

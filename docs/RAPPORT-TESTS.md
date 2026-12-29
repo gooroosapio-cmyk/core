@@ -1,5 +1,9 @@
 # Rapport de tests — v3.13.2 (version pilote)
 
+## v3.20.0
+
+- Tests unitaires : 205/205. En navigateur : général 305/305, Projets 65/65, carte 28/28, habitudes 15/15 (`npm run test:e2e:habitudes`, dont l'appui long tactile simulé).
+
 ## v3.19.0
 
 - Tests unitaires : 201/201, dont la fusion des domaines entre deux appareils et la protection contre une ancienne version. En navigateur : parcours général 305 points, Projets 65/65, carte et domaines 28/28.

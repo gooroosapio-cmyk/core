@@ -1,7 +1,7 @@
 {
   "name": "byakugan",
   "private": true,
-  "version": "3.19.0",
+  "version": "3.20.0",
   "type": "module",
   "scripts": {
     "build:push": "esbuild supabase/functions/byk-notify/index.ts --bundle --format=esm --target=es2022 --charset=utf8 --minify-syntax --external:npm:* --outfile=supabase/functions/byk-notify/dist/index.js",
@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:e2e": "node tests/e2e/run.mjs",
     "test:e2e:projets": "node tests/e2e/projets.mjs",
-    "test:e2e:carte": "node tests/e2e/carte.mjs"
+    "test:e2e:carte": "node tests/e2e/carte.mjs",
+    "test:e2e:habitudes": "node tests/e2e/habitudes.mjs"
   },
   "engines": {
     "node": ">=20"

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLists, useTasks, useToday } from '../data/hooks';
-import { blankHabit, clearDay, createHabit, deleteHabit, markDay, setTrackKind, updateHabit, useHabits, useTrackLogs } from '../data/tracker';
+import { blankHabit, clearDay, createHabit, deleteHabit, markDay, setTrackKind, updateHabit, updateSeries, useHabits, useTrackLogs } from '../data/tracker';
 import { SYSTEM_LIST_ID, type Habit, type HabitSchedule } from '../data/types';
 import { longDay, relDay } from '../domain/dates';
-import { dayState, dayValue, globalStreak, logMap, scheduleText, seriesHealth, streak, weekRuns, type DayRun, successRate, trackItems, weekGrid, WEEKDAY_SHORT, type DayState, type TrackItem } from '../domain/tracker';
+import { describeRecurrence } from '../domain/recurrence';
+import { dayState, dayValue, globalStreak, logMap, openTask, scheduleText, seriesHealth, streak, toSchedule, weekRuns, type DayRun, successRate, trackItems, weekGrid, WEEKDAY_SHORT, type DayState, type TrackItem } from '../domain/tracker';
 import { Dialog, EmptyState, Icon, Menu, toast, MainAction } from '../ui/primitives';
 import { ProjectRefs } from '../ui/ProjectParts';
 import { viewPath } from '../ui/nav';
@@ -25,7 +26,7 @@ export function TrackerView() {
   const habits = useHabits();
   const rawLogs = useTrackLogs();
   const nav = useNavigate();
-  const [editing, setEditing] = useState<Habit | 'new' | null>(null);
+  const [editing, setEditing] = useState<TrackItem | 'new' | null>(null);
   const [measure, setMeasure] = useState<{ item: TrackItem; date: string } | null>(null);
   const [narrow] = useState(() => window.innerWidth < 600);
   const weeks = narrow ? 13 : 20;
@@ -82,9 +83,9 @@ export function TrackerView() {
                   onToday={() => { const s = dayState(i, today, today, logs); if (i.kind === 'measure' && s !== 'done' && s !== 'partial') void markDay(i, today, 100, today); else check(i); }}
                   onMeasure={() => setMeasure({ item: i, date: today })}
                   menu={[
+                    { label: "Modifier l'habitude…", icon: 'edit', onSelect: () => setEditing(i) },
                     { label: i.kind === 'check' ? 'Pointer en % (mesure)' : 'Pointer en oui / non', icon: 'sync', onSelect: () => void setTrackKind(i, i.kind === 'check' ? 'measure' : 'check') },
                     i.kind === 'measure' && { label: "Saisir le % d'aujourd'hui…", icon: 'edit', onSelect: () => setMeasure({ item: i, date: today }) },
-                    !!i.habit && { label: "Modifier l'habitude…", icon: 'edit', onSelect: () => setEditing(i.habit!) },
                     i.source === 'series' && { label: 'Ouvrir la tâche', icon: 'inbox', onSelect: () => openSeries(i) },
                     !!i.habit && { label: 'Archiver', icon: 'archive', onSelect: () => { void updateHabit(i.key, { archived: true }); toast('Habitude archivée.', [{ label: 'Annuler', run: () => void updateHabit(i.key, { archived: false }) }]); } },
                     !!i.habit && { label: "Supprimer l'habitude…", icon: 'trash', danger: true, onSelect: () => { if (confirm(`Supprimer « ${i.title} » et son historique de pointage ?`)) void deleteHabit(i.key); } },
@@ -103,7 +104,7 @@ export function TrackerView() {
         </div>
       </div>
       <MainAction label="Nouvelle habitude" onClick={() => setEditing('new')} />
-      {editing && <HabitDialog habit={editing === 'new' ? null : editing} today={today} onClose={() => setEditing(null)} />}
+      {editing && <HabitDialog item={editing === 'new' ? null : editing} today={today} onClose={() => setEditing(null)} />}
       {measure && <MeasureDialog item={measure.item} date={measure.date} today={today} initial={dayValue(measure.item, measure.date, logs) ?? 50} onClose={() => setMeasure(null)} />}
     </div>
   );
@@ -200,32 +201,47 @@ function MeasureDialog({ item, date, today, initial, onClose }: { item: TrackIte
   );
 }
 
-function HabitDialog({ habit, today, onClose }: { habit: Habit | null; today: string; onClose: () => void }) {
-  const [f, setF] = useState(() => habit ? { ...habit } : { ...blankHabit(today) });
+const ICONS = ['💧', '🏃', '💪', '🧘', '📖', '✍️', '🙏', '🛏️', '🥗', '💊', '🧹', '💰', '🎯', '🎵', '🌱', '📵'];
+/** Un seul caractère visible (le dernier saisi) : les émojis composés ne sont jamais coupés. */
+const oneIcon = (s: string) => [...new Intl.Segmenter('fr', { granularity: 'grapheme' }).segment(s.trim())].pop()?.segment ?? '';
+
+type HabitForm = Omit<Habit, 'id' | 'order' | 'createdAt' | 'updatedAt' | 'schedule'> & { schedule: HabitSchedule | null };
+
+/** Même formulaire pour une habitude dédiée et pour une habitude née d'une tâche répétée (item.source === 'series'). */
+function HabitDialog({ item, today, onClose }: { item: TrackItem | null; today: string; onClose: () => void }) {
+  const habit = item?.habit ?? null;
+  const rec = item?.source === 'series' ? openTask(item)?.recurrence ?? null : null;
+  const [f, setF] = useState<HabitForm>(() => habit ? { ...habit } : item
+    ? { title: item.title, icon: item.icon, tone: item.tone, kind: item.kind, start: item.start, archived: false, schedule: rec && toSchedule(rec) } : { ...blankHabit(today) });
+  const [first] = useState(f.schedule);
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   const sched = f.schedule;
   const setSched = (s: HabitSchedule) => set({ schedule: s });
-  const days = sched.kind === 'days' ? sched.days : [];
+  const days = sched?.kind === 'days' ? sched.days : [];
   const save = async () => {
     try {
-      if (habit) await updateHabit(habit.id, { title: f.title.trim(), icon: f.icon, tone: f.tone, kind: f.kind, schedule: f.schedule, start: f.start });
-      else await createHabit(f);
+      if (item && !habit) await updateSeries(item, { title: f.title, icon: f.icon, tone: f.tone, kind: f.kind, schedule: sched && sched !== first ? sched : undefined }, today);
+      else if (habit) await updateHabit(habit.id, { title: f.title.trim(), icon: f.icon, tone: f.tone, kind: f.kind, schedule: sched!, start: f.start });
+      else await createHabit({ ...f, schedule: sched! });
       onClose();
     } catch (e) { toast((e as Error).message); }
   };
   return (
-    <Dialog title={habit ? "Modifier l'habitude" : 'Nouvelle habitude'} onClose={onClose} footer={<>
+    <Dialog title={item ? "Modifier l'habitude" : 'Nouvelle habitude'} onClose={onClose} footer={<>
       <button type="button" className="byk-btn" onClick={onClose}>Annuler</button>
-      <button type="button" className="byk-btn byk-btn--accent" onClick={() => void save()}>{habit ? 'Enregistrer' : "Créer l'habitude"}</button>
+      <button type="button" className="byk-btn byk-btn--accent" onClick={() => void save()}>{item ? 'Enregistrer' : "Créer l'habitude"}</button>
     </>}>
       <div className="byk-row">
         <label className="byk-field" style={{ width: 84 }}><span className="byk-field__label">Icône</span>
-          <input className="byk-input" value={f.icon} maxLength={4} placeholder="🌱" onChange={(e) => set({ icon: e.target.value })} /></label>
+          <input className="byk-input" value={f.icon} placeholder="—" onChange={(e) => set({ icon: oneIcon(e.target.value) })} /></label>
         <label className="byk-field byk-grow"><span className="byk-field__label">Nom</span>
           <input className="byk-input" value={f.title} placeholder="Ex. Boire 2 L d'eau" onChange={(e) => set({ title: e.target.value })} /></label>
       </div>
+      <div className="byk-icopick" role="group" aria-label="Icônes proposées">
+        {ICONS.map((x) => <button key={x} type="button" aria-pressed={f.icon === x} aria-label={`Icône ${x}`} className={f.icon === x ? 'is-on' : ''} onClick={() => set({ icon: f.icon === x ? '' : x })}>{x}</button>)}
+      </div>
       <fieldset className="byk-fieldset"><legend>Couleur</legend>
-        <div className="byk-tones">{TONES.map((t) => <button key={t} type="button" className={`byk-toneSw byk-tone--${t} ${f.tone === t ? 'is-on' : ''}`} aria-pressed={f.tone === t} aria-label={`Couleur ${t}`} onClick={() => set({ tone: t })} />)}</div>
+        <div className="byk-tones byk-tones--lg">{TONES.map((t) => <button key={t} type="button" className={`byk-toneSw byk-tone--${t} ${f.tone === t ? 'is-on' : ''}`} aria-pressed={f.tone === t} aria-label={`Couleur ${t}`} onClick={() => set({ tone: t })} />)}</div>
       </fieldset>
       <fieldset className="byk-fieldset"><legend>Pointage</legend>
         <div className="byk-seg" role="radiogroup" aria-label="Pointage">
@@ -237,11 +253,12 @@ function HabitDialog({ habit, today, onClose }: { habit: Habit | null; today: st
       <fieldset className="byk-fieldset"><legend>Jours où agir</legend>
         <div className="byk-seg" role="radiogroup" aria-label="Fréquence">
           {([['daily', 'Tous les jours'], ['days', 'Certains jours'], ['every', 'Tous les N jours']] as const).map(([k, l]) => (
-            <label key={k} className={`byk-seg__opt ${sched.kind === k ? 'is-on' : ''}`}><input type="radio" name="hsched" checked={sched.kind === k}
-              onChange={() => setSched(k === 'daily' ? { kind: 'daily' } : k === 'days' ? { kind: 'days', days: [1, 3, 5] } : { kind: 'every', n: 2 })} />{l}</label>
+            <label key={k} className={`byk-seg__opt ${sched?.kind === k ? 'is-on' : ''}`}><input type="radio" name="hsched" checked={sched?.kind === k}
+              onChange={() => setSched(first?.kind === k ? first : k === 'daily' ? { kind: 'daily' } : k === 'days' ? { kind: 'days', days: [1, 3, 5] } : { kind: 'every', n: 2 })} />{l}</label>
           ))}
+          {rec && !first && <label className={`byk-seg__opt ${!sched ? 'is-on' : ''}`}><input type="radio" name="hsched" checked={!sched} onChange={() => set({ schedule: null })} />Rythme actuel</label>}
         </div>
-        {sched.kind === 'days' && (
+        {sched?.kind === 'days' && (
           <div className="byk-weekdays" role="group" aria-label="Jours de la semaine">
             {[1, 2, 3, 4, 5, 6, 0].map((d) => (
               <button key={d} type="button" aria-pressed={days.includes(d)} className={`byk-wday ${days.includes(d) ? 'is-on' : ''}`} onClick={() => setSched({ kind: 'days', days: days.includes(d) ? days.filter((x) => x !== d) : [...days, d] })}>
@@ -250,14 +267,16 @@ function HabitDialog({ habit, today, onClose }: { habit: Habit | null; today: st
             ))}
           </div>
         )}
-        {sched.kind === 'every' && (
+        {sched?.kind === 'every' && (
           <label className="byk-field"><span className="byk-field__label">Tous les … jours</span>
             <input type="number" className="byk-input" min={2} max={60} value={sched.n} onChange={(e) => setSched({ kind: 'every', n: Math.max(1, Number(e.target.value) || 1) })} /></label>
         )}
-        <p className="byk-hint">{scheduleText(f.schedule)}. Les autres jours restent neutres : jamais comptés comme « non faits ».</p>
+        <p className="byk-hint">{sched ? scheduleText(sched) : describeRecurrence(rec!)}. Les autres jours restent neutres : jamais comptés comme « non faits ».</p>
       </fieldset>
-      <label className="byk-field"><span className="byk-field__label">À partir du</span>
-        <input type="date" className="byk-input" value={f.start} onChange={(e) => e.target.value && set({ start: e.target.value })} /></label>
+      {item && !habit
+        ? <p className="byk-hint">Cette habitude vient d'une tâche qui se répète : la tâche en cours et les suivantes prennent ces réglages. Tes jours déjà pointés sont gardés.{sched !== first ? " Avec un nouveau rythme, l'échéance peut avancer au prochain jour prévu et les anciens jours sans pointage sont relus avec ce rythme." : ''}</p>
+        : <label className="byk-field"><span className="byk-field__label">À partir du</span>
+          <input type="date" className="byk-input" value={f.start} onChange={(e) => e.target.value && set({ start: e.target.value })} /></label>}
       {habit && <ProjectRefs kind="habit" id={habit.id} plain />}
     </Dialog>
   );

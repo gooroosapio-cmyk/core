@@ -3110,3 +3110,10 @@ textarea.byk-qtitle { width: 100%; min-height: 0; resize: none; overflow: hidden
 .byk-domitem .byk-tones { flex-wrap: wrap; }
 .byk-domitem .byk-toneSw { width: 44px; height: 44px; }
 @media (min-width: 341px) { .byk-atlashead .byk-viewhead__row > div:first-child { flex: 1 1 80px !important; } .byk-atlashead .byk-viewhead__title, .byk-atlashead .byk-viewhead__date { white-space: nowrap; } }
+/* 3.20 : modifier une habitude */
+.byk-icopick { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 12px; }
+.byk-icopick button { width: 48px; height: 48px; border-radius: 14px; border: 1px solid transparent; background: none; font-size: 22px; line-height: 1; display: grid; place-items: center; }
+.byk-icopick button:hover { background: var(--line); }
+.byk-icopick button.is-on { border: 2px solid var(--ink); background: var(--paper); }
+.byk-tones--lg { flex-wrap: wrap; }
+.byk-tones--lg .byk-toneSw { width: 48px; height: 48px; }

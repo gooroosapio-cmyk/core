@@ -198,15 +198,17 @@ export const setDue = (id: string, due: string | null) => saving(async () => {
 });
 export const setReminder = (id: string, day: string | null, time: string, tz: string) =>
   updateTask(id, { reminderAt: day ? zonedToUtc(day, time, tz) : null, reminderSeenAt: null });
-export function setRecurrence(t: Task, r: Recurrence | null, today: string) {
-  if (!r) return updateTask(t.id, { recurrence: null, seriesTemplate: null });
+export const setRecurrence = (t: Task, r: Recurrence | null, today: string) =>
+  updateTask(t.id, r ? recurrencePatch(t, r, today) : { recurrence: null, seriesTemplate: null });
+/** Champs à écrire pour donner cette répétition à la tâche (échéance ramenée au premier jour prévu). */
+export function recurrencePatch(t: Task, r: Recurrence, today: string): Partial<Task> {
   const due0 = t.dueDate ?? today;
   const due = t.status === 'todo' ? firstOnOrAfter(r, due0) : due0;
   const monthly = r.kind === 'monthly' || r.kind === 'yearly' || (r.kind === 'custom' && (r.unit === 'month' || r.unit === 'year'));
   const rec: Recurrence = { ...r, mode: r.mode ?? (t.recurrence && modeOf(t.recurrence) !== 'days' ? modeOf(t.recurrence) : 'fixed'), ...(monthly ? { anchorDay: r.anchorDay ?? Number(due.slice(8, 10)) } : { anchorDay: undefined }) };
   if (rec.mode !== 'days') delete rec.days;
   if (rec.anchorDay === undefined) delete rec.anchorDay;
-  return updateTask(t.id, { recurrence: rec, seriesId: t.seriesId ?? t.id, dueDate: due, scheduledFor: due });
+  return { recurrence: rec, seriesId: t.seriesId ?? t.id, dueDate: due, scheduledFor: due };
 }
 
 /** Modèle des occurrences suivantes, figé avant une modification qui ne vaut que pour cette occurrence. */

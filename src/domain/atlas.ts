@@ -1,21 +1,42 @@
-import type { AtlasDomain, Knowledge, Mastery } from '../data/types';
+import type { AtlasDomain, DomainDef, DomainTone, Knowledge, Mastery } from '../data/types';
 import { dueState, type DueState } from './review';
 import { normalize } from './views';
 
-export const DOMAINS: { key: Exclude<AtlasDomain, ''>; label: string; icon: 'body' | 'globe' | 'coins'; tone: string; hint: string; categories: string[] }[] = [
+export const DOMAINS: { key: Exclude<AtlasDomain, ''>; label: string; icon: 'body' | 'globe' | 'coins'; tone: DomainTone; hint: string; categories: string[] }[] = [
   { key: 'human', label: 'Humain', icon: 'body', tone: 'rose', hint: "Comprendre l'être humain : esprit, corps, relations", categories: ['Psychologie', 'Sciences', 'Santé'] },
   { key: 'world', label: 'Monde', icon: 'globe', tone: 'ciel', hint: 'Comprendre le monde : passé, territoires, raisonnement', categories: ['Histoire', 'Géographie', 'Mathématiques'] },
   { key: 'value', label: 'Finances', icon: 'coins', tone: 'lin', hint: "Comprendre l'argent et la création de valeur", categories: ['Marchés', 'Entreprise', 'Management'] },
 ];
-export const DOMAIN_LABEL: Record<AtlasDomain, string> = { '': 'À classer', human: 'Humain', world: 'Monde', value: 'Finances' };
-export const DOMAIN_ICON: Record<AtlasDomain, 'body' | 'globe' | 'coins' | 'help'> = { '': 'help', human: 'body', world: 'globe', value: 'coins' };
 
-/** Catégories proposées : celles du domaine + toutes les catégories complémentaires déjà créées. */
-export function categoriesFor(domain: AtlasDomain, items: Knowledge[]): string[] {
-  const base = domain ? DOMAINS.find((d) => d.key === domain)!.categories : DOMAINS.flatMap((d) => d.categories);
+/** Un domaine tel qu'il s'affiche : d'origine (éventuellement retouché) ou créé par l'utilisateur. */
+export interface DomainInfo { key: string; label: string; icon: 'body' | 'globe' | 'coins' | 'savoirs'; hint: string; tone: DomainTone; subs: string[]; custom: boolean; css: string }
+export interface Domains { list: DomainInfo[]; get: (d: string) => DomainInfo | undefined; has: (d: string) => boolean; label: (d: string) => string; icon: (d: string) => DomainInfo['icon'] | 'help'; css: (d: string) => string }
+
+export const DOMAIN_TONES: DomainTone[] = ['lavande', 'sauge', 'lin', 'ciel', 'rose', 'graphite'];
+/** Même nom à la casse, aux accents et aux espaces près. */
+export const sameName = (a: string, b: string) => normalize(a).trim().replace(/\s+/g, ' ') === normalize(b).trim().replace(/\s+/g, ' ');
+
+/** Domaines d'origine, puis ceux de l'utilisateur dans l'ordre de création. Un identifiant inconnu (domaine retiré ailleurs) vaut « À classer ». */
+export function makeDomains(defs: Record<string, DomainDef> | undefined): Domains {
+  const base = DOMAINS.map((d): DomainInfo => {
+    const x = defs?.[d.key];
+    return { key: d.key, label: x?.label || d.label, icon: d.icon, hint: x?.label ? '' : d.hint, tone: x?.tone ?? d.tone, subs: x?.subs ?? d.categories, custom: false, css: x?.tone && x.tone !== d.tone ? `t-${x.tone}` : d.key };
+  });
+  const mine = Object.entries(defs ?? {}).filter(([key, x]) => x?.label && !base.some((b) => b.key === key))
+    .sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0) || a.label!.localeCompare(b.label!, 'fr'))
+    .map(([key, x]): DomainInfo => ({ key, label: x.label!, icon: 'savoirs', hint: '', tone: x.tone ?? 'lavande', subs: x.subs ?? [], custom: true, css: `t-${x.tone ?? 'lavande'}` }));
+  const list = [...base, ...mine], by = new Map(list.map((d) => [d.key, d]));
+  return { list, get: (d) => by.get(d), has: (d) => !d || by.has(d), label: (d) => by.get(d)?.label ?? 'À classer', icon: (d) => by.get(d)?.icon ?? 'help', css: (d) => by.get(d)?.css ?? 'none' };
+}
+
+/** Sous-domaines proposés : ceux du domaine, plus ceux déjà écrits sur ses fiches. Sans domaine : tous. */
+export function categoriesFor(domain: AtlasDomain, items: Knowledge[], doms: Domains): string[] {
+  const base = domain ? doms.get(domain)?.subs ?? [] : doms.list.flatMap((d) => d.subs);
   const extra = items.filter((k) => !domain || k.domain === domain).map((k) => k.category).filter(Boolean);
   return [...new Set([...base, ...extra])].sort((a, b) => a.localeCompare(b, 'fr'));
 }
+/** Reprend l'écriture existante (« santé » devient « Santé ») pour ne pas créer de doublon. */
+export const matchSub = (name: string, known: string[]) => known.find((c) => sameName(c, name)) ?? name.trim();
 
 export type KnowledgeSort = 'learned' | 'next' | 'title' | 'updated';
 export interface KnowledgeFilter { q: string; domain: AtlasDomain | 'all'; category: string; tag: string; mastery: Mastery | ''; taskId: string; due: DueState | 'due' | ''; archived: boolean }

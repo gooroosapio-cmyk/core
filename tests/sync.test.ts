@@ -185,6 +185,31 @@ describe('Synchronisation (lot C)', () => {
     expect(toData('settings', { deviceNotifications: true, rates: [] })).toEqual({ rates: [] });
   });
 
+  it('3.19 domaines : réunis entre appareils, jamais effacés par une ancienne version', async () => {
+    const d = await devices();
+    const set = (i: number, atlasDomains: unknown) => d.on(i, (db) => db.settings.update('main', { atlasDomains } as never));
+    const get = (i: number) => d.on(i, async (db) => (await db.settings.get('main'))?.atlasDomains);
+    const onServer = () => ([...d.server.rows.values()].find((r) => r.type === 'b3_settings')!.data as { atlasDomains?: object }).atlasDomains;
+    await set(0, { a: { label: 'Art' } });
+    await d.sync(0); await d.sync(1);
+    expect(await get(1)).toEqual({ a: { label: 'Art' } });
+    // Deux ajouts hors ligne, un de chaque côté.
+    await set(0, { a: { label: 'Art' }, b: { label: 'Foi' } }); await set(1, { a: { label: 'Art' }, c: { label: 'Code' } });
+    await d.sync(0); await d.sync(1); await d.sync(1); await d.sync(0);
+    const both = { a: { label: 'Art' }, b: { label: 'Foi' }, c: { label: 'Code' } };
+    expect(await get(0)).toEqual(both); expect(await get(1)).toEqual(both);
+    // Un domaine retiré le reste.
+    await set(0, { a: { label: 'Art' }, c: { label: 'Code' } }); await d.sync(0); await d.sync(1);
+    expect(Object.keys((await get(1))!)).toEqual(['a', 'c']);
+    // Appareil mis à jour après avoir reçu les domaines avec l'ancienne version : il les reprend.
+    await set(1, undefined); await d.sync(1);
+    expect(Object.keys((await get(1))!)).toEqual(['a', 'c']); expect(onServer()).toBeTruthy();
+    // Ancienne version encore ouverte : elle les efface du compte, l'appareil à jour les remet.
+    await set(1, null); await d.sync(1);
+    await d.sync(0); await d.sync(0);
+    expect(Object.keys((await get(0))!)).toEqual(['a', 'c']); expect(Object.keys(onServer()!)).toEqual(['a', 'c']);
+  });
+
   it('3.16 notifications : vu ici et « plus tard » là-bas sont réunis, sans conflit', async () => {
     const d = await devices();
     await d.on(0, (db) => db.settings.update('main', { notifState: { 'task:a': { seen: '1' }, 'task:b': { seen: '1' } } }));

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { BigQuestion, Knowledge } from '../data/types';
 import { branches, countCards, domainTree, layoutMap, questionTree, type Placed } from '../domain/kmap';
+import { useDomains } from '../data/useAtlas';
 import { isDue, MASTERY_LABEL } from '../domain/review';
 import { EmptyState, useCompact } from './primitives';
 
@@ -16,8 +17,9 @@ const keep = (k: string, v: unknown) => sessionStorage.setItem(k, JSON.stringify
 export function KnowledgeMap({ items, questions, today }: { items: Knowledge[]; questions: BigQuestion[]; today: string }) {
   const nav = useNavigate();
   const compact = useCompact();
+  const doms = useDomains();
   const [mode, setMode] = useState<Mode>(() => read<Mode>('byk-kmap-mode', 'domain'));
-  const tree = useMemo(() => (mode === 'domain' ? domainTree(items) : questionTree(items, questions)), [mode, items, questions]);
+  const tree = useMemo(() => (mode === 'domain' ? domainTree(items, doms) : questionTree(items, questions)), [mode, items, questions, doms]);
   const all = useMemo(() => branches(tree), [tree]);
   const [folded, setFolded] = useState<Record<string, string[]>>(() => read('byk-kmap-closed', {}));
   const auto = useMemo(() => (countCards(tree) > FOLD_FROM ? all.filter((id) => mode === 'question' || id.includes('/')) : []), [tree, all, mode]);
@@ -60,7 +62,7 @@ export function KnowledgeMap({ items, questions, today }: { items: Knowledge[]; 
     b.scrollLeft = ((b.scrollLeft + b.clientWidth / 2) * zoom) / last.current - b.clientWidth / 2; last.current = zoom;
   }, [zoom]);
 
-  if (empty) return <EmptyState title="Rien à cartographier">Crée une fiche : elle prendra place dans la carte selon son domaine et sa catégorie.</EmptyState>;
+  if (empty) return <EmptyState title="Rien à cartographier">Crée une fiche : elle prendra place dans la carte selon son domaine et son sous-domaine.</EmptyState>;
   const next = (d: 1 | -1) => (d > 0 ? ZOOMS.find((z) => z > zoom + 0.01) : [...ZOOMS].reverse().find((z) => z < zoom - 0.01));
   const line = (p: Placed) => { const x1 = at(p.parent!), y1 = y(p.parent!), x2 = at(p), y2 = y(p), m = (x1 + x2) / 2; return `M${x1},${y1}C${m},${y1} ${m},${y2} ${x2},${y2}`; };
   const branch = (p: Placed) => {
@@ -69,13 +71,13 @@ export function KnowledgeMap({ items, questions, today }: { items: Knowledge[]; 
     return (
       <li key={n.id}>
         {k ? (
-          <button type="button" className={`byk-kmap__card byk-kdom--${k.domain || 'none'} ${k.mastery === 'mastered' ? 'is-mastered' : ''} ${due ? 'is-due' : ''}`} style={style} title={k.title} onClick={() => nav(`/savoirs/${k.id}`)}>
+          <button type="button" className={`byk-kmap__card byk-kdom--${doms.css(k.domain)} ${k.mastery === 'mastered' ? 'is-mastered' : ''} ${due ? 'is-due' : ''}`} style={style} title={k.title} onClick={() => nav(`/savoirs/${k.id}`)}>
             <i aria-hidden /><span>{k.title}</span><span className="byk-sr">, {MASTERY_LABEL[k.mastery].toLowerCase()}{due ? ', à réviser' : ''}</span>
           </button>
         ) : n.kind === 'root' ? (
           <span className="byk-kmap__branch is-root" style={style}><span className={tight ? 'byk-sr' : undefined}>{n.label}</span><i aria-hidden /></span>
         ) : (
-          <button type="button" className={`byk-kmap__branch is-${n.kind} byk-kdom--${n.domain || 'none'} ${p.open ? '' : 'is-closed'}`} style={style} title={n.label} aria-expanded={p.open} disabled={!n.children.length} onClick={() => toggle(n.id)}>
+          <button type="button" className={`byk-kmap__branch is-${n.kind} byk-kdom--${doms.css(n.domain)} ${p.open ? '' : 'is-closed'}`} style={style} title={n.label} aria-expanded={p.open} disabled={!n.children.length} onClick={() => toggle(n.id)}>
             <span>{n.label}</span><i aria-hidden>{p.open ? '' : countCards(n)}</i><span className="byk-sr">, {countCards(n)} fiche{countCards(n) > 1 ? 's' : ''}</span>
           </button>
         )}
@@ -100,7 +102,7 @@ export function KnowledgeMap({ items, questions, today }: { items: Knowledge[]; 
       <div className={`byk-kmap ${tight ? 'is-tight' : ''}`} ref={box} role="region" aria-label="Carte des savoirs" tabIndex={0}>
         <div style={{ width: width * zoom, height: height * zoom }}>
           <div className="byk-kmap__canvas" style={{ width, height, transform: zoom === 1 ? undefined : `scale(${zoom})` }}>
-            <svg width={width} height={height} aria-hidden>{map.all.filter((p) => p.parent).map((p) => <path key={p.node.id} className={`byk-kdom--${p.node.domain || 'none'}`} d={line(p)} />)}</svg>
+            <svg width={width} height={height} aria-hidden>{map.all.filter((p) => p.parent).map((p) => <path key={p.node.id} className={`byk-kdom--${doms.css(p.node.domain)}`} d={line(p)} />)}</svg>
             <ul>{branch(map.root)}</ul>
           </div>
         </div>

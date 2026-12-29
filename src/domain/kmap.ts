@@ -1,5 +1,5 @@
 import type { AtlasDomain, BigQuestion, Knowledge } from '../data/types';
-import { DOMAIN_LABEL, DOMAINS } from './atlas';
+import type { Domains } from './atlas';
 
 /** 3.18 : carte des savoirs, un arbre de gauche à droite (Savoirs → domaine → catégorie → fiche, ou → grande question → fiche). */
 export interface MapNode { id: string; label: string; kind: 'root' | 'domain' | 'category' | 'question' | 'card'; domain: AtlasDomain; k?: Knowledge; children: MapNode[] }
@@ -7,17 +7,17 @@ export interface MapNode { id: string; label: string; kind: 'root' | 'domain' | 
 const alpha = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, 'fr');
 const card = (k: Knowledge, under: string): MapNode => ({ id: `${under}/${k.id}`, label: k.title, kind: 'card', domain: k.domain, k, children: [] });
 
-export function domainTree(items: Knowledge[]): MapNode {
+export function domainTree(items: Knowledge[], doms: Domains): MapNode {
   const live = items.filter((k) => !k.archived);
-  const domains: AtlasDomain[] = [...DOMAINS.map((d) => d.key), ''];
+  const domains: AtlasDomain[] = [...doms.list.map((d) => d.key), ''];
   return {
     id: 'root', label: 'Savoirs', kind: 'root', domain: '',
     children: domains.map((d): MapNode => {
       const mine = live.filter((k) => k.domain === d), id = `d:${d || 'none'}`;
       const cats = [...new Set(mine.map((k) => k.category).filter(Boolean))].map((c): MapNode => ({ id: `${id}/${c}`, label: c, kind: 'category', domain: d, children: mine.filter((k) => k.category === c).map((k) => card(k, `${id}/${c}`)).sort(alpha) })).sort(alpha);
       // Une fiche sans catégorie s'accroche directement au domaine.
-      return { id, label: DOMAIN_LABEL[d], kind: 'domain', domain: d, children: [...cats, ...mine.filter((k) => !k.category).map((k) => card(k, id)).sort(alpha)] };
-    }).filter((n) => n.children.length),
+      return { id, label: doms.label(d), kind: 'domain', domain: d, children: [...cats, ...mine.filter((k) => !k.category).map((k) => card(k, id)).sort(alpha)] };
+    }).filter((n) => n.children.length || doms.get(n.domain)?.custom), // un domaine créé reste visible, même vide
   };
 }
 

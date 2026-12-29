@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { BigQuestion, Knowledge } from '../src/data/types';
+import { makeDomains } from '../src/domain/atlas';
 import { branches, countCards, domainTree, layoutMap, questionTree } from '../src/domain/kmap';
 
+const doms = makeDomains(undefined);
 const k = (id: string, domain: string, category = '', x: Partial<Knowledge> = {}) => ({ id, title: id, domain, category, archived: false, ...x }) as Knowledge;
 const items = [k('b', 'human', 'Psychologie'), k('a', 'human', 'Psychologie'), k('seule', 'human'), k('c', 'value', 'Marchés'), k('x', '', ''), k('vieille', 'world', 'Histoire', { archived: true })];
 const q = (id: string, ids: string[], x: Partial<BigQuestion> = {}) => ({ id, title: id, knowledgeIds: ids, archived: false, order: 1, ...x }) as BigQuestion;
 
 describe('3.18 : carte des savoirs', () => {
   it('domaine → catégorie → fiche ; sans catégorie, la fiche tient au domaine ; archives et branches vides absentes', () => {
-    const t = domainTree(items);
+    const t = domainTree(items, doms);
     expect(t.children.map((c) => c.label)).toEqual(['Humain', 'Finances', 'À classer']);
     expect(t.children[0].children.map((c) => c.label)).toEqual(['Psychologie', 'seule']);
     expect(t.children[0].children[0].children.map((c) => c.label)).toEqual(['a', 'b']);
@@ -24,7 +26,7 @@ describe('3.18 : carte des savoirs', () => {
   });
 
   it('placement : une ligne par extrémité, parent centré, aucune superposition', () => {
-    const t = domainTree(items), m = layoutMap(t, new Set());
+    const t = domainTree(items, doms), m = layoutMap(t, new Set());
     expect(m.rows).toBe(5);
     const ends = m.all.filter((p) => !p.children.length).map((p) => p.y);
     expect(new Set(ends).size).toBe(ends.length);
@@ -35,5 +37,5 @@ describe('3.18 : carte des savoirs', () => {
     expect(shut.all.filter((p) => p.node.kind === 'card')).toEqual([]);
   });
 
-  it('aucune fiche : la racine seule', () => { expect(layoutMap(domainTree([]), new Set()).rows).toBe(1); });
+  it('aucune fiche : la racine seule', () => { expect(layoutMap(domainTree([], doms), new Set()).rows).toBe(1); });
 });

@@ -249,9 +249,9 @@ try {
   await page.getByRole('menuitem', { name: 'Transformer en connaissance…' }).click();
   const kd = page.getByRole('dialog', { name: 'Transformer en connaissance' });
   check('Création de fiche : titre et idée principale d’abord, date et heure automatiques', await kd.getByRole('textbox', { name: 'Idée principale' }).isVisible() && /Créée le .* à \d{2}:\d{2}/.test(await kd.textContent()));
-  if (!(await kd.getByRole('combobox', { name: 'Domaine' }).isVisible())) await kd.getByText('Plus de détails').click();
-  await kd.getByRole('combobox', { name: 'Domaine' }).selectOption('value');
-  await kd.getByRole('combobox', { name: 'Catégorie' }).fill('Gestion');
+  if (!(await kd.getByRole('combobox', { name: 'Domaine', exact: true }).isVisible())) await kd.getByText('Plus de détails').click();
+  await kd.getByRole('combobox', { name: 'Domaine', exact: true }).selectOption('value');
+  await kd.getByRole('combobox', { name: 'Sous-domaine' }).fill('Gestion');
   await kd.getByRole('textbox', { name: 'Idée principale' }).fill('Répartition simple du revenu net : 50 % besoins, 30 % envies, 20 % épargne.');
   await kd.getByRole('textbox', { name: 'Question de rappel actif' }).fill('Quelle est la répartition de la règle 50/30/20 ?');
   await kd.getByRole('textbox', { name: 'Réponse de référence' }).fill('50 % besoins, 30 % envies, 20 % épargne et remboursements.');

@@ -6,7 +6,7 @@ import { isReviewTask, linkTask, unlinkTask } from '../data/atlas';
 import { db } from '../data/db';
 import { useToday } from '../data/hooks';
 import type { Task } from '../data/types';
-import { DOMAIN_LABEL } from '../domain/atlas';
+import { useDomains } from '../data/useAtlas';
 import { KnowledgeDialog } from './KnowledgeDialog';
 import { Icon, IconButton } from './primitives';
 import { ReviewBadge } from '../views/AtlasView';
@@ -14,6 +14,7 @@ import { ReviewBadge } from '../views/AtlasView';
 /** Connaissances associées à une tâche (relation plusieurs-à-plusieurs, sans cartographie). */
 export function TaskKnowledge({ task }: { task: Task }) {
   const today = useToday();
+  const doms = useDomains();
   const nav = useNavigate();
   const linked = useLiveQuery(() => db.knowledge.where('taskIds').equals(task.id).toArray(), [task.id]) ?? [];
   const all = useSharedList('knowledge', () => db.knowledge.toArray());
@@ -34,7 +35,7 @@ export function TaskKnowledge({ task }: { task: Task }) {
           <button type="button" className="byk-result" onClick={() => nav(`/savoirs/${k.id}`)}>
             <Icon name="atlas" size={18} />
             <span className="byk-result__body"><span className="byk-result__title">{k.title}</span>
-              <span className="byk-result__origin">{DOMAIN_LABEL[k.domain]}{k.category ? ` · ${k.category}` : ''} · <ReviewBadge k={k} today={today} /></span></span>
+              <span className="byk-result__origin">{doms.label(k.domain)}{k.category ? ` · ${k.category}` : ''} · <ReviewBadge k={k} today={today} /></span></span>
           </button>
           <IconButton icon="close" label={`Retirer l'association avec « ${k.title} »`} onClick={() => void unlinkTask(k.id, task.id)} />
         </li>

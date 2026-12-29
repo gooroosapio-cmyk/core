@@ -1,5 +1,13 @@
 # Fonctionnalités, limites et suite
 
+## v3.19.0 — Domaines et sous-domaines à toi (29 décembre 2026)
+
+- **Savoirs › Domaines** : créer un domaine et ses sous-domaines, renommer, choisir une couleur, retirer. Aussi depuis une fiche (« Nouveau domaine… »).
+- **Partout** : liste, filtres, fiche, lecture, grandes questions, carte, savoirs d'une tâche, export CSV. « Catégorie » s'appelle désormais « Sous-domaine » dans les Savoirs.
+- **Rien ne se perd** : retirer un domaine place ses fiches dans « À classer » ; retirer un sous-domaine les laisse dans le domaine. Doublons refusés (casse et accents ignorés). Humain, Monde et Finances se renomment mais ne se retirent pas.
+- **Synchronisation** : domaines enregistrés avec les réglages, réunis un par un entre appareils. Une ancienne version de l'application ne peut pas les effacer durablement.
+- **Limites** : deux niveaux ; si un même domaine est modifié hors ligne sur deux appareils, le dernier appareil synchronisé l'emporte pour ce domaine.
+
 ## v3.18.0 — Projets, carte des savoirs, audit (29 décembre 2026)
 
 - **Projets** remplace le Coffre dans le menu Mémoire (le Coffre s'ouvre depuis Ressources, documents conservés). Quatre affichages : cartes, colonnes, tableau, frise. Fiche 360 : tâches, ressources, budget, personnes, domaines, liens. Revue de la semaine, projet par projet.

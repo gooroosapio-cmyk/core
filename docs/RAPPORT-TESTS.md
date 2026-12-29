@@ -1,5 +1,9 @@
 # Rapport de tests — v3.13.2 (version pilote)
 
+## v3.19.0
+
+- Tests unitaires : 201/201, dont la fusion des domaines entre deux appareils et la protection contre une ancienne version. En navigateur : parcours général 305 points, Projets 65/65, carte et domaines 28/28.
+
 ## v3.18.0
 
 - Tests unitaires : 195/195. En navigateur (serveur simulé) : parcours général 305 points, Projets 65/65, carte des savoirs 16/16.

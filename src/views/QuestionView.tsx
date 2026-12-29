@@ -2,9 +2,8 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useToday } from '../data/hooks';
 import * as Q from '../data/questions';
-import { useKnowledge, useQuestion } from '../data/useAtlas';
+import { useDomains, useKnowledge, useQuestion } from '../data/useAtlas';
 import type { BigQuestion, Knowledge } from '../data/types';
-import { DOMAIN_LABEL, DOMAINS } from '../domain/atlas';
 import { isDue } from '../domain/review';
 import { AutoField, Dialog, EmptyState, Icon, IconButton, Menu, toast } from '../ui/primitives';
 import { KnowledgeRow } from './AtlasView';
@@ -22,6 +21,7 @@ export function QuestionView() {
 function QuestionSheet({ q }: { q: BigQuestion }) {
   const nav = useNavigate();
   const today = useToday();
+  const doms = useDomains();
   const all = useKnowledge();
   const [confirm, setConfirm] = useState(false);
   const byId = useMemo(() => new Map(all.map((k) => [k.id, k])), [all]);
@@ -39,7 +39,7 @@ function QuestionSheet({ q }: { q: BigQuestion }) {
           <IconButton icon="arrow-left" label="Retour aux savoirs" onClick={back} />
           <div className="byk-khead__main">
             <AutoField value={q.title} label="Grande question" className="byk-ktitle byk-hand byk-qtitle" multiline rows={1} onSave={(v) => v.trim() && void Q.updateQuestion(q.id, { title: v.trim().replace(/\n/g, ' ') })} />
-            <p className="byk-viewhead__date">{live.length} notion{live.length > 1 ? 's' : ''}{domains.length ? ` · ${domains.map((d) => DOMAIN_LABEL[d]).join(', ')}` : ''}{q.archived ? ' · archivée' : ''}</p>
+            <p className="byk-viewhead__date">{live.length} notion{live.length > 1 ? 's' : ''}{domains.length ? ` · ${domains.map((d) => doms.label(d)).join(', ')}` : ''}{q.archived ? ' · archivée' : ''}</p>
           </div>
           <div className="byk-viewhead__tools">
             <Menu label="Options de la question" items={[
@@ -77,9 +77,9 @@ function QuestionSheet({ q }: { q: BigQuestion }) {
           <label className="byk-field"><span className="byk-field__label">Ajouter une fiche</span>
             <select className="byk-input" value="" onChange={(e) => e.target.value && void Q.addToQuestion(q.id, e.target.value)}>
               <option value="">Choisir une fiche…</option>
-              {[...DOMAINS.map((d) => d.key), ''].map((d) => {
+              {[...doms.list.map((d) => d.key), ''].map((d) => {
                 const opts = addable.filter((k) => k.domain === d).sort((a, b) => a.title.localeCompare(b.title, 'fr'));
-                return opts.length ? <optgroup key={d || 'none'} label={DOMAIN_LABEL[d as Knowledge['domain']]}>{opts.map((k) => <option key={k.id} value={k.id}>{k.title}</option>)}</optgroup> : null;
+                return opts.length ? <optgroup key={d || 'none'} label={doms.label(d)}>{opts.map((k) => <option key={k.id} value={k.id}>{k.title}</option>)}</optgroup> : null;
               })}
             </select></label>
         </section>

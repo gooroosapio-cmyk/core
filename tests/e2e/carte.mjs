@@ -69,9 +69,67 @@ try {
   await page.waitForURL(/\/savoirs\/0/);
   await page.goBack(); await map.waitFor();
   check('Carte : une fiche s’ouvre, le retour ramène à la carte', true);
+  // --- Domaines créés par l'utilisateur (3.19) ---
+  await page.getByRole('button', { name: 'Domaines', exact: true }).click();
+  const dlg = page.getByRole('dialog', { name: 'Domaines des savoirs' });
+  await dlg.getByRole('textbox', { name: 'Nouveau domaine', exact: true }).fill('Création');
+  await dlg.getByRole('button', { name: 'Créer', exact: true }).click();
+  await dlg.getByRole('textbox', { name: 'Nouveau sous-domaine de Création' }).fill('Dessin');
+  await dlg.locator('.byk-domitem', { hasText: 'Création' }).getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await dlg.getByRole('button', { name: 'Renommer Dessin' }).waitFor();
+  check('Domaines : créer un domaine et son sous-domaine', true);
+  await dlg.getByRole('textbox', { name: 'Nouveau domaine', exact: true }).fill('humain');
+  await dlg.getByRole('button', { name: 'Créer', exact: true }).click();
+  await page.getByText('« humain » existe déjà.').waitFor();
+  check('Domaines : doublon refusé avec un message', (await dlg.locator('.byk-domitem').count()) === 4 && (await page.getByText('Non enregistré').count()) === 0);
+  check('Domaines : ceux d’origine ne se retirent pas', (await dlg.getByRole('button', { name: 'Retirer Humain' }).count()) === 0);
+  for (const [w, h] of [[280, 650], [360, 780], [1280, 800]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(200);
+    const over = await dlg.evaluate((e) => Math.max(...[e, ...e.querySelectorAll('*')].map((x) => (x.tagName === 'INPUT' ? 0 : x.getBoundingClientRect().right - innerWidth))));
+    check(`Domaines ${w} px : la fenêtre ne déborde pas`, over <= 1, String(over));
+    if (w === 360) await axe(page, 'domaines 360');
+    await page.screenshot({ path: `${SHOTS}/${w}-savoirs-domaines.png` });
+  }
+  await page.setViewportSize({ width: 412, height: 960 });
+  await dlg.getByRole('button', { name: 'Fermer' }).last().click();
+  await page.getByRole('tab', { name: /^Fiches/ }).click();
+  await page.locator('.byk-krow__main', { hasText: 'Loi normale' }).click();
+  await page.getByRole('combobox', { name: 'Domaine', exact: true }).selectOption({ label: 'Création' });
+  const sub = page.getByRole('combobox', { name: 'Sous-domaine' });
+  await sub.fill('dessin'); await sub.press('Tab');
+  await page.waitForFunction(() => [...document.querySelectorAll('input, textarea')].some((e) => e.value === 'Dessin'));
+  check('Fiche : classée dans le nouveau domaine, « dessin » reprend « Dessin »', true);
+  await page.goto(`${BASE}/savoirs`);
+  check('Liste : étiquette du nouveau domaine', (await page.locator('.byk-krow', { hasText: 'Loi normale' }).locator('.byk-ktag').first().textContent()) === 'Création');
+  await page.getByRole('tab', { name: 'Carte', exact: true }).click();
+  await page.locator('.byk-kmapbar label', { hasText: 'Par domaine' }).click();
+  await map.getByRole('button', { name: /^Dessin/ }).waitFor();
+  check('Carte : le nouveau domaine a sa branche et sa couleur', await map.locator('.byk-kdom--t-lavande.is-domain', { hasText: 'Création' }).isVisible());
+  await page.screenshot({ path: `${SHOTS}/412-savoirs-carte-domaine.png` });
+  // Création depuis une nouvelle fiche
+  await page.getByRole('button', { name: 'Nouvelle connaissance' }).click();
+  const nk = page.getByRole('dialog', { name: 'Nouvelle connaissance' });
+  await nk.getByLabel('Titre').fill('Psaume 23');
+  if (!(await nk.getByRole('combobox', { name: 'Domaine', exact: true }).isVisible())) await nk.getByText('Plus de détails').click();
+  await nk.getByRole('combobox', { name: 'Domaine', exact: true }).selectOption('+');
+  await nk.getByRole('textbox', { name: 'Nom du nouveau domaine' }).fill('Foi');
+  await nk.getByRole('button', { name: 'Créer', exact: true }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll('select')].some((e) => e.selectedOptions[0]?.textContent === 'Foi'));
+  check('Nouvelle fiche : domaine créé sans quitter la fiche', true);
+  await nk.getByRole('button', { name: 'Créer la fiche' }).click();
+  await page.waitForURL(/\/savoirs\/[0-9a-f]/);
+  await page.goto(`${BASE}/savoirs`);
+  await page.getByRole('button', { name: 'Domaines', exact: true }).click();
+  await dlg.getByRole('button', { name: 'Retirer Foi' }).click();
+  await dlg.getByText('Aucune fiche n\'est supprimée').waitFor();
+  await dlg.getByRole('button', { name: 'Retirer le domaine' }).click();
+  await dlg.getByRole('button', { name: 'Retirer Foi' }).waitFor({ state: 'detached' });
+  await dlg.getByRole('button', { name: 'Fermer' }).last().click();
+  await page.getByRole('tab', { name: /^Fiches/ }).click();
+  check('Retirer un domaine : la fiche reste, dans « À classer »', (await page.locator('.byk-krow', { hasText: 'Psaume 23' }).locator('.byk-ktag').first().textContent()) === 'À classer');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'graphite'; document.documentElement.dataset.mode = 'dark'; });
   await page.waitForTimeout(300);
-  await axe(page, 'carte, sombre');
+  await axe(page, 'savoirs, sombre');
   check('Aucune erreur console', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 } catch (e) {

@@ -4,10 +4,11 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import * as K from '../data/atlas';
 import { db } from '../data/db';
 import { useTasks, useToday } from '../data/hooks';
-import { useKnowledge, useKnowledgeItem, useQuestions, useReviewLogs } from '../data/useAtlas';
+import { DomainsDialog } from '../ui/DomainsDialog';
+import { useDomains, useKnowledge, useKnowledgeItem, useQuestions, useReviewLogs } from '../data/useAtlas';
 import * as Q from '../data/questions';
-import type { AtlasDomain, Knowledge, Mastery, Rating } from '../data/types';
-import { categoriesFor, DOMAINS, KNOWLEDGE_FIELDS } from '../domain/atlas';
+import type { Knowledge, Mastery, Rating } from '../data/types';
+import { categoriesFor, KNOWLEDGE_FIELDS, matchSub } from '../domain/atlas';
 import { longDay, relDay } from '../domain/dates';
 import { dueState, MASTERY_LABEL, RATING_HINT, RATING_LABEL, STEP_LABEL, timeline } from '../domain/review';
 import { Markdown } from '../ui/Markdown';
@@ -31,6 +32,8 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
   const today = useToday();
   const nav = useNavigate();
   const all = useKnowledge();
+  const doms = useDomains();
+  const [manage, setManage] = useState(false);
   const tasks = useTasks();
   const logs = useReviewLogs(k.id).sort((a, b) => b.at.localeCompare(a.at));
   const originNote = useLiveQuery(() => (k.originNoteId ? db.notes.get(k.originNoteId) : undefined), [k.originNoteId]);
@@ -56,7 +59,7 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
 
   return (
     <div className="byk-view">
-      <header className={`byk-viewhead byk-kdomainhead byk-kdomainhead--${k.domain || 'none'}`}>
+      <header className={`byk-viewhead byk-kdomainhead byk-kdomainhead--${doms.css(k.domain)}`}>
         <div className="byk-viewhead__row">
           <IconButton icon="arrow-left" label="Retour aux savoirs" onClick={() => nav('/savoirs')} />
           <div className="byk-khead__main">
@@ -82,12 +85,12 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
           {/* Lignes « libellé à gauche, valeur à droite » (52 px) au lieu de grands cadres empilés */}
           <div className="byk-props">
             <label className="byk-prow"><span className="byk-prow__label">Domaine</span>
-              <select className="byk-prow__value" value={k.domain} onChange={(e) => up({ domain: e.target.value as AtlasDomain })}>
-                <option value="">À classer</option>{DOMAINS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}</select>
+              <select className="byk-prow__value" value={doms.has(k.domain) ? k.domain : ''} onChange={(e) => (e.target.value === '+' ? setManage(true) : up({ domain: e.target.value }))}>
+                <option value="">À classer</option>{doms.list.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}<option value="+">Nouveau domaine…</option></select>
               <Icon name="chevron-right" size={16} /></label>
-            <label className="byk-prow"><span className="byk-prow__label">Catégorie</span>
-              <AutoField value={k.category} label="Catégorie" list={`cats-${k.id}`} placeholder="Ajouter" className="byk-prow__value" onSave={(v) => up({ category: v.trim() })} />
-              <datalist id={`cats-${k.id}`}>{categoriesFor(k.domain, all).map((c) => <option key={c} value={c} />)}</datalist>
+            <label className="byk-prow"><span className="byk-prow__label">Sous-domaine</span>
+              <AutoField value={k.category} label="Sous-domaine" list={`cats-${k.id}`} placeholder="Ajouter" className="byk-prow__value" onSave={(v) => up({ category: matchSub(v, categoriesFor(k.domain, all, doms)) })} />
+              <datalist id={`cats-${k.id}`}>{categoriesFor(k.domain, all, doms).map((c) => <option key={c} value={c} />)}</datalist>
               <Icon name="chevron-right" size={16} /></label>
             <div className="byk-prow byk-prow--stack" role="group" aria-label="Maîtrise">
               <span className="byk-prow__label">Maîtrise</span>
@@ -203,6 +206,7 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
         <div className="byk-dock byk-dock--review"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => nav(`/reviser?k=${k.id}`)}><Icon name="brain" size={20} />Réviser maintenant</button></div>
       )}
       {reading && <KnowledgeReader k={k} onClose={() => setReading(false)} />}
+      {manage && <DomainsDialog items={all} onClose={() => setManage(false)} onCreated={(id) => { up({ domain: id }); setManage(false); }} />}
       {confirm === 'delete' && (
         <Dialog title="Supprimer la fiche ?" onClose={() => setConfirm(null)} footer={<>
           <button type="button" className="byk-btn" onClick={() => setConfirm(null)}>Annuler</button>

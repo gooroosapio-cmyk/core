@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import * as K from '../data/atlas';
 import { useToday } from '../data/hooks';
-import { useKnowledge } from '../data/useAtlas';
+import { useDomains, useKnowledge } from '../data/useAtlas';
 import type { Knowledge } from '../data/types';
-import { DOMAIN_LABEL, EMPTY_FILTER, filterKnowledge, KNOWLEDGE_FIELDS } from '../domain/atlas';
+import { EMPTY_FILTER, filterKnowledge, KNOWLEDGE_FIELDS } from '../domain/atlas';
 import { longDay } from '../domain/dates';
 import { MASTERY_LABEL } from '../domain/review';
 import { Annotated, type AnnotationApi } from './JournalReader';
@@ -20,6 +20,7 @@ export function KnowledgeReader({ k, onClose }: { k: Knowledge; onClose: () => v
   const nav = useNavigate();
   const { state } = useLocation();
   const today = useToday();
+  const doms = useDomains();
   const items = useKnowledge();
   const f = { ...EMPTY_FILTER, ...JSON.parse(sessionStorage.getItem('byk-atlas') ?? '{}') };
   const order = filterKnowledge(items, f, 'learned', today);
@@ -47,7 +48,7 @@ export function KnowledgeReader({ k, onClose }: { k: Knowledge; onClose: () => v
     <div className="byk-jbook byk-kreader" role="dialog" aria-modal="true" aria-label={`Lecture de la fiche ${k.title}`}>
       <header className="byk-jbook__bar">
         <IconButton icon="close" label="Fermer la lecture" onClick={onClose} />
-        <div className="byk-jbook__ttl"><strong>{k.title}</strong><span>{DOMAIN_LABEL[k.domain]}{k.category ? ` · ${k.category}` : ''}</span></div>
+        <div className="byk-jbook__ttl"><strong>{k.title}</strong><span>{doms.label(k.domain)}{k.category ? ` · ${k.category}` : ''}</span></div>
         {i >= 0 && <span className="byk-jbook__pos">Fiche {i + 1} / {order.length}</span>}
         <IconButton icon="arrow-left" label={prev ? `Fiche précédente : ${prev.title}` : 'Pas de fiche précédente'} disabled={!prev} onClick={() => go(prev)} />
         <IconButton icon="arrow-right" label={next ? `Fiche suivante : ${next.title}` : 'Pas de fiche suivante'} disabled={!next} onClick={() => go(next)} />

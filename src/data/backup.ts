@@ -1,3 +1,4 @@
+import { makeDomains } from '../domain/atlas';
 import Dexie from 'dexie';
 import { db, nowIso } from './db';
 import { saving } from './save';
@@ -81,9 +82,9 @@ export async function exportCsv() {
     ...t, liste: name.get(t.listId) ?? '', etapes: t.steps.map((s) => `${s.done ? '[x]' : '[ ]'} ${s.title}`).join(' | '), tags: t.tags.join(' '),
     recurrence: t.recurrence?.kind ?? '', corbeille: t.deletedAt ? 'oui' : '',
   })), ['id', 'title', 'liste', 'status', 'important', 'dueDate', 'reminderAt', 'recurrence', 'etapes', 'tags', 'description', 'expected', 'result', 'createdAt', 'completedAt', 'corbeille']), 'text/csv');
-  const kn = await db.knowledge.toArray();
+  const kn = await db.knowledge.toArray(), doms = makeDomains((await db.settings.get('main'))?.atlasDomains);
   if (kn.length) {
-    download(`byakugan-atlas-${stamp()}.csv`, toCsv(kn.map((k) => ({ ...k, tags: k.tags.join(' '), prochaine: k.review.next ?? '', etape: k.review.step, cycle_termine: k.review.doneAt ?? '' })),
+    download(`byakugan-atlas-${stamp()}.csv`, toCsv(kn.map((k) => ({ ...k, domain: doms.label(k.domain), tags: k.tags.join(' '), prochaine: k.review.next ?? '', etape: k.review.step, cycle_termine: k.review.doneAt ?? '' })),
       ['id', 'title', 'domain', 'category', 'tags', 'definition', 'explanation', 'examples', 'application', 'sources', 'question', 'answer', 'mastery', 'learnedOn', 'prochaine', 'etape', 'cycle_termine', 'originTaskId', 'originNoteId']), 'text/csv');
   }
   const goals = await db.goals.toArray();

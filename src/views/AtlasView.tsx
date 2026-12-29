@@ -3,12 +3,13 @@ import { FilterBar } from '../ui/FilterBar';
 import { SearchToggle } from '../ui/SearchToggle';
 import { useNavigate } from 'react-router-dom';
 import { useTasks, useToday } from '../data/hooks';
-import { useKnowledge, useQuestions } from '../data/useAtlas';
+import { useDomains, useKnowledge, useQuestions } from '../data/useAtlas';
 import { createQuestion } from '../data/questions';
 import type { AtlasDomain, BigQuestion, Knowledge, Mastery } from '../data/types';
-import { categoriesFor, DOMAIN_ICON, DOMAIN_LABEL, DOMAINS, EMPTY_FILTER, filterKnowledge, type KnowledgeFilter, type KnowledgeSort } from '../domain/atlas';
+import { categoriesFor, EMPTY_FILTER, filterKnowledge, type KnowledgeFilter, type KnowledgeSort } from '../domain/atlas';
 import { relDay } from '../domain/dates';
 import { dueState, isDue, MASTERY_LABEL, STEP_LABEL } from '../domain/review';
+import { DomainsDialog } from '../ui/DomainsDialog';
 import { KnowledgeMap } from '../ui/KnowledgeMap';
 import { KnowledgeDialog } from '../ui/KnowledgeDialog';
 import { tagTone } from '../ui/tagTone';
@@ -26,16 +27,16 @@ export function ReviewBadge({ k, today }: { k: Knowledge; today: string }) {
 }
 
 export function KnowledgeRow({ k, today, onOpen }: { k: Knowledge; today: string; onOpen: () => void }) {
-  const nav = useNavigate();
+  const nav = useNavigate(), doms = useDomains();
   return (
     <li className="byk-krow">
       <button type="button" className="byk-krow__main" onClick={onOpen}>
-        <span className={`byk-kdomain byk-kdomain--${k.domain || 'none'}`} aria-hidden><Icon name={DOMAIN_ICON[k.domain]} size={16} /></span>
+        <span className={`byk-kdomain byk-kdomain--${doms.css(k.domain)}`} aria-hidden><Icon name={doms.icon(k.domain)} size={16} /></span>
         <span className="byk-result__body">
           <span className="byk-result__title">{k.title}</span>
           {k.definition && <span className="byk-result__excerpt">{k.definition.slice(0, 140)}</span>}
           <span className="byk-krow__meta">
-            <span className={`byk-ktag byk-ktag--${k.domain || 'none'}`}><Icon name={DOMAIN_ICON[k.domain]} size={13} />{DOMAIN_LABEL[k.domain]}</span>
+            <span className={`byk-ktag byk-ktag--${doms.css(k.domain)}`}><Icon name={doms.icon(k.domain)} size={13} />{doms.label(k.domain)}</span>
             {k.category && <span className="byk-ktag">{k.category}</span>}
             <span>{MASTERY_LABEL[k.mastery]}</span>
             <ReviewBadge k={k} today={today} />
@@ -52,6 +53,7 @@ const MASTERY_ORDER: Mastery[] = ['new', 'learning', 'partial', 'forgotten', 'ma
 
 /** 3.14 : une grande question en liste. Les points de couleur donnent les domaines couverts, d'un coup d'œil. */
 export function QuestionCard({ q, byId, today, onOpen }: { q: BigQuestion; byId: Map<string, Knowledge>; today: string; onOpen: () => void }) {
+  const doms = useDomains();
   const ks = q.knowledgeIds.map((id) => byId.get(id)).filter((k): k is Knowledge => !!k && !k.archived);
   const domains = [...new Set(ks.map((k) => k.domain))];
   const due = ks.filter((k) => isDue(k.review, today)).length;
@@ -65,7 +67,7 @@ export function QuestionCard({ q, byId, today, onOpen }: { q: BigQuestion; byId:
           {q.context && <span className="byk-qcard__context">{q.context}</span>}
           <span className="byk-qcard__meta">
             <span>{ks.length} notion{ks.length > 1 ? 's' : ''}</span>
-            {domains.length > 0 && <span className="byk-qcard__domains">{domains.map((d) => <span key={d || 'none'} className={`byk-qdot byk-kdomain--${d || 'none'}`} title={DOMAIN_LABEL[d]} />)}<span className="byk-sr">{domains.map((d) => DOMAIN_LABEL[d]).join(', ')}</span></span>}
+            {domains.length > 0 && <span className="byk-qcard__domains">{domains.map((d) => <span key={d || 'none'} className={`byk-qdot byk-kdomain--${doms.css(d)}`} title={doms.label(d)} />)}<span className="byk-sr">{domains.map((d) => doms.label(d)).join(', ')}</span></span>}
             {ks.length > 0 && <span>{mastered}/{ks.length} maîtrisée{mastered > 1 ? 's' : ''}</span>}
             {due > 0 && <span className="byk-rbadge is-today">{due} à réviser</span>}
           </span>
@@ -101,7 +103,11 @@ export function AtlasView() {
   const tasks = useTasks();
   const today = useToday();
   const nav = useNavigate();
-  const [f, setF] = useState<KnowledgeFilter>(() => ({ ...EMPTY_FILTER, ...JSON.parse(sessionStorage.getItem('byk-atlas') ?? '{}') }));
+  const doms = useDomains();
+  const [manage, setManage] = useState(false);
+  const [f0, setF] = useState<KnowledgeFilter>(() => ({ ...EMPTY_FILTER, ...JSON.parse(sessionStorage.getItem('byk-atlas') ?? '{}') }));
+  // Domaine retiré depuis : le filtre ne doit pas vider la liste sans explication.
+  const f = useMemo(() => (f0.domain === 'all' || doms.has(f0.domain) ? f0 : { ...f0, domain: 'all' }), [f0, doms]);
   const [sort, setSort] = useState<KnowledgeSort>('learned');
   const [creating, setCreating] = useState(false);
   const questions = useQuestions();
@@ -119,13 +125,14 @@ export function AtlasView() {
 
   return (
     <div className="byk-view">
-      <header className="byk-viewhead">
+      <header className="byk-viewhead byk-atlashead">
         <div className="byk-viewhead__row">
           <div>
             <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Savoirs</span></h1>
-            <p className="byk-viewhead__date">Humain, Monde, Finances · {count('all')} fiche{count('all') > 1 ? 's' : ''}</p>
+            <p className="byk-viewhead__date">{count('all')} fiche{count('all') > 1 ? 's' : ''}</p>
           </div>
           <div className="byk-viewhead__tools">
+            <button type="button" className="byk-btn byk-btn--ghost" onClick={() => setManage(true)}><Icon name="layers" size={20} />Domaines</button>
             <button type="button" className="byk-btn byk-btn--ghost" onClick={() => nav('/reviser')}><Icon name="brain" size={20} />Réviser{due > 0 && <span className="byk-badge">{due}</span>}</button>
           </div>
         </div>
@@ -151,9 +158,9 @@ export function AtlasView() {
             { label: 'Tous', on: JSON.stringify({ ...f, q: '' }) === JSON.stringify({ ...EMPTY_FILTER }), onSelect: () => set({ ...EMPTY_FILTER, q: f.q }) },
           ]} families={[
             { key: 'domain', label: 'Domaine', icon: 'savoirs', value: f.domain === 'all' ? '' : f.domain === '' ? '∅' : f.domain, onChange: (v) => set({ domain: (v === '' ? 'all' : v === '∅' ? '' : v) as AtlasDomain | 'all', category: '' }),
-              options: ([...DOMAINS.map((d) => d.key), ''] as AtlasDomain[]).filter((d) => d !== '' || count('') > 0).map((d) => ({ value: d || '∅', label: DOMAIN_LABEL[d], count: count(d) })) },
-            { key: 'category', label: 'Catégorie', icon: 'layers', value: f.category, onChange: (v) => set({ category: v }),
-              options: categoriesFor(f.domain === 'all' ? '' : f.domain, items).map((c) => ({ value: c, label: c, count: items.filter((k) => !k.archived && k.category === c && (f.domain === 'all' || k.domain === f.domain)).length })) },
+              options: ([...doms.list.map((d) => d.key), ''] as AtlasDomain[]).filter((d) => d !== '' || count('') > 0).map((d) => ({ value: d || '∅', label: doms.label(d), count: count(d) })) },
+            { key: 'category', label: 'Sous-domaine', icon: 'layers', value: f.category, onChange: (v) => set({ category: v }),
+              options: categoriesFor(f.domain === 'all' ? '' : f.domain, items, doms).map((c) => ({ value: c, label: c, count: items.filter((k) => !k.archived && k.category === c && (f.domain === 'all' || k.domain === f.domain)).length })) },
             { key: 'mastery', label: 'Maîtrise', icon: 'chart', value: f.mastery, onChange: (v) => set({ mastery: v as Mastery | '' }),
               options: MASTERY_ORDER.map((m) => ({ value: m, label: MASTERY_LABEL[m], count: items.filter((k) => !k.archived && k.mastery === m && (f.domain === 'all' || k.domain === f.domain)).length })) },
             { key: 'due', label: 'Révision', icon: 'brain', value: f.due, onChange: (v) => set({ due: v as KnowledgeFilter['due'] }),
@@ -177,6 +184,7 @@ export function AtlasView() {
         ? <MainAction label="Nouvelle grande question" onClick={() => setNewQ(true)} />
         : <MainAction label="Nouvelle connaissance" onClick={() => setCreating(true)} />}
       {newQ && <QuestionDialog onClose={() => setNewQ(false)} onCreated={(q) => nav(`/savoirs/questions/${q.id}`)} />}
+      {manage && <DomainsDialog items={items} onClose={() => setManage(false)} />}
       {creating && <KnowledgeDialog heading="Nouvelle connaissance" initial={{ title: '', domain: f.domain === 'all' ? '' : f.domain, category: f.category }} onClose={() => setCreating(false)} onCreated={(k) => nav(`/savoirs/${k.id}`)} />}
     </div>
   );

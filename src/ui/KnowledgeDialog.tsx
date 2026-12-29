@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { createKnowledge, type KnowledgeDraft } from '../data/atlas';
 import { db } from '../data/db';
 import { useToday } from '../data/hooks';
-import type { AtlasDomain, KLinkKind, Knowledge } from '../data/types';
-import { categoriesFor, DOMAINS, KNOWLEDGE_FIELDS } from '../domain/atlas';
+import type { KLinkKind, Knowledge } from '../data/types';
+import { addDomain } from '../data/domains';
+import { useDomains } from '../data/useAtlas';
+import { categoriesFor, KNOWLEDGE_FIELDS, matchSub } from '../domain/atlas';
 import { longDay } from '../domain/dates';
 import { OFFSETS, STEP_LABEL } from '../domain/review';
 import { KIND_LABEL, LinkPicker, useLinkables, type LinkTarget } from './KnowledgeLinks';
@@ -21,6 +23,9 @@ export function KnowledgeDialog({ initial, heading, onClose, onCreated }: { init
   const [tags, setTags] = useState((initial.tags ?? []).map((t) => '#' + t).join(' '));
   const [review, setReview] = useState(true);
   const [attach, setAttach] = useState<{ kind: LinkTarget; id: string }[]>([]);
+  const doms = useDomains();
+  const [fresh, setFresh] = useState<string | null>(null); // nom du domaine en cours de création
+  const makeDomain = () => void addDomain(fresh ?? '').then((id) => { set({ domain: id }); setFresh(null); toast('Domaine créé.'); }).catch((e: Error) => toast(e.message));
   const linkables = useLinkables();
   const [created] = useState(() => new Date());
   const prefilled = !!(initial.domain || initial.category || initial.tags?.length || KNOWLEDGE_FIELDS.some((f) => f.key !== 'definition' && initial[f.key]?.trim()));
@@ -31,7 +36,7 @@ export function KnowledgeDialog({ initial, heading, onClose, onCreated }: { init
     if (!d.title.trim()) { toast('Donne un titre à la connaissance.'); return; }
     const taskIds = [...(d.taskIds ?? []), ...attach.filter((a) => a.kind === 'task').map((a) => a.id)];
     const links = [...(d.links ?? []), ...attach.filter((a) => a.kind !== 'task').map((a) => ({ kind: a.kind as KLinkKind, id: a.id }))];
-    const k = await createKnowledge({ ...d, taskIds, links, tags: [...new Set(tags.split(/[\s,]+/).map((x) => x.replace(/^#/, '').toLowerCase()).filter(Boolean))] }, today, review);
+    const k = await createKnowledge({ ...d, category: matchSub(d.category ?? '', categoriesFor(d.domain ?? '', all, doms)), taskIds, links, tags: [...new Set(tags.split(/[\s,]+/).map((x) => x.replace(/^#/, '').toLowerCase()).filter(Boolean))] }, today, review);
     toast(review ? `Fiche créée. Première révision ${longDay(k.review.next!).toLowerCase()}.` : 'Fiche ajoutée aux savoirs.');
     onCreated?.(k);
     onClose();
@@ -52,14 +57,19 @@ export function KnowledgeDialog({ initial, heading, onClose, onCreated }: { init
         <summary><Icon name="chevron-right" size={16} className="byk-kdetails__chev" />Plus de détails</summary>
         <div className="byk-row">
           <label className="byk-field byk-grow"><span className="byk-field__label">Domaine</span>
-            <select className="byk-input" value={d.domain ?? ''} onChange={(e) => set({ domain: e.target.value as AtlasDomain })}>
+            <select className="byk-input" value={d.domain ?? ''} onChange={(e) => (e.target.value === '+' ? setFresh('') : set({ domain: e.target.value }))}>
               <option value="">À classer</option>
-              {DOMAINS.map((x) => <option key={x.key} value={x.key}>{x.label} — {x.hint.split(' :')[0]}</option>)}
+              {doms.list.map((x) => <option key={x.key} value={x.key}>{x.label}{x.hint && ` — ${x.hint.split(' :')[0]}`}</option>)}
+              <option value="+">Nouveau domaine…</option>
             </select></label>
-          <label className="byk-field byk-grow"><span className="byk-field__label">Catégorie</span>
+          <label className="byk-field byk-grow"><span className="byk-field__label">Sous-domaine</span>
             <input className="byk-input" list="byk-cats" value={d.category ?? ''} onChange={(e) => set({ category: e.target.value })} placeholder="Choisir ou créer" />
-            <datalist id="byk-cats">{categoriesFor(d.domain ?? '', all).map((c) => <option key={c} value={c} />)}</datalist></label>
+            <datalist id="byk-cats">{categoriesFor(d.domain ?? '', all, doms).map((c) => <option key={c} value={c} />)}</datalist></label>
         </div>
+        {fresh !== null && <div className="byk-inline">
+          <input className="byk-input" autoFocus value={fresh} maxLength={60} aria-label="Nom du nouveau domaine" placeholder="Nom du nouveau domaine" onChange={(e) => setFresh(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); makeDomain(); } }} />
+          <button type="button" className="byk-btn" disabled={!fresh.trim()} onClick={makeDomain}>Créer</button>
+        </div>}
         <div className="byk-row">
           <label className="byk-field byk-grow"><span className="byk-field__label">Tags</span>
             <input className="byk-input" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="#finance #epargne" /></label>

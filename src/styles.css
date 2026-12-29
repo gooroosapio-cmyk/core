@@ -3087,3 +3087,26 @@ textarea.byk-qtitle { width: 100%; min-height: 0; resize: none; overflow: hidden
 .byk-btn--accent .byk-icon { color: inherit !important; }
 .byk-task .byk-task__menu { color: var(--muted); }
 .byk-viewhead .byk-btn--accent { margin-top: 6px; }
+
+/* ——— 3.19 : domaines créés par l'utilisateur ——— */
+.byk-kdomain--t-lavande, .byk-kdomainhead--t-lavande, .byk-ktag--t-lavande, .byk-kdom--t-lavande { --dom: var(--t-lavande); }
+.byk-kdomain--t-sauge, .byk-kdomainhead--t-sauge, .byk-ktag--t-sauge, .byk-kdom--t-sauge { --dom: var(--t-sauge); }
+.byk-kdomain--t-lin, .byk-kdomainhead--t-lin, .byk-ktag--t-lin, .byk-kdom--t-lin { --dom: var(--t-lin); }
+.byk-kdomain--t-ciel, .byk-kdomainhead--t-ciel, .byk-ktag--t-ciel, .byk-kdom--t-ciel { --dom: var(--t-ciel); }
+.byk-kdomain--t-rose, .byk-kdomainhead--t-rose, .byk-ktag--t-rose, .byk-kdom--t-rose { --dom: var(--t-rose); }
+.byk-kdomain--t-graphite, .byk-kdomainhead--t-graphite, .byk-ktag--t-graphite, .byk-kdom--t-graphite { --dom: var(--t-graphite); }
+.byk-domlist { margin-top: 12px; }
+.byk-domitem { padding: 8px 0; border-top: 1px solid var(--line); }
+.byk-domrow { display: flex; align-items: center; gap: 8px; min-height: 48px; overflow-wrap: anywhere; }
+.byk-domrow .byk-kdomain { margin: 0; align-self: center; }
+.byk-domitem summary { min-height: 48px; display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; }
+.byk-domitem summary::before { content: '›'; width: 14px; font-size: 18px; transition: transform .15s; }
+.byk-domitem details[open] > summary::before { transform: rotate(90deg); }
+.byk-domitem details > ul, .byk-domitem details > form { margin-left: 20px; }
+.byk-domedit { display: grid; gap: 10px; justify-items: start; padding: 4px 0 10px; }
+.byk-domedit .byk-field { width: 100%; margin: 0; }
+.byk-domask { padding: 10px 12px; margin: 4px 0 8px; border: 1px solid var(--line-strong); border-radius: 12px; }
+.byk-domask p { margin: 0 0 8px; }
+.byk-domitem .byk-tones { flex-wrap: wrap; }
+.byk-domitem .byk-toneSw { width: 44px; height: 44px; }
+@media (min-width: 341px) { .byk-atlashead .byk-viewhead__row > div:first-child { flex: 1 1 80px; } .byk-atlashead .byk-viewhead__title, .byk-atlashead .byk-viewhead__date { white-space: nowrap; } }

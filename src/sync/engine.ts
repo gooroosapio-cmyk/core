@@ -30,7 +30,7 @@ export const VAULT_TABLES: SyncTable[] = ['vault', 'vaultFiles'];
 const BLOB_TABLES: SyncTable[] = ['files', 'vaultFiles'];
 /** Réglages enregistrés dans le compte (3.14 : apparence, affichage et notifications lues compris). Restent propres à l'appareil : l'autorisation de notifier et le plein écran, qui dépendent du navigateur. */
 export const SHARED_SETTINGS = ['timeZone', 'arbitrationTime', 'resourceCategories', 'rates', 'reviewLimit', 'visionHidden', 'persoCurrency', 'firstName',
-  'theme', 'lightTheme', 'darkTheme', 'colorMode', 'accent', 'tones', 'texture', 'largeText', 'cardArt', 'notify', 'viewPrefs', 'navFold', 'seenNotifications', 'notifState', 'morningTime', 'quietHours', 'soonDays', 'tourSeen', 'vaultSync', 'projectView', 'projectSkip'] as const;
+  'theme', 'lightTheme', 'darkTheme', 'colorMode', 'accent', 'tones', 'texture', 'largeText', 'cardArt', 'notify', 'viewPrefs', 'navFold', 'seenNotifications', 'notifState', 'morningTime', 'quietHours', 'soonDays', 'tourSeen', 'vaultSync', 'projectView', 'projectSkip', 'atlasDomains'] as const;
 
 const PK: Partial<Record<SyncTable, string>> = { arbitrations: 'date' };
 export const pkOf = (t: SyncTable) => PK[t] ?? 'id';
@@ -49,6 +49,14 @@ export function stable(v: unknown): string {
   return `{${Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stable(o[k])}`).join(',')}}`;
 }
 const eq = (a: unknown, b: unknown) => stable(a) === stable(b);
+
+/** Réunit deux versions d'un réglage à clés : pour chaque clé, le changement fait ici l'emporte, sinon la version du compte. */
+function mergeByKey(base: unknown, mine: unknown, theirs: unknown): Record<string, unknown> {
+  const b = (base ?? {}) as Record<string, unknown>, m = (mine ?? {}) as Record<string, unknown>, r = (theirs ?? {}) as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of new Set([...Object.keys(m), ...Object.keys(r)])) { const v = eq(m[k], b[k]) ? r[k] : m[k]; if (v !== undefined) out[k] = v; }
+  return out;
+}
 
 /** Ce qui part au serveur pour une ligne : jamais le contenu binaire d'un fichier, seulement les réglages partagés. */
 export function toData(t: SyncTable, row: Record<string, unknown>): Record<string, unknown> {
@@ -181,16 +189,15 @@ async function applyRemote(remote: Remote, row: RemoteRow, o: SyncOptions): Prom
   for (const key of keys) {
     const base = shadow.data[key], mine = local[key], theirs = remoteData[key];
     const changedHere = !eq(mine, base), changedThere = !eq(theirs, base);
-    if (t === 'settings' && changedHere && changedThere && !eq(mine, theirs)) {
+    if (t === 'settings' && key === 'atlasDomains') {
+      // Domaine par domaine. Une version antérieure à la 3.19 ne connaît pas ce réglage et l'efface du compte : l'absence n'est donc jamais une suppression.
+      const v = mine == null ? theirs : theirs == null ? mine : mergeByKey(base, mine, theirs);
+      if (v != null) merged[key] = v;
+    } else if (t === 'settings' && changedHere && changedThere && !eq(mine, theirs)) {
       // Réglages : pas d'alerte de conflit. Première mise en commun d'un réglage : la version du compte ; ensuite, le dernier choix fait ici.
       if (key === 'seenNotifications') merged[key] = [...new Set([...(theirs as string[] ?? []), ...(mine as string[] ?? [])])].slice(-500);
-      else if (key === 'notifState') {
-        // Clé par clé : une notification vue sur un appareil et une autre reportée ailleurs sont toutes deux conservées.
-        const b = (base ?? {}) as Record<string, unknown>, m = (mine ?? {}) as Record<string, unknown>, r = (theirs ?? {}) as Record<string, unknown>;
-        const st: Record<string, unknown> = {};
-        for (const k of new Set([...Object.keys(m), ...Object.keys(r)])) { const v = eq(m[k], b[k]) ? r[k] : m[k]; if (v !== undefined) st[k] = v; }
-        merged[key] = st;
-      }
+      // Clé par clé : une notification vue sur un appareil et une autre reportée ailleurs sont toutes deux conservées.
+      else if (key === 'notifState') merged[key] = mergeByKey(base, mine, theirs);
       else merged[key] = base === undefined && theirs != null ? theirs : mine;
     } else if (changedHere) {
       if (changedThere && !eq(mine, theirs)) clash[key] = { local: mine, remote: theirs };
@@ -309,6 +316,11 @@ async function pushAll(remote: Remote, o: SyncOptions, blobs: boolean): Promise<
       const pk = t === 'settings' ? 'main' : String(row[pkOf(t)]);
       seen.add(pk);
       const data = toData(t, row), sh = shadows.get(pk);
+      // Appareil tout juste mis à jour : l'ancienne version avait reçu les domaines sans les garder. On les reprend au lieu de les effacer du compte.
+      if (t === 'settings' && data.atlasDomains === undefined && sh?.data.atlasDomains != null) {
+        data.atlasDomains = sh.data.atlasDomains;
+        await db.settings.update('main', { atlasDomains: sh.data.atlasDomains } as never);
+      }
       const objectId = sh?.objectId ?? await objectIdOf(t, pk, remote.uid);
       const base = { op_id: crypto.randomUUID(), object_id: objectId, type: TYPE(t), natural_key: `${t}:${pk}` };
       if (!sh) {

@@ -172,6 +172,7 @@ export interface Settings {
   tourSeen?: boolean;        // 3.14 : présentation (carrousel) déjà vue avec ce compte
   vaultSync?: boolean;       // 3.14 : accord pour enregistrer le Coffre dans le compte (défaut : non)
   projectView?: ProjectLayout; // 3.18 : affichage choisi pour la page Projets
+  atlasDomains?: Record<string, DomainDef>; // 3.19 : domaines des Savoirs créés ou retouchés, par identifiant
   projectSkip?: string[];    // 3.18 : listes que l'utilisateur ne veut pas transformer en projet
   navFold?: string[];        // sections de la navigation repliées (« views », « memory », « lists »)
 }
@@ -224,7 +225,11 @@ export interface Attachment {
 
 // ---------- ATLAS ----------
 
-export type AtlasDomain = '' | 'human' | 'world' | 'value';
+/** '' (à classer), 'human', 'world', 'value', ou l'identifiant d'un domaine créé par l'utilisateur (3.19, voir Settings.atlasDomains). */
+export type AtlasDomain = string;
+export type DomainTone = 'lavande' | 'sauge' | 'lin' | 'ciel' | 'rose' | 'graphite';
+/** Domaine créé, ou retouche d'un domaine d'origine. `subs` : sous-domaines (Knowledge.category), liste complète. */
+export interface DomainDef { label?: string; tone?: DomainTone; subs?: string[]; order?: number }
 export type Mastery = 'new' | 'learning' | 'partial' | 'forgotten' | 'mastered';
 export type Rating = 'forgotten' | 'partial' | 'mastered';
 

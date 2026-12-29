@@ -41,7 +41,7 @@ function CompactFilters({ families, label = 'Filtres', count, onClearAll, quick 
         {quick.map((q) => (
           <button key={q.label} type="button" className={`byk-fchip byk-fchip__btn byk-fquick ${q.on ? 'is-on' : ''}`} aria-pressed={q.on} onClick={q.onSelect}>{q.label}</button>
         ))}
-        <button type="button" className={`byk-fchip byk-fchip__btn ${active.length ? 'is-on' : ''}`} aria-haspopup="dialog" onClick={() => setSheet(true)}>
+        <button type="button" className={`byk-fchip byk-fchip__btn byk-fquick ${active.length ? 'is-on' : ''}`} aria-haspopup="dialog" onClick={() => setSheet(true)}>
           <Icon name="filter" size={15} /><span>Filtres{active.length ? ` · ${active.length}` : ''}</span>
         </button>
       </div>

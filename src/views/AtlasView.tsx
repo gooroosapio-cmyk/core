@@ -98,7 +98,7 @@ export function AtlasView() {
         </div>
         {!shown.length && (
           <EmptyState title={items.length ? 'Aucune fiche ne correspond' : 'Bibliothèque vide'}>
-            {items.length ? 'Modifie les filtres.' : 'Crée ta première fiche avec « + ».'}
+            {items.length ? 'Modifie les filtres.' : 'Crée ta première fiche avec « + ».'}
           </EmptyState>
         )}
         <ul className="byk-plain">{shown.map((k) => <KnowledgeRow key={k.id} k={k} today={today} onOpen={() => nav(`/savoirs/${k.id}`)} />)}</ul>

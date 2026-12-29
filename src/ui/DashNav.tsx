@@ -10,7 +10,7 @@ export function DashNav() {
         <NavLink end to="/tableau-de-bord" className="byk-dashnav__tab">Vue d'ensemble</NavLink>
         <NavLink to="/tableau-de-bord/evolutions" className="byk-dashnav__tab"><Icon name="evolution" size={16} />Évolutions</NavLink>
       </nav>
-      <button type="button" className="byk-btn byk-btn--ghost byk-dashnav__hist" onClick={() => nav('/historique')}><Icon name="clock" size={16} />Historique</button>
+      <button type="button" className="byk-btn byk-btn--ghost byk-dashnav__hist" aria-label="Historique" title="Historique" onClick={() => nav('/historique')}><Icon name="clock" size={16} /><span>Historique</span></button>
     </div>
   );
 }

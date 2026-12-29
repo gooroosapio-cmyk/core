@@ -69,7 +69,7 @@ export function GoalsView() {
         )}
         {!shown.length && (
           <EmptyState title={goals.length ? 'Aucun objectif ici' : 'Aucun objectif pour l’instant'}>
-            {goals.length ? 'Change d’onglet ou de recherche.' : 'Crée ton premier objectif avec « + ».'}
+            {goals.length ? 'Change d’onglet ou de recherche.' : 'Crée ton premier objectif avec « + ».'}
           </EmptyState>
         )}
         <ul className="byk-plain byk-goals">

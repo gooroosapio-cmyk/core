@@ -1354,6 +1354,22 @@ try {
   await ddlg.getByRole('button', { name: 'Annuler' }).click();
   await page.screenshot({ path: `${SHOTS}/1280-securite.png` });
   await axe(page, 'sécurité et confidentialité');
+  // 3.13.1 : écran très étroit (288 px : téléphone plié avec affichage agrandi), rien ne sort ni ne se chevauche
+  await page.setViewportSize({ width: 288, height: 800 });
+  const spill = [];
+  for (const r of ['/', '/tableau-de-bord', '/tableau-de-bord/evolutions', '/savoirs', '/objectifs', '/tracker', '/ressources', '/notifications', '/toutes', '/parametres']) {
+    await page.goto(BASE + r); await page.locator('.byk-page').first().waitFor(); await page.waitForTimeout(500);
+    const bad = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.byk-page')].some((e) => e.scrollWidth > e.clientWidth + 1)
+      || [...document.querySelectorAll('.byk-dashnav button, .byk-toolrow button')].some((e) => e.getBoundingClientRect().right > innerWidth));
+    if (bad) spill.push(r);
+  }
+  check('288 px : aucun écran ne déborde', spill.length === 0, spill.join(' '));
+  await page.locator('.byk-topbar button').first().click();
+  await page.locator('.byk-drawer .byk-sidebar__foot').waitFor();
+  const foot = await page.evaluate(() => ({ cut: [...document.querySelectorAll('.byk-drawer .byk-footlink')].filter((e) => { const l = e.querySelector('span').getBoundingClientRect(), b = e.getBoundingClientRect(); return l.left < b.left - 1 || l.right > b.right + 1; }).length, on: document.querySelectorAll('.byk-drawer .byk-footlink.active').length }));
+  check('288 px : pied du menu sans chevauchement, un seul lien actif', foot.cut === 0 && foot.on === 1, JSON.stringify(foot));
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 800 });
   // Déconnexion directe : retour à l'écran de connexion, sans dialogue ni téléchargement
   await page.goto(`${BASE}/parametres`);
   let lo_dl = false;

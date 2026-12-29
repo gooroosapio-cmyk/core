@@ -1,5 +1,15 @@
 # Fonctionnalités, limites et suite
 
+## v3.13.1 — Écrans très étroits (29 décembre 2026)
+
+Téléphone plié avec un affichage agrandi : la page ne dispose que d'environ 288 px (testé auparavant jusqu'à 340 px seulement).
+
+- **Menu** : pied sur 3 colonnes et 2 lignes sous 360 px, sans chevauchement ; « Paramètres » et « À propos » ne sont plus actifs ensemble ; « Mes listes » sur une ligne.
+- **Tableau de bord** : onglets sur une ligne avec l'historique en icône, chiffres en police de lecture, pastilles toujours rondes.
+- **Savoirs** : bouton « Filtres » toujours visible (il sortait de l'écran en 3.13.0, même à 412 px).
+- **Tâches et Habitudes** : titres plus larges, sur 2 lignes au plus.
+- **Mises à jour** : recherchées à chaque retour dans l'application, puis appliquées quand elle passe en arrière-plan (jamais pendant une saisie).
+
 ## v3.13.0 — Savoirs et Objectifs allégés (29 décembre 2026)
 
 D'après la 2ᵉ partie de l'audit (« Savoirs et Objectifs »).

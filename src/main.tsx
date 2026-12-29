@@ -82,8 +82,18 @@ void clearOldCopies().then(() => openProfileDb(sessionUserId())).catch(() => und
 void navigator.storage?.persist?.().catch(() => undefined);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  // Mise à jour : cherchée à chaque retour dans l'application, puis appliquée quand elle passe en arrière-plan
+  // (jamais pendant une saisie ni avec une fenêtre ouverte). Sinon un onglet resté ouvert garde l'ancienne version.
+  let ready = false;
+  const busy = () => !!document.querySelector('[role="dialog"]') || !!document.activeElement?.matches('input, textarea, select, [contenteditable="true"]');
   const update = registerSW({
-    onNeedRefresh() { toast('Une nouvelle version est prête.', [{ label: 'Mettre à jour', run: () => void update(true) }], 60_000); },
+    onRegisteredSW(_url, reg) {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') void reg?.update().catch(() => undefined);
+        else if (ready && !busy()) void update(true);
+      });
+    },
+    onNeedRefresh() { ready = true; toast('Une nouvelle version est prête.', [{ label: 'Mettre à jour', run: () => void update(true) }], 60_000); },
     onOfflineReady() { toast('Application disponible hors ligne.'); },
   });
 }

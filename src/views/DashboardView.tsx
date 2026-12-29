@@ -119,7 +119,7 @@ export function DashboardView() {
         <Sun className="byk-sun byk-dash__sun" />
         <p className="byk-dash__date">{longDay(today)}</p>
         <h1 className="byk-hand byk-viewhead__title"><span className="byk-highlight">Tableau de bord</span></h1>
-        <p className="byk-dash__hello">{hello} <span className="byk-doodle" aria-hidden>✶</span> voici ta page du jour, en un coup d'œil.</p>
+        <p className="byk-dash__hello">{hello} <span className="byk-doodle" aria-hidden>✶</span><span className="byk-dash__hint"> voici ta page du jour, en un coup d'œil.</span></p>
         <DashNav />
       </header>
 

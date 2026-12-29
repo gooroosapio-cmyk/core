@@ -271,6 +271,7 @@ const GROUPED_KEY = 'byk-nav-grouped';
 const readGrouped = () => { try { return localStorage.getItem(GROUPED_KEY) !== '0'; } catch { return true; } };
 
 function Sidebar({ onClose }: { onClose?: () => void }) {
+  const onAbout = useLocation().hash === '#a-propos'; // « Paramètres » et « À propos » partagent la même page : un seul est actif
   const tasks = useTasks();
   const lists = useLists();
   const groups = useGroups();
@@ -452,8 +453,8 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
       <ul className="byk-sidebar__foot">
         <li><NavLink to="/profil" className="byk-footlink" title="Profil : mes ressources personnelles"><Icon name="user" size={18} /><span>Profil</span></NavLink></li>
         <li><NavLink to="/corbeille" className="byk-footlink" title="Corbeille"><Icon name="trash" size={18} /><span>Corbeille</span></NavLink></li>
-        <li><NavLink to="/parametres" className="byk-footlink" title="Paramètres"><Icon name="settings" size={18} /><span>Paramètres</span></NavLink></li>
-        <li><NavLink to="/parametres#a-propos" className="byk-footlink" title="À propos, version et crédits"><Icon name="info" size={18} /><span>À propos</span></NavLink></li>
+        <li><NavLink to="/parametres" className={({ isActive }) => `byk-footlink ${isActive && !onAbout ? 'active' : ''}`} title="Paramètres"><Icon name="settings" size={18} /><span>Paramètres</span></NavLink></li>
+        <li><NavLink to="/parametres#a-propos" className={({ isActive }) => `byk-footlink ${isActive && onAbout ? 'active' : ''}`} title="À propos, version et crédits"><Icon name="info" size={18} /><span>À propos</span></NavLink></li>
         {onClose && fs.supported && <li><button type="button" className="byk-footlink" onClick={() => { fs.toggle(); onClose(); }}><Icon name={fs.on ? 'shrink' : 'expand'} size={18} /><span>{fs.on ? 'Réduire' : 'Plein écran'}</span></button></li>}
       </ul>
       <ListDialogs dialog={dialog} setDialog={setDialog} onCreated={(l) => nav(viewPath.list(l.id))} />

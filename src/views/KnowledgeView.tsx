@@ -4,7 +4,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import * as K from '../data/atlas';
 import { db } from '../data/db';
 import { useTasks, useToday } from '../data/hooks';
-import { useKnowledge, useKnowledgeItem, useReviewLogs } from '../data/useAtlas';
+import { useKnowledge, useKnowledgeItem, useQuestions, useReviewLogs } from '../data/useAtlas';
+import * as Q from '../data/questions';
 import type { AtlasDomain, Knowledge, Mastery, Rating } from '../data/types';
 import { categoriesFor, DOMAINS, KNOWLEDGE_FIELDS } from '../domain/atlas';
 import { longDay, relDay } from '../domain/dates';
@@ -170,6 +171,8 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
           )}
         </section>
 
+        <KnowledgeQuestions k={k} />
+
         <KnowledgeLinks k={k} />
 
         <section className="byk-sheet" aria-labelledby="links-title">
@@ -216,5 +219,30 @@ function KnowledgeSheet({ k }: { k: Knowledge }) {
         </Dialog>
       )}
     </div>
+  );
+}
+
+/** 3.14 : les grandes questions qui contiennent cette fiche. */
+function KnowledgeQuestions({ k }: { k: Knowledge }) {
+  const nav = useNavigate();
+  const questions = useQuestions().filter((q) => !q.archived);
+  const inQ = questions.filter((q) => q.knowledgeIds.includes(k.id));
+  const others = questions.filter((q) => !q.knowledgeIds.includes(k.id));
+  if (!questions.length) return null;
+  return (
+    <section className="byk-sheet" aria-labelledby="kq-title">
+      <h2 id="kq-title" className="byk-hand byk-sheet__title">Grandes questions</h2>
+      {inQ.length > 0 && <ul className="byk-plain">{inQ.map((q) => (
+        <li key={q.id} className="byk-history__row">
+          <button type="button" className="byk-result" onClick={() => nav(`/savoirs/questions/${q.id}`)}><Icon name="layers" size={18} /><span className="byk-result__body"><span className="byk-result__title">{q.title}</span><span className="byk-result__origin">{q.knowledgeIds.length} notion{q.knowledgeIds.length > 1 ? 's' : ''}</span></span></button>
+          <IconButton icon="close" label={`Retirer de « ${q.title} »`} onClick={() => void Q.removeFromQuestion(q.id, k.id)} />
+        </li>
+      ))}</ul>}
+      {others.length > 0 && (
+        <label className="byk-field"><span className="byk-field__label">Ranger dans une grande question</span>
+          <select className="byk-input" value="" onChange={(e) => e.target.value && void Q.addToQuestion(e.target.value, k.id)}>
+            <option value="">Choisir une question…</option>{others.map((q) => <option key={q.id} value={q.id}>{q.title}</option>)}</select></label>
+      )}
+    </section>
   );
 }

@@ -48,8 +48,10 @@ export const setLearnedOn = (id: string, day: string) => editKnowledge(id, (k) =
 }));
 
 export const deleteKnowledge = (id: string) => saving(async () => {
-  await db.transaction('rw', db.knowledge, db.reviews, db.files, async () => {
+  await db.transaction('rw', [db.knowledge, db.reviews, db.files, db.questions], async () => {
     await db.reviews.where('knowledgeId').equals(id).delete();
+    // 3.14 : la fiche quitte aussi les grandes questions qui la contenaient.
+    await db.questions.filter((q) => q.knowledgeIds.includes(id)).modify((q) => { q.knowledgeIds = q.knowledgeIds.filter((x) => x !== id); q.updatedAt = nowIso(); });
     await db.files.filter((f) => f.knowledgeId === id).delete();
     await db.knowledge.delete(id);
   });

@@ -39,6 +39,7 @@ export async function buildBackup(opts: { vault?: boolean } = {}) {
     db.habits.toArray(), db.trackLogs.toArray(), db.journals.toArray(), db.entries.toArray(), db.vision.toArray(), db.metrics.toArray(),
     db.finAccounts.toArray(), db.finBalances.toArray(), db.finPoints.toArray(), db.finItems.toArray(), db.debtors.toArray(), db.finMoves.toArray(),
   ]);
+  const questions = await db.questions.toArray(); // 3.14
   const files: FileRecord[] = [];
   for (const f of rawFiles) {
     const { blob, ...meta } = f;
@@ -50,7 +51,7 @@ export async function buildBackup(opts: { vault?: boolean } = {}) {
     vaultFiles = [];
     for (const f of await db.vaultFiles.toArray()) { const { blob, ...meta } = f; vaultFiles.push({ ...meta, data: bytesToB64(new Uint8Array(await blob.arrayBuffer())) }); }
   }
-  return { format: BACKUP_FORMAT, version: __APP_VERSION__, exportedAt: nowIso(), data: { tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, files, goals, measures, resources, habits, trackLogs, journals, entries, vision, metrics, finAccounts, finBalances, finPoints, finItems, debtors, finMoves, vault, vaultFiles } };
+  return { format: BACKUP_FORMAT, version: __APP_VERSION__, exportedAt: nowIso(), data: { tasks, lists, groups, days, arbitrations, notes, settings, knowledge, reviews, files, goals, measures, resources, habits, trackLogs, journals, entries, vision, metrics, finAccounts, finBalances, finPoints, finItems, debtors, finMoves, questions, vault, vaultFiles } };
 }
 export type Backup = Awaited<ReturnType<typeof buildBackup>>;
 
@@ -117,7 +118,7 @@ export function parseBackup(text: string): Backup {
 
 /** Restauration contrôlée : remplace toutes les données (l'appelant a déjà fait confirmer et exporter l'état actuel). */
 export const restoreBackup = (b: Backup) => saving(async () => {
-  const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.settings, db.knowledge, db.reviews, db.files, db.goals, db.measures, db.resources, db.habits, db.trackLogs, db.journals, db.entries, db.vision, db.metrics, db.finAccounts, db.finBalances, db.finPoints, db.finItems, db.debtors, db.finMoves];
+  const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.settings, db.knowledge, db.reviews, db.files, db.goals, db.measures, db.resources, db.habits, db.trackLogs, db.journals, db.entries, db.vision, db.metrics, db.finAccounts, db.finBalances, db.finPoints, db.finItems, db.debtors, db.finMoves, db.questions];
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()));
     await db.lists.bulkPut(b.data.lists);
@@ -133,6 +134,8 @@ export const restoreBackup = (b: Backup) => saving(async () => {
     // Sauvegardes antérieures à la phase 3 : ces tables sont simplement absentes.
     await db.knowledge.bulkPut(b.data.knowledge ?? []);
     await db.reviews.bulkPut(b.data.reviews ?? []);
+    // Sauvegardes antérieures à la 3.14 : pas de grandes questions.
+    await db.questions.bulkPut(b.data.questions ?? []);
     await db.files.bulkPut((b.data.files ?? []).map(({ data, ...m }) => ({ ...m, blob: new Blob([b64ToBytes(data) as BlobPart], { type: m.type }) })));
     // Sauvegardes antérieures à la phase 4 : pas d'objectifs ni de mesures.
     await db.goals.bulkPut(b.data.goals ?? []);
@@ -247,7 +250,7 @@ export const resetDevice = (opts: { vault?: boolean; syncEnabled: boolean; setti
     const keep = Object.fromEntries(DEVICE_SETTINGS.filter((k) => k in cur).map((k) => [k, (cur as unknown as Record<string, unknown>)[k]]));
     await db.settings.put({ ...DEFAULT_SETTINGS, ...keep, id: 'main' } as Settings);
   }
-  const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.knowledge, db.reviews, db.files, db.goals, db.measures, db.resources, db.habits, db.trackLogs, db.journals, db.entries, db.vision, db.metrics, db.finAccounts, db.finBalances, db.finPoints, db.finItems, db.debtors, db.finMoves, db.syncShadow, db.syncMeta, db.syncConflicts, ...(opts.vault ? [db.vault, db.vaultFiles] : [])];
+  const tables = [db.tasks, db.lists, db.groups, db.days, db.arbitrations, db.notes, db.knowledge, db.reviews, db.files, db.goals, db.measures, db.resources, db.habits, db.trackLogs, db.journals, db.entries, db.vision, db.metrics, db.finAccounts, db.finBalances, db.finPoints, db.finItems, db.debtors, db.finMoves, db.questions, db.syncShadow, db.syncMeta, db.syncConflicts, ...(opts.vault ? [db.vault, db.vaultFiles] : [])];
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()));
     await db.lists.put({ id: SYSTEM_LIST_ID, title: 'Tâches', description: '', icon: '', color: '', groupId: null, order: 0, archived: false, system: true, createdAt: nowIso(), updatedAt: nowIso() });

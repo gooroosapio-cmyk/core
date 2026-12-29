@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { SyncConflict, SyncShadow } from '../sync/types';
-import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type Arbitration, type Attachment, type Goal, type GoalMeasure, type DayEntry, type Knowledge, type ReviewLog, type Resource, type Habit, type TrackLog, type Journal, type JournalEntry, type VisionNote, type Metric, type FinAccount, type FinBalance, type FinPoint, type FinItem, type Debtor, type FinMove, type ListGroup, type Note, type Settings, type Task, type TaskList, type VaultDoc, type VaultFile } from './types';
+import { DEFAULT_SETTINGS, SYSTEM_LIST_ID, type Arbitration, type Attachment, type BigQuestion, type Goal, type GoalMeasure, type DayEntry, type Knowledge, type ReviewLog, type Resource, type Habit, type TrackLog, type Journal, type JournalEntry, type VisionNote, type Metric, type FinAccount, type FinBalance, type FinPoint, type FinItem, type Debtor, type FinMove, type ListGroup, type Note, type Settings, type Task, type TaskList, type VaultDoc, type VaultFile } from './types';
 
 /**
  * Base locale V2 (IndexedDB). Nom distinct de la V1 (`byakugan_*`) : les données V1
@@ -16,6 +16,7 @@ export class BykDB extends Dexie {
   settings!: Table<Settings, string>;
   files!: Table<Attachment, string>;
   knowledge!: Table<Knowledge, string>;
+  questions!: Table<BigQuestion, string>;
   reviews!: Table<ReviewLog, string>;
   goals!: Table<Goal, string>;
   measures!: Table<GoalMeasure, string>;
@@ -97,6 +98,10 @@ export class BykDB extends Dexie {
     this.version(9).stores({
       vault: 'id, kind, expires, updatedAt',
       vaultFiles: 'id, docId',
+    });
+    // 3.14 : grandes questions (classeurs de fiches de savoir). Aucune donnée existante modifiée.
+    this.version(10).stores({
+      questions: 'id, order, updatedAt',
     });
     this.on('populate', (tx) => {
       const now = new Date().toISOString();

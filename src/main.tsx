@@ -21,9 +21,9 @@ holder.setAttribute('aria-hidden', 'true');
 holder.innerHTML = sprite;
 document.body.prepend(holder);
 
-const BG: Record<string, string> = { screen: '#FFFFFF', beige: '#F7F1E6', white: '#FFFFFF', ivory: '#F4EFE5', sage: '#E5EBE0', lavender: '#EDE7F4', graphite: '#222328', midnight: '#1D2939', forest: '#202D26' };
+const BG: Record<string, string> = { clair: '#F6F5FC', nuit: '#14131C', screen: '#FFFFFF', beige: '#F7F1E6', white: '#FFFFFF', ivory: '#F4EFE5', sage: '#E5EBE0', lavender: '#EDE7F4', graphite: '#222328', midnight: '#1D2939', forest: '#202D26' };
 
-const DARK = new Set(['graphite', 'midnight', 'forest']);
+const DARK = new Set(['nuit', 'graphite', 'midnight', 'forest']);
 
 /** Applique thème, couleurs secondaires, texture et taille de texte sur <html>. « Automatique » suit le mode clair/sombre du système. */
 function ThemeSync() {
@@ -34,7 +34,7 @@ function ThemeSync() {
       const theme = effectiveTheme(s, mq.matches);
       const root = document.documentElement;
       root.dataset.theme = theme;
-      root.dataset.texture = s.texture && theme !== 'screen' ? 'on' : 'off';
+      root.dataset.texture = s.texture && !['screen', 'clair', 'nuit'].includes(theme) ? 'on' : 'off';
       root.dataset.mode = DARK.has(theme) ? 'dark' : 'light';
       root.dataset.accent = s.accent ?? 'theme';
       root.dataset.tones = (s.tones ?? 'auto') === 'auto' ? (theme === 'screen' ? 'vivid' : 'soft') : s.tones!;

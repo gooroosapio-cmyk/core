@@ -13,6 +13,8 @@ import { greetName } from '../domain/greeting';
 
 export const THEMES: { key: ThemeKey; label: string; swatch: [string, string, string] }[] = [
   { key: 'auto', label: 'Automatique (Ivoire / Graphite)', swatch: ['#F4EFE5', '#222328', '#806797'] },
+  { key: 'clair', label: 'Lavande claire', swatch: ['#F6F5FC', '#1C1B2E', '#5B4BDB'] },
+  { key: 'nuit', label: 'Nuit lavande', swatch: ['#14131C', '#ECEAF7', '#A79BFF'] },
   { key: 'screen', label: 'Écran clair (blanc)', swatch: ['#FFFFFF', '#18181B', '#7C3AED'] },
   { key: 'beige', label: 'Papier beige', swatch: ['#F7F1E6', '#2F2A26', '#9C7B4E'] },
   { key: 'white', label: 'Papier blanc', swatch: ['#FFFFFF', '#26232B', '#7E66A8'] },
@@ -26,7 +28,7 @@ export const THEMES: { key: ThemeKey; label: string; swatch: [string, string, st
 
 export const ACCENTS: { key: AccentKey; label: string }[] = [
   { key: 'theme', label: 'Du thème' }, { key: 'violet', label: 'Violet' }, { key: 'bleu', label: 'Bleu' }, { key: 'turquoise', label: 'Turquoise' },
-  { key: 'vert', label: 'Vert' }, { key: 'orange', label: 'Orange' }, { key: 'rose', label: 'Rose' },
+  { key: 'vert', label: 'Vert' }, { key: 'orange', label: 'Orange' }, { key: 'rose', label: 'Rose' }, { key: 'ardoise', label: 'Ardoise' },
 ];
 const MODES: { key: ColorMode; label: string; hint: string; icon: 'sun' | 'moon' | 'system' }[] = [
   { key: 'light', label: 'Clair', hint: 'Papier lumineux', icon: 'sun' },

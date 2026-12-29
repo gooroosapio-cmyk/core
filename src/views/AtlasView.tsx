@@ -3,14 +3,15 @@ import { FilterBar } from '../ui/FilterBar';
 import { SearchToggle } from '../ui/SearchToggle';
 import { useNavigate } from 'react-router-dom';
 import { useTasks, useToday } from '../data/hooks';
-import { useKnowledge } from '../data/useAtlas';
-import type { AtlasDomain, Knowledge, Mastery } from '../data/types';
+import { useKnowledge, useQuestions } from '../data/useAtlas';
+import { createQuestion } from '../data/questions';
+import type { AtlasDomain, BigQuestion, Knowledge, Mastery } from '../data/types';
 import { categoriesFor, DOMAIN_ICON, DOMAIN_LABEL, DOMAINS, EMPTY_FILTER, filterKnowledge, type KnowledgeFilter, type KnowledgeSort } from '../domain/atlas';
 import { relDay } from '../domain/dates';
 import { dueState, isDue, MASTERY_LABEL, STEP_LABEL } from '../domain/review';
 import { KnowledgeDialog } from '../ui/KnowledgeDialog';
 import { tagTone } from '../ui/tagTone';
-import { EmptyState, Icon, MainAction } from '../ui/primitives';
+import { Dialog, EmptyState, Icon, MainAction } from '../ui/primitives';
 
 const SORTS: Record<KnowledgeSort, string> = { learned: "Date d'apprentissage", next: 'Prochaine révision', title: 'Titre', updated: 'Dernière modification' };
 
@@ -46,6 +47,52 @@ export function KnowledgeRow({ k, today, onOpen }: { k: Knowledge; today: string
 
 const MASTERY_ORDER: Mastery[] = ['new', 'learning', 'partial', 'forgotten', 'mastered'];
 
+/** 3.14 : une grande question en liste. Les points de couleur donnent les domaines couverts, d'un coup d'œil. */
+export function QuestionCard({ q, byId, today, onOpen }: { q: BigQuestion; byId: Map<string, Knowledge>; today: string; onOpen: () => void }) {
+  const ks = q.knowledgeIds.map((id) => byId.get(id)).filter((k): k is Knowledge => !!k && !k.archived);
+  const domains = [...new Set(ks.map((k) => k.domain))];
+  const due = ks.filter((k) => isDue(k.review, today)).length;
+  const mastered = ks.filter((k) => k.mastery === 'mastered').length;
+  return (
+    <li>
+      <button type="button" className="byk-qcard" onClick={onOpen}>
+        <span className="byk-qcard__icon" aria-hidden><Icon name="layers" size={20} /></span>
+        <span className="byk-qcard__body">
+          <span className="byk-qcard__title">{q.title}</span>
+          {q.context && <span className="byk-qcard__context">{q.context}</span>}
+          <span className="byk-qcard__meta">
+            <span>{ks.length} notion{ks.length > 1 ? 's' : ''}</span>
+            {domains.length > 0 && <span className="byk-qcard__domains">{domains.map((d) => <span key={d || 'none'} className={`byk-qdot byk-kdomain--${d || 'none'}`} title={DOMAIN_LABEL[d]} />)}<span className="byk-sr">{domains.map((d) => DOMAIN_LABEL[d]).join(', ')}</span></span>}
+            {ks.length > 0 && <span>{mastered}/{ks.length} maîtrisée{mastered > 1 ? 's' : ''}</span>}
+            {due > 0 && <span className="byk-rbadge is-today">{due} à réviser</span>}
+          </span>
+        </span>
+        <Icon name="chevron-right" size={20} />
+      </button>
+    </li>
+  );
+}
+
+export function QuestionDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (q: BigQuestion) => void }) {
+  const [title, setTitle] = useState('');
+  const [context, setContext] = useState('');
+  const go = async () => { if (!title.trim()) return; const q = await createQuestion(title, context); onClose(); onCreated(q); };
+  return (
+    <Dialog title="Nouvelle grande question" onClose={onClose} footer={<>
+      <button type="button" className="byk-btn" onClick={onClose}>Annuler</button>
+      <button type="button" className="byk-btn byk-btn--accent" disabled={!title.trim()} onClick={() => void go()}>Créer</button>
+    </>}>
+      <label className="byk-field"><span className="byk-field__label">Question</span>
+        <input className="byk-input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void go()} placeholder="Comment fonctionne le cerveau ?" /></label>
+      <label className="byk-field"><span className="byk-field__label">Pourquoi cette question (facultatif)</span>
+        <input className="byk-input" value={context} onChange={(e) => setContext(e.target.value)} /></label>
+      <p className="byk-hint">Tu ajouteras ensuite des fiches de n'importe quel domaine.</p>
+    </Dialog>
+  );
+}
+
+type AtlasTab = 'cards' | 'questions';
+
 export function AtlasView() {
   const items = useKnowledge();
   const tasks = useTasks();
@@ -54,6 +101,12 @@ export function AtlasView() {
   const [f, setF] = useState<KnowledgeFilter>(() => ({ ...EMPTY_FILTER, ...JSON.parse(sessionStorage.getItem('byk-atlas') ?? '{}') }));
   const [sort, setSort] = useState<KnowledgeSort>('learned');
   const [creating, setCreating] = useState(false);
+  const questions = useQuestions();
+  const [tab, setTab] = useState<AtlasTab>(() => (sessionStorage.getItem('byk-atlas-tab') === 'questions' ? 'questions' : 'cards'));
+  const chooseTab = (t: AtlasTab) => { setTab(t); sessionStorage.setItem('byk-atlas-tab', t); };
+  const [newQ, setNewQ] = useState(false);
+  const byId = useMemo(() => new Map(items.map((k) => [k.id, k])), [items]);
+  const liveQ = questions.filter((q) => !q.archived);
   const set = (p: Partial<KnowledgeFilter>) => setF((x) => { const n = { ...x, ...p }; sessionStorage.setItem('byk-atlas', JSON.stringify(n)); return n; });
   const shown = useMemo(() => filterKnowledge(items, f, sort, today), [items, f, sort, today]);
   const tags = [...new Set(items.flatMap((k) => k.tags))].sort();
@@ -75,6 +128,18 @@ export function AtlasView() {
         </div>
       </header>
       <div className="byk-page">
+        <div className="byk-segtabs" role="tablist" aria-label="Affichage des savoirs">
+          <button type="button" role="tab" aria-selected={tab === 'cards'} className={`byk-segtabs__btn${tab === 'cards' ? ' is-on' : ''}`} onClick={() => chooseTab('cards')}>Fiches <span className="byk-count">{count('all')}</span></button>
+          <button type="button" role="tab" aria-selected={tab === 'questions'} className={`byk-segtabs__btn${tab === 'questions' ? ' is-on' : ''}`} onClick={() => chooseTab('questions')}>Grandes questions <span className="byk-count">{liveQ.length}</span></button>
+        </div>
+        {tab === 'questions' ? (<>
+          {!liveQ.length && (
+            <EmptyState title="Aucune grande question">
+              Une grande question regroupe des fiches de plusieurs domaines, par exemple « Comment fonctionne le cerveau ? ».
+            </EmptyState>
+          )}
+          <ul className="byk-plain byk-qlist">{liveQ.map((q) => <QuestionCard key={q.id} q={q} byId={byId} today={today} onOpen={() => nav(`/savoirs/questions/${q.id}`)} />)}</ul>
+        </>) : (<>
         <div className="byk-toolrow">
           <FilterBar label="Filtres des savoirs" count={shown.length} onClearAll={() => set({ ...EMPTY_FILTER })} quick={[
             { label: 'À réviser', on: f.due === 'due', onSelect: () => set({ due: f.due === 'due' ? '' : 'due' }) },
@@ -102,8 +167,12 @@ export function AtlasView() {
           </EmptyState>
         )}
         <ul className="byk-plain">{shown.map((k) => <KnowledgeRow key={k.id} k={k} today={today} onOpen={() => nav(`/savoirs/${k.id}`)} />)}</ul>
+        </>)}
       </div>
-      <MainAction label="Nouvelle connaissance" onClick={() => setCreating(true)} />
+      {tab === 'questions'
+        ? <MainAction label="Nouvelle grande question" onClick={() => setNewQ(true)} />
+        : <MainAction label="Nouvelle connaissance" onClick={() => setCreating(true)} />}
+      {newQ && <QuestionDialog onClose={() => setNewQ(false)} onCreated={(q) => nav(`/savoirs/questions/${q.id}`)} />}
       {creating && <KnowledgeDialog heading="Nouvelle connaissance" initial={{ title: '', domain: f.domain === 'all' ? '' : f.domain, category: f.category }} onClose={() => setCreating(false)} onCreated={(k) => nav(`/savoirs/${k.id}`)} />}
     </div>
   );

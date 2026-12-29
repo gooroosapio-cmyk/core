@@ -5,7 +5,7 @@ import * as K from '../data/atlas';
 import * as A from '../data/actions';
 import { db } from '../data/db';
 import { useSettings, useToday } from '../data/hooks';
-import { useKnowledge } from '../data/useAtlas';
+import { useKnowledge, useQuestion } from '../data/useAtlas';
 import type { Knowledge, Rating } from '../data/types';
 import { dueState, RATING_LABEL, reviewQueue, STEP_LABEL, stepDate, type RatingOutcome } from '../domain/review';
 import { Markdown } from '../ui/Markdown';
@@ -26,8 +26,13 @@ export function ReviewView() {
   const overdue = by('overdue'), dueToday = by('today'), upcoming = by('upcoming'), done = by('done');
   const { queue, rest } = useMemo(() => reviewQueue(items, today, settings.reviewLimit), [items, today, settings.reviewLimit]);
 
-  const ids = session ?? (single ? [single] : null);
-  if (ids) return <ReviewSession ids={ids} onExit={() => { setSession(null); if (single) setParams({}); }} />;
+  // 3.14 : « Réviser cette question » ouvre une séance sur les fiches de la grande question, dans son ordre.
+  const qid = params.get('question');
+  const question = useQuestion(qid);
+  const qIds = question ? question.knowledgeIds.filter((id) => items.some((k) => k.id === id && !k.archived)) : null;
+  const ids = session ?? (single ? [single] : qIds?.length ? qIds : null);
+  if (qid && question === undefined && !session) return null;
+  if (ids) return <ReviewSession ids={ids} onExit={() => { setSession(null); if (single || qid) setParams({}); }} />;
 
   const section = (title: string, list: Knowledge[], cls = '') => list.length > 0 && (
     <section className="byk-section">

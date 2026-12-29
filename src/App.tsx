@@ -86,6 +86,32 @@ export function App() {
   // Avec une fiche ouverte : en écran moyen, la fiche remplace la colonne de navigation ;
   // en écran étroit, elle occupe tout l'écran (retour = fermer).
   const detailOpen = !!openId;
+  // Écran compact : la barre du haut et l'en-tête se replient quand on fait défiler vers le bas, reviennent en remontant.
+  const mainRef = useRef<HTMLElement>(null);
+  const [chromeHidden, setChromeHidden] = useState(false);
+  useEffect(() => setChromeHidden(false), [loc.pathname]);
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el || layout !== 'narrow') { setChromeHidden(false); return; }
+    const last = new WeakMap<EventTarget, number>();
+    let lockUntil = 0;
+    const on = (e: Event) => {
+      const t = e.target as HTMLElement;
+      if (!(t instanceof HTMLElement) || !t.classList.contains('byk-page')) return;
+      const y = t.scrollTop, prev = last.get(t) ?? y;
+      last.set(t, y);
+      if (Date.now() < lockUntil) return; // le repli change la hauteur : on ignore l'ajustement qui suit
+      const room = t.scrollHeight - t.clientHeight;
+      let next: boolean | null = null;
+      if (y < 24) next = false;
+      else if (y - prev > 6 && room > 160) next = true;
+      else if (prev - y > 12) next = false;
+      if (next === null) return;
+      setChromeHidden((h) => { if (h !== next) lockUntil = Date.now() + 320; return next!; });
+    };
+    el.addEventListener('scroll', on, { capture: true, passive: true });
+    return () => el.removeEventListener('scroll', on, { capture: true });
+  }, [layout, sync.ready, sync.user?.id]);
   const sidebarVisible = layout === 'wide' || (layout === 'medium' && !detailOpen);
 
   // 3.11 : application à compte. Sans session, seules l'accueil et la connexion sont accessibles ;
@@ -119,8 +145,8 @@ export function App() {
         </div>
       )}
 
-      <main id="byk-main" className="byk-main" aria-hidden={layout === 'narrow' && detailOpen ? true : undefined}>
-        <TopBar onMenu={sidebarVisible ? undefined : () => setDrawer(true)} />
+      <main id="byk-main" ref={mainRef} className={`byk-main ${chromeHidden ? 'is-chrome-hidden' : ''}`} aria-hidden={layout === 'narrow' && detailOpen ? true : undefined}>
+        <TopBar onMenu={sidebarVisible ? undefined : () => setDrawer(true)} compact={layout === 'narrow'} />
         {sync.configured && <Suspense fallback={null}><SyncNotice /></Suspense>}
         <Suspense fallback={<div className="byk-page byk-muted">Chargement…</div>}>
           <Routes>
@@ -197,13 +223,13 @@ function SaveIndicator() {
   return (
     <span className={`byk-save is-${shown}`} role="status" aria-live="polite">
       {shown === 'saving' && <>Enregistrement…</>}
-      {shown === 'saved' && <><Icon name="check" size={16} />Enregistré sur cet appareil</>}
+      {shown === 'saved' && <><Icon name="check" size={16} /><span className="byk-save__txt">Enregistré</span></>}
     </span>
   );
 }
 
 
-function TopBar({ onMenu }: { onMenu?: () => void }) {
+function TopBar({ onMenu, compact }: { onMenu?: () => void; compact?: boolean }) {
   const nav = useNavigate();
   const { unread } = useNotifications();
   const fs = useFullscreen();
@@ -219,7 +245,7 @@ function TopBar({ onMenu }: { onMenu?: () => void }) {
       <SaveIndicator />
       {!online && <span className="byk-offline" title="Hors ligne : tout reste enregistré sur l'appareil"><Icon name="offline" size={18} /><span className="byk-sr">Hors ligne</span></span>}
       <span className="byk-topbar__sp" />
-      {fs.supported && <IconButton icon={fs.on ? 'shrink' : 'expand'} label={fs.on ? 'Quitter le plein écran' : 'Plein écran'} onClick={fs.toggle} />}
+      {fs.supported && !compact && <IconButton icon={fs.on ? 'shrink' : 'expand'} label={fs.on ? 'Quitter le plein écran' : 'Plein écran'} onClick={fs.toggle} />}
       <IconButton icon="search" label="Rechercher" onClick={() => nav('/recherche')} />
       <button type="button" className="byk-iconbtn byk-bell" aria-label={`Notifications${unread.length ? ` (${unread.length} non lues)` : ''}`} title="Notifications" onClick={() => nav('/notifications')}>
         <Icon name="bell" size={22} />{unread.length > 0 && <span className="byk-dot">{unread.length > 9 ? '9+' : unread.length}</span>}
@@ -251,6 +277,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const days = useDays();
   const today = useToday();
   const nav = useNavigate();
+  const fs = useFullscreen();
   const [dialog, setDialog] = useState<ListDialog>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [grouped, setGroupedState] = useState(readGrouped);
@@ -427,6 +454,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
         <li><NavLink to="/corbeille" className="byk-footlink" title="Corbeille"><Icon name="trash" size={18} /><span>Corbeille</span></NavLink></li>
         <li><NavLink to="/parametres" className="byk-footlink" title="Paramètres"><Icon name="settings" size={18} /><span>Paramètres</span></NavLink></li>
         <li><NavLink to="/parametres#a-propos" className="byk-footlink" title="À propos, version et crédits"><Icon name="info" size={18} /><span>À propos</span></NavLink></li>
+        {onClose && fs.supported && <li><button type="button" className="byk-footlink" onClick={() => { fs.toggle(); onClose(); }}><Icon name={fs.on ? 'shrink' : 'expand'} size={18} /><span>{fs.on ? 'Réduire' : 'Plein écran'}</span></button></li>}
       </ul>
       <ListDialogs dialog={dialog} setDialog={setDialog} onCreated={(l) => nav(viewPath.list(l.id))} />
     </nav>

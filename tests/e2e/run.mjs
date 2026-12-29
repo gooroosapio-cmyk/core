@@ -69,11 +69,18 @@ try {
   await page.getByRole('heading', { name: 'Ma journée' }).waitFor();
   check('Ma journée s’ouvre avec le compte connecté', true);
   check('Salutation avec le prénom du compte', /, Awa !$/.test((await page.locator('.byk-dayhero__hello').textContent()).trim()));
+  // 3.12 : en écran compact, l'ajout rapide s'ouvre par le bouton rond « + » (feuille d'ajout)
+  const fab = page.locator('.byk-fab');
+  check('Écran compact : bouton « + » de 56 px', (await fab.count()) === 1 && (await fab.boundingBox()).width === 56);
+  await fab.click();
   const add = page.getByRole('textbox', { name: 'Ajouter une tâche à Ma journée' });
   for (const t of ['Préparer le budget du mois #finance', 'Lire 20 pages', 'Appeler le fournisseur', 'Réviser le chapitre 3']) { await add.fill(t); await add.press('Enter'); }
   await page.getByRole('button', { name: /Ouvrir « Lire 20 pages »/ }).waitFor();
   check('Ajout rapide (Entrée, focus conservé)', await add.evaluate((el) => el === document.activeElement));
   check('Tags extraits du titre', await page.getByText('#finance').isVisible());
+  await page.keyboard.press('Escape');
+  check('Feuille d’ajout refermée (Échap)', (await page.locator('.byk-qsheet').count()) === 0);
+  check('Carte d’accueil dans la page (défile avec les tâches)', (await page.locator('.byk-page .byk-dayhero').count()) === 1);
   await page.getByRole('button', { name: /Marquer .*importante|Ajouter l'importance|importante/ }).first().click().catch(() => undefined);
 
   // fiche : étape, échéance
@@ -112,15 +119,19 @@ try {
   await page.getByPlaceholder(/Ex\./).fill('Formation');
   await page.getByRole('button', { name: 'Créer la liste' }).click();
   await page.getByRole('heading', { name: /Formation/ }).waitFor();
+  if (await page.locator('.byk-fab').count()) await page.locator('.byk-fab').click();
   const qa = page.getByRole('textbox', { name: 'Ajouter une tâche' });
   await qa.fill('Module 1 : bases'); await qa.press('Enter');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Ouvrir « Module 1 : bases »' }).waitFor({ timeout: 5000 }).then(() => check('Liste personnalisée + ajout', true), () => check('Liste personnalisée + ajout', false));
 
   // menu contextuel de l'app (clic droit / appui long) à la place de celui du navigateur
   await page.getByRole('button', { name: 'Ouvrir « Module 1 : bases »' }).click({ button: 'right' });
   check('Clic droit sur une tâche → menu de la tâche', await page.getByRole('menu', { name: 'Actions pour « Module 1 : bases »' }).waitFor({ timeout: 3000 }).then(() => true, () => false));
   await page.keyboard.press('Escape');
+  if (await page.locator('.byk-fab').count()) await page.locator('.byk-fab').click();
   check('Champ de saisie : menu natif conservé', await qa.evaluate((el) => !el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) === false));
+  await page.keyboard.press('Escape');
   await page.getByRole('heading', { name: /Formation/ }).click({ button: 'right' });
   check('Clic droit sur l’en-tête → options de la liste', await page.getByRole('menuitem', { name: 'Supprimer la liste…' }).waitFor({ timeout: 3000 }).then(() => true, () => false));
   await page.keyboard.press('Escape');
@@ -668,6 +679,7 @@ try {
   await page.waitForTimeout(400);
   await page.getByRole('button', { name: /^Mes listes/ }).click();
   await page.waitForFunction(() => document.querySelector('.byk-sidebar__lists')?.hidden === true);
+  await page.waitForTimeout(400); // l'état replié s'écrit dans les réglages (asynchrone) avant le rechargement
   await page.reload();
   await page.locator('.byk-tools.is-folded').waitFor();
   check('Navigation : Mémoire et Mes listes réductibles, état conservé, raccourcis toujours cliquables', (await page.locator('.byk-tools.is-folded .byk-tool').count()) === 6 && (await page.locator('.byk-sidebar__lists').isHidden()));
@@ -1197,14 +1209,16 @@ try {
     await p2.goto(`${BASE}/`);
     await p2.locator('.byk-dayhero').waitFor();
     check('Pro : pas d’ouverture avant 2 minutes', (await p2.getByRole('dialog').count()) === 0);
+    if (await p2.locator('.byk-fab').count()) await p2.locator('.byk-fab').click();
     const p2in = p2.locator('.byk-main input:visible, .byk-main textarea:visible').first();
     await p2in.click();
     await p2.keyboard.type('a');
     await p2.clock.fastForward(121000);
     await p2.waitForTimeout(300);
-    check('Pro : mis en attente pendant une saisie', (await p2.getByRole('dialog').count()) === 0);
+    check('Pro : mis en attente pendant une saisie', (await p2.getByRole('dialog', { name: 'Découvre B.I.KUGAN Pro' }).count()) === 0);
     await p2in.fill('');
     await p2.evaluate(() => document.activeElement?.blur());
+    await p2.keyboard.press('Escape');
     await p2.clock.fastForward(40000);
     await p2.getByRole('dialog', { name: 'Découvre B.I.KUGAN Pro' }).waitFor({ timeout: 5000 });
     check('Pro : ouverture automatique après 2 minutes, une fois la saisie terminée', true);

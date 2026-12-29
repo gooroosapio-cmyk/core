@@ -5,7 +5,7 @@ import { blankHabit, clearDay, createHabit, deleteHabit, markDay, setTrackKind, 
 import { SYSTEM_LIST_ID, type Habit, type HabitSchedule } from '../data/types';
 import { longDay, relDay } from '../domain/dates';
 import { dayState, dayValue, globalStreak, logMap, scheduleText, seriesHealth, streak, weekRuns, type DayRun, successRate, trackItems, weekGrid, WEEKDAY_SHORT, type DayState, type TrackItem } from '../domain/tracker';
-import { Dialog, EmptyState, Icon, Menu, toast } from '../ui/primitives';
+import { Dialog, EmptyState, Icon, Menu, toast, MainAction } from '../ui/primitives';
 import { viewPath } from '../ui/nav';
 import { BucketChart, bucketCount, ChartCard } from '../ui/ChartCard';
 import { doneByWeek } from '../domain/evolutions';
@@ -93,7 +93,7 @@ export function TrackerView() {
           </ChartCard>
         </div>
       </div>
-      <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => setEditing('new')}><Icon name="plus" size={20} />Nouvelle habitude</button></div>
+      <MainAction label="Nouvelle habitude" onClick={() => setEditing('new')} />
       {editing && <HabitDialog habit={editing === 'new' ? null : editing} today={today} onClose={() => setEditing(null)} />}
       {measure && <MeasureDialog item={measure.item} date={measure.date} today={today} initial={dayValue(measure.item, measure.date, logs) ?? 50} onClose={() => setMeasure(null)} />}
     </div>
@@ -109,7 +109,7 @@ function StreakHero({ items, today, logs }: { items: TrackItem[]; today: string;
       <div className="byk-streak__flame" aria-hidden><Icon name="flame" size={34} /><b>{g.current}</b></div>
       <div className="byk-streak__body">
         <h2 id="trk-streak" className="byk-streak__title">{g.current ? `${g.current} jour${g.current > 1 ? 's' : ''} de série` : 'Lance ta série'}</h2>
-        <p className="byk-streak__sub">{g.keptToday ? "Journée tenue : la flamme est entretenue." : "Pointe toutes les actions du jour pour entretenir la flamme."} · Record : {g.best} j{g.freezes ? ` · ${g.freezes} jour${g.freezes > 1 ? 's' : ''} libre${g.freezes > 1 ? 's' : ''} sans perte` : ''}</p>
+        <p className="byk-streak__sub">{g.keptToday ? "Journée tenue : la flamme est entretenue." : "Pointe tout aujourd’hui pour garder la flamme."} · Record : {g.best} j{g.freezes ? ` · ${g.freezes} jour${g.freezes > 1 ? 's' : ''} libre${g.freezes > 1 ? 's' : ''} sans perte` : ''}</p>
         <ol className="byk-streak__week" aria-label="Sept derniers jours">
           {week.map((w) => (
             <li key={w.date} className={`is-${w.run}`} title={`${relDay(w.date, today)} : ${RUN_LABEL[w.run]}`}>
@@ -139,11 +139,7 @@ function TrackCard({ item, today, logs, weeks, onCell, onToday, onMeasure, menu 
     <li className={`byk-trk__card byk-tone--${item.tone}`}>
       <div className="byk-trk__head">
         <span className="byk-trk__badge" aria-hidden>{item.icon || <Icon name={item.source === 'series' ? 'repeat' : 'tracker'} size={20} />}</span>
-        <span className="byk-trk__title">
-          <strong>{item.title}</strong>
-          <small><Icon name="flame" size={13} /> Série : {st} · {rate === null ? 'pas encore de recul' : `${Math.round(rate)} % sur 30 jours`} · {item.scheduleText}{item.kind === 'measure' ? ' · en %' : ''}</small>
-          <span className={`byk-trk__health is-${health.status}`}>{health.status === 'new' ? 'Nouvelle série' : `${health.done}/${health.planned} sur 4 semaines`}{health.status === 'late' ? ` · ${health.late} en retard` : health.status === 'ok' ? ' · à jour' : ''}</span>
-        </span>
+        <strong className="byk-trk__title">{item.title}</strong>
         {due ? <>
           {item.kind === 'measure' && !on && <button type="button" className="byk-trk__pct" onClick={onMeasure} aria-label={`Mesurer « ${item.title} »`}>%</button>}
           <button type="button" className={`byk-trk__check ${on ? 'is-on' : ''}`} aria-pressed={on} aria-label={on ? `Annuler le pointage de « ${item.title} »` : `Marquer « ${item.title} » comme fait`} onClick={onToday}>
@@ -152,6 +148,11 @@ function TrackCard({ item, today, logs, weeks, onCell, onToday, onMeasure, menu 
         </> : <span className="byk-trk__free" title="Rien de programmé aujourd'hui">libre</span>}
         <Menu label={`Options de « ${item.title} »`} items={menu} />
       </div>
+      {/* Deuxième étage : infos sur une ligne, sous le titre (le titre garde toute la largeur). */}
+      <p className="byk-trk__sub">
+        <span><Icon name="flame" size={13} /> Série {st} · {rate === null ? 'nouvelle' : `${Math.round(rate)} % (30 j)`} · {item.scheduleText}{item.kind === 'measure' ? ' · en %' : ''}</span>
+        <span className={`byk-trk__health is-${health.status}`}>{health.status === 'new' ? 'Nouvelle série' : `${health.done}/${health.planned} (4 sem.)`}{health.status === 'late' ? ` · ${health.late} en retard` : health.status === 'ok' ? ' · à jour' : ''}</span>
+      </p>
       <div className="byk-trk__gridwrap">
         <div className="byk-trk__days" aria-hidden>{[1, 2, 3, 4, 5, 6, 0].map((d, i) => <span key={i} style={{ gridRow: i + 2 }}>{i % 2 === 0 ? WEEKDAY_SHORT[d] : ''}</span>)}</div>
         <div className="byk-trk__grid" style={{ gridTemplateColumns: `repeat(${weeks}, 1fr)` }} role="group" aria-label={`Historique de « ${item.title} »`}>

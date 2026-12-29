@@ -2275,3 +2275,161 @@ button, a, [role="button"], [role="tab"], .byk-nav__row, .byk-task, .byk-tile, s
 .byk-mfa__qr { background: #fff; padding: 8px; border-radius: 12px; border: 1px solid var(--line); justify-self: start; }
 .byk-mfa__secret { word-break: break-all; font-size: .85rem; }
 .byk-danger { color: var(--danger, #b3261e); }
+
+/* ======================================================================
+   3.12 : écran fermé du Fold (compact < 600 px). Hauteur rendue au contenu,
+   échelle de texte Material 3 (titre 22, corps 16, secondaire 14, étiquettes 12),
+   manuscrit réservé au logo et au « Bonjour », lignes en deux étages sous 400 px,
+   bouton rond « + » de 56 px. Grille de 4 px, cibles tactiles de 48 px.
+   ====================================================================== */
+
+/* --- Partout : pas de capitales sur plusieurs mots, titres de section en 14 px moyen --- */
+.byk-section__title, .byk-group__toggle, .byk-dash__label, .byk-extras__title, .byk-kfield__label, .byk-resrep__head,
+.byk-gvalues__label, .byk-reader__label, .byk-reader__notes h3, .byk-mtable th, .byk-resrep__lbl small, .byk-doc__sec h3 { text-transform: none; letter-spacing: 0; }
+.byk-section__title { font-size: 14px; font-weight: 500; line-height: 20px; }
+
+/* --- Bouton principal désactivé : gris lisible, plus de saumon pâle sous un texte blanc --- */
+.byk-btn--accent:disabled { opacity: 1; background: color-mix(in srgb, var(--ink) 9%, transparent); border-color: transparent; color: var(--muted); }
+
+/* --- Plein écran déplacé dans le menu (écran compact) --- */
+.byk-sidebar__foot { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+button.byk-footlink { border: 0; background: none; width: 100%; font: inherit; font-size: 11px; color: var(--muted); }
+
+/* --- Aide repliée derrière « i » --- */
+.byk-infotip { display: inline-flex; align-items: center; flex: none; }
+.byk-infotip__btn { width: 40px; height: 40px; color: var(--muted); }
+.byk-infotip__text { position: absolute; left: 12px; right: 12px; top: calc(100% - 4px); z-index: 5; padding: 10px 12px; background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--r); box-shadow: var(--shadow); font-size: 14px; line-height: 20px; color: var(--muted); animation: byk-fade .15s; }
+
+/* --- Bouton rond « + » et feuille d'ajout rapide --- */
+.byk-view { position: relative; }
+.byk-fab {
+  position: absolute; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 6;
+  width: 56px; height: 56px; border: 0; border-radius: 16px; display: grid; place-items: center;
+  background: var(--accent-ink); color: var(--bg);
+  box-shadow: 0 2px 6px rgb(0 0 0 / .16), 0 10px 22px -8px rgb(0 0 0 / .3); transition: transform .15s var(--ease);
+}
+.byk-fab:active { transform: scale(.95); }
+.byk-view:has(> .byk-fab) > .byk-page { padding-bottom: 88px; }
+.byk-qsheet { position: fixed; inset: 0; z-index: 45; display: flex; align-items: flex-end; background: rgb(20 16 24 / .32); animation: byk-fade .15s; }
+.byk-qsheet__panel { width: 100%; padding: 4px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--paper); border-radius: 16px 16px 0 0; box-shadow: var(--shadow); animation: byk-rise .2s var(--ease); }
+.byk-qsheet__head { display: flex; align-items: center; justify-content: space-between; padding-left: 4px; font-size: 14px; font-weight: 500; color: var(--muted); }
+
+/* --- Carte d'habitude : titre sur toute la largeur, infos dessous sur une ligne --- */
+.byk-trk__title { flex: 1; min-width: 0; font-size: 16px; line-height: 24px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.byk-trk__sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: -4px 0 8px; font-size: 14px; line-height: 20px; color: var(--muted); }
+.byk-trk__sub > span:first-child { min-width: 0; }
+.byk-trk__sub svg { vertical-align: -2px; color: var(--tone); }
+.byk-trk__sub .byk-trk__health { margin: 0; font-size: 12px; line-height: 16px; white-space: nowrap; }
+
+/* --- Pastilles : une seule ligne, coupées par « … » --- */
+.byk-task__meta .byk-meta-ico, .byk-task__meta > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.byk-task__meta { min-width: 0; }
+
+@media (max-width: 599px) {
+  /* Dialogues : titre d'écran en police de lecture */
+  .byk-dialog__title { font-family: var(--font); font-size: 22px; line-height: 28px; font-weight: 500; }
+  .byk-empty__title { font-family: var(--font); font-size: 16px; line-height: 24px; font-weight: 500; }
+}
+
+.byk-app--narrow {
+  /* Barre du haut : 56 px, se replie au défilement vers le bas */
+  .byk-topbar { min-height: 56px; padding: 0 4px; padding-top: env(safe-area-inset-top); transition: margin-top .2s var(--ease), opacity .2s; }
+  .byk-main.is-chrome-hidden .byk-topbar { margin-top: calc(-56px - env(safe-area-inset-top)); opacity: 0; pointer-events: none; }
+  .byk-save__txt { display: none; }
+  .byk-save { padding: 0 4px; }
+  .byk-main::after { display: none; } /* coin corné : ne mord plus sur les boutons */
+
+  /* En-tête d'écran : titre 22/28 en police de lecture, date juste dessous, marges de 16 px */
+  .byk-viewhead { padding: 0 16px 8px; }
+  .byk-viewhead::after { display: none; }
+  .byk-viewhead__title, .byk-viewhead__title.byk-hand { font-family: var(--font); font-size: 22px; line-height: 28px; font-weight: 500; letter-spacing: 0; margin: 6px 0 0;
+    overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; }
+  .byk-viewhead__title .byk-highlight { background: none; padding: 0; }
+  .byk-viewhead__date, .byk-viewhead__desc, .byk-viewhead__sort, .byk-viewhead__count, .byk-viewhead__goal { font-size: 14px; line-height: 20px; margin-top: 0; }
+  .byk-viewhead__desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .byk-viewhead__row { align-items: center; }
+  .byk-viewhead__row > :first-child { flex: 1 1 140px; }
+  .byk-viewhead__tools .byk-btn { min-height: 40px; padding: 0 8px; }
+  .byk-ribbon { display: none; }
+  .byk-viewhead--myday .byk-viewhead__tools { margin-right: 0; }
+  /* En défilant, l'en-tête ne garde que la ligne du titre */
+  .byk-main.is-chrome-hidden .byk-viewhead > :not(.byk-viewhead__row):not(.byk-modes),
+  .byk-main.is-chrome-hidden .byk-viewhead__row p { display: none; }
+
+  /* Onglets Liste / Planning : boutons segmentés de 40 px */
+  .byk-modes { display: inline-flex; margin: 8px 0 0; padding: 0; border: 1px solid var(--line-strong); border-radius: 20px; overflow: hidden; gap: 0; }
+  .byk-modes .byk-tabbtn { min-height: 40px; padding: 0 16px; border: 0; border-radius: 0; background: transparent; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+  .byk-modes .byk-tabbtn + .byk-tabbtn { border-left: 1px solid var(--line-strong); }
+  .byk-modes .byk-tabbtn.is-on { background: var(--accent-soft); color: var(--accent-ink); }
+
+  .byk-page { padding: 0 16px 24px; }
+  .byk-hint { font-size: 14px; line-height: 20px; }
+
+  /* Carte d'accueil : une ligne de 64 à 72 px, qui défile avec la page */
+  .byk-dayhero { margin: 8px 0 12px; min-height: 0; border-radius: 16px; animation: none; }
+  .byk-dayhero__body { gap: 12px; padding: 8px 12px; min-height: 64px; }
+  .byk-dayhero__ring { width: 48px; height: 48px; }
+  .byk-dayhero__ring svg { width: 48px; height: 48px; }
+  .byk-dayhero__ring strong { font-size: 14px; }
+  .byk-dayhero__ring small { font-size: 10px; }
+  .byk-dayhero__hello { font-size: 22px; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .byk-dayhero__text { flex: 1; }
+  .byk-dayhero__line { margin: 0; font-size: 14px; line-height: 20px; -webkit-line-clamp: 1; }
+  .byk-dayhero__stats { display: none; } /* « 1 à faire · 0 terminée » : déjà dans l'anneau, ce ne sont pas des boutons */
+
+  /* Lignes de tâches : cercle de 48 px, titre 16 px sur 2 lignes au plus, infos 14 px en dessous */
+  .byk-tasks { gap: 8px; }
+  .byk-tasks > .byk-task { padding: 0 0 0 4px; border-radius: 12px; min-height: 56px; }
+  .byk-check { margin-left: 0; }
+  .byk-task__main { padding: 8px 0; }
+  .byk-task__title { font-size: 16px; line-height: 24px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; }
+  .byk-task__meta { font-size: 14px; line-height: 20px; flex-wrap: nowrap; overflow: hidden; gap: 8px; }
+  .byk-task__meta .byk-meta-ico { padding: 0 6px; font-size: 12px; line-height: 20px; flex: none; }
+  .byk-task__meta > span:not(.byk-meta-ico) { flex: 0 1 auto; min-width: 0; }
+  .byk-star { width: 44px; }
+  .byk-task .byk-iconbtn { width: 36px; }
+
+  /* Habitudes : carte serrée, bouton « + » à la place de la grande barre */
+  .byk-trk__card { padding: 12px 8px 8px 12px; }
+  .byk-trk__head { gap: 8px; margin-bottom: 4px; }
+  .byk-trk__badge { width: 32px; height: 32px; font-size: 16px; }
+  .byk-trk__sub { margin: 0 0 8px; }
+  .byk-streak { grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; padding: 12px; margin: 8px 0 12px; }
+  .byk-streak__flame { width: 52px; height: 52px; }
+  .byk-streak__flame svg { width: 26px; height: 26px; }
+  .byk-streak__flame b { min-width: 24px; height: 24px; font-size: 12px; bottom: -4px; right: -4px; }
+  .byk-trk__pct { display: none; } /* le % se saisit depuis le menu « ··· » de la carte */
+  .byk-streak__title { font-size: 16px; line-height: 24px; }
+  .byk-streak__sub { font-size: 14px; line-height: 20px; }
+  .byk-streak__week { gap: 2px; }
+  .byk-streak__week i { width: 22px; height: 22px; font-size: 12px; }
+
+  /* Journal : couverture retirée de l'en-tête, bouton Lire en icône */
+  .byk-jhead .byk-viewhead__row > .byk-jcover { display: none; }
+  .byk-jmode { font-size: 0; gap: 0; width: 48px; padding: 0; }
+  .byk-section__title.byk-hand { font-family: var(--font); font-size: 14px; font-weight: 500; }
+
+  /* Fiches (ressource, connaissance) : titres en police de lecture, méta sur une ligne */
+  .byk-set__title, .byk-dcard__title, .byk-md h3, .byk-plan__untimed h3 { font-family: var(--font); font-size: 18px; line-height: 24px; font-weight: 500; }
+  .byk-field { margin: 8px 0; }
+  .byk-input { min-height: 48px; }
+  .byk-hint--warn { padding: 8px 12px; font-size: 14px; line-height: 20px; }
+}
+
+/* Sous 400 px : les infos passent sous le titre (titre sur toute la largeur) */
+@media (max-width: 399px) {
+  .byk-app--narrow .byk-task__meta { flex-wrap: wrap; row-gap: 2px; }
+  .byk-app--narrow .byk-viewhead__tools .byk-suggest .byk-badge { margin-left: -4px; }
+}
+/* Une ligne de tâche ne s'élargit jamais au-delà de la colonne (pastilles sur une ligne, coupées par « … ») */
+.byk-tasks { grid-template-columns: minmax(0, 1fr); }
+.byk-tasks > .byk-task { min-width: 0; }
+/* Fiches ressource et savoir (compact) : titre 22 px en police de lecture sur 2 lignes au plus, méta sur une ligne */
+@media (max-width: 599px) {
+  .byk-ktitle, .byk-ktitle.byk-hand { font-family: var(--font); font-size: 22px !important; line-height: 28px; font-weight: 500; }
+  .byk-rhead .byk-viewhead__date { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .byk-rhead .byk-viewhead__row { gap: 4px; }
+}
+/* Jour choisi du planning : fond assombri pour un texte blanc à plus de 4,5:1 */
+.byk-plan__day.is-on { background: color-mix(in srgb, var(--pl) 68%, #000); }
+.byk-plan__day.is-on small { color: #fff; }

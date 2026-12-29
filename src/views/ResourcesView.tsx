@@ -6,7 +6,7 @@ import { useResources } from '../data/useResources';
 import type { Resource, ResourceKind } from '../data/types';
 import { daysBetween, relDay } from '../domain/dates';
 import { costSummary, fmtMoney, fmtPrice, KIND_LABEL, MAIN_CURRENCY, KIND_PLURAL, latestEvaluation, searchResources, STATUS_LABEL, SUB_STATUS_LABEL, upcomingRenewals, upcomingText } from '../domain/resources';
-import { EmptyState, Icon, type IconName } from '../ui/primitives';
+import { EmptyState, Icon, type IconName, MainAction } from '../ui/primitives';
 import { useDebtors, useFinAccounts, useFinBalances, useFinItems } from '../data/finance';
 import { pointDates, wealthAt } from '../domain/finance';
 import { ResourceDialog } from '../ui/ResourceDialog';
@@ -80,7 +80,7 @@ export function MaterialResourcesView() {
           {shown.map((r) => <ResourceCard key={r.id} r={r} today={today} soonText={soon.get(r.id) ? upcomingText(soon.get(r.id)!) : null} onOpen={() => nav(`/ressources/${r.id}`)} />)}
         </ul>
       </div>
-      <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => setDialog('new')}><Icon name="plus" size={20} />Nouvelle ressource</button></div>
+      <MainAction label="Nouvelle ressource" onClick={() => setDialog('new')} />
       {dialog === 'new' && <ResourceDialog initialKind={tab === 'account' || tab === 'subscription' || tab === 'tool' ? tab : 'tool'} onClose={() => setDialog(null)} onSaved={(r) => nav(`/ressources/${r.id}`)} />}
       {dialog === 'rates' && <RatesDialog currencies={[...new Set(resources.filter((r) => r.sub).map((r) => r.sub!.currency))]} onClose={() => setDialog(null)} />}
       {dialog === 'cats' && <CategoriesDialog resources={resources} onClose={() => setDialog(null)} />}

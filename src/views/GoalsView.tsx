@@ -10,7 +10,7 @@ import { normalize } from '../domain/views';
 import { GoalCover } from '../ui/GoalImages';
 import { ActionBar, ResultBar } from '../ui/GoalProgress';
 import { GoalWizard } from '../ui/GoalWizard';
-import { EmptyState, Icon } from '../ui/primitives';
+import { EmptyState, Icon, MainAction } from '../ui/primitives';
 import { VisionStrip } from '../ui/VisionStrip';
 
 type Tab = 'ongoing' | 'draft' | 'achieved' | 'abandoned' | 'archived';
@@ -76,7 +76,7 @@ export function GoalsView() {
             result={resultProgress(g, measures.filter((m) => m.goalId === g.id))} actions={actionProgress(g, lists, tasks, today)} lists={lists.filter((l) => l.goalId === g.id).length} />)}
         </ul>
       </div>
-      <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => setCreating(true)}><Icon name="plus" size={20} />Nouvel objectif</button></div>
+      <MainAction label="Nouvel objectif" onClick={() => setCreating(true)} />
       {creating && <GoalWizard today={today} onClose={() => setCreating(false)} onSaved={(g) => nav(`/objectifs/${g.id}`)} />}
     </div>
   );

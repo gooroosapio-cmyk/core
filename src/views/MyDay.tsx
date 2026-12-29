@@ -8,7 +8,7 @@ import { SYSTEM_LIST_ID, type Task } from '../data/types';
 import { addDays, longDay, relDay, timeOf } from '../domain/dates';
 import { arbitrationCandidates, arbitrationDue, isLive, myDayEntries, myDayTasks, suggestions, SUGGESTION_LABEL } from '../domain/views';
 import { Dialog, EmptyState, Icon, Menu, toast } from '../ui/primitives';
-import { QuickAdd } from '../ui/QuickAdd';
+import { QuickAddDock } from '../ui/QuickAdd';
 import { TaskRow } from '../ui/TaskRow';
 import { useOpenTask, viewPath } from '../ui/nav';
 import { useGoals } from '../data/useGoals';
@@ -67,6 +67,8 @@ export function MyDay() {
     }} />
   );
 
+  // La carte d'accueil défile avec la page (elle ne reste plus collée au-dessus des tâches).
+  const hero = <DayHero hour={Number(timeOf(now, settings.timeZone).slice(0, 2))} open={openTasks.length} done={doneTasks.length} reported={reportedTasks.length} next={openTasks[0]?.title} onSuggest={() => setDialog('suggest')} />;
   return (
     <div className="byk-view byk-view--myday">
       <header className="byk-viewhead byk-viewhead--myday">
@@ -92,12 +94,11 @@ export function MyDay() {
         </div>
       </header>
 
-      <DayHero hour={Number(timeOf(now, settings.timeZone).slice(0, 2))} open={openTasks.length} done={doneTasks.length} reported={reportedTasks.length} next={openTasks[0]?.title} onSuggest={() => setDialog('suggest')} />
-
       {mode === 'planner' ? (
-        <div className="byk-page"><Planner tasks={tasks} days={days} today={today} nowMin={(() => { const [h, m] = timeOf(now, settings.timeZone).split(':').map(Number); return h * 60 + m; })()} onOpen={(id) => open(id)} /></div>
+        <div className="byk-page">{hero}<Planner tasks={tasks} days={days} today={today} nowMin={(() => { const [h, m] = timeOf(now, settings.timeZone).split(':').map(Number); return h * 60 + m; })()} onOpen={(id) => open(id)} /></div>
       ) : (
       <div className="byk-page">
+        {hero}
         {due && (
           <div className="byk-banner" role="status">
             <Icon name="decision" size={22} />
@@ -147,7 +148,7 @@ export function MyDay() {
       </div>
       )}
 
-      <div className="byk-dock"><QuickAdd opts={{ myDay: today }} placeholder="Ajouter une tâche à Ma journée" /></div>
+      <QuickAddDock opts={{ myDay: today }} placeholder="Ajouter une tâche à Ma journée" />
 
       {dialog === 'suggest' && <SuggestionsDialog groups={sugg} today={today} listName={listName} onClose={() => setDialog(null)} />}
       {dialog && typeof dialog === 'object' && <ArbitrationDialog date={dialog.arbitrate} today={today} tasks={tasks} onClose={() => setDialog(null)} />}
@@ -212,7 +213,7 @@ function SuggestionsDialog({ groups, today, listName, onClose }: { groups: Retur
           ))}</ul>
         </section>
       ))}
-      <p className="byk-hint">Règles fixes, sans IA : non terminées hier, échéances, retards, importantes, récurrentes, créées récemment. Rien n'est ajouté sans ton choix.</p>
+      <p className="byk-hint">Choisies par règles fixes, rien n’est ajouté sans toi.</p>
     </Dialog>
   );
 }

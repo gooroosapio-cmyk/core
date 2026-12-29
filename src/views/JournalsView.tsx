@@ -7,7 +7,7 @@ import type { Journal, JournalEntry, JournalModel } from '../data/types';
 import { longDay, relDay } from '../domain/dates';
 import { checkProgress, entryExcerpt, MODEL, MODELS, searchEntries } from '../domain/journals';
 import { JournalCover } from '../ui/JournalCover';
-import { Dialog, EmptyState, Icon, IconButton, Menu, StarFilled, toast } from '../ui/primitives';
+import { Dialog, EmptyState, Icon, IconButton, Menu, StarFilled, toast, MainAction } from '../ui/primitives';
 import { JournalPage } from './JournalPage';
 import { JournalBook } from '../ui/JournalBook';
 import { FilterBar } from '../ui/FilterBar';
@@ -94,7 +94,7 @@ function Shelf() {
           </>
         )}
       </div>
-      <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => setCreating(true)}><Icon name="plus" size={20} />Nouveau journal</button></div>
+      <MainAction label="Nouveau journal" onClick={() => setCreating(true)} />
       {creating && <NewJournalDialog onClose={() => setCreating(false)} onCreated={(j) => nav(`/journaux/${j.id}`)} />}
     </div>
   );
@@ -180,7 +180,7 @@ function JournalDetail({ id }: { id: string }) {
         </div>
       </header>
       <div className="byk-page">
-        {!pages.length && <EmptyState title="Première page">{MODEL[j.model].hint}. Chaque nouvelle page part de ces blocs ; tu peux en ajouter, en retirer et y coller des autocollants.</EmptyState>}
+        {!pages.length && <EmptyState title="Première page">{MODEL[j.model].hint}.</EmptyState>}
         {[...months].map(([m, ps]) => (
           <section key={m} className="byk-section">
             <h2 className="byk-hand byk-section__title">{new Date(m + '-15T12:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h2>
@@ -188,7 +188,7 @@ function JournalDetail({ id }: { id: string }) {
           </section>
         ))}
       </div>
-      <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => void newPage()}><Icon name="plus" size={20} />Nouvelle page · {longDay(today).toLowerCase()}</button></div>
+      <MainAction label="Nouvelle page" onClick={() => void newPage()} />
       {renaming && <RenameDialog j={j} onClose={() => setRenaming(false)} />}
     </div>
   );

@@ -1,8 +1,14 @@
-# Rapport de tests — v3.11.1 (version pilote)
+# Rapport de tests — v3.12.0 (version pilote)
 
-## Tests de bout en bout : 260/260 réussis (3.11.1)
+## Tests de bout en bout : 263/263 réussis (3.12.0) · tests unitaires : 143/143
 
 Le serveur Supabase est simulé : session de test, lecture vide, envois acceptés, temps réel factice. Aucun appel au vrai serveur.
+
+### 3.12.0
+- Écran compact (412 px) : bouton rond « + » de 56 px ; la feuille d'ajout s'ouvre, garde le focus pour enchaîner et se ferme avec Échap.
+- La carte d'accueil est dans la page et défile avec les tâches.
+- Contraste du jour choisi dans le planning corrigé (texte blanc sur fond assombri, audit axe du planning 412 réussi).
+- Tests ajustés : attente de l'écriture de l'état replié avant rechargement ; le dialogue Pro est désigné par son nom (la feuille d'ajout est aussi un dialogue).
 
 ### 3.11.1
 - Déconnexion : retour direct à la connexion, sans dialogue ni téléchargement ; copie locale du compte retirée.

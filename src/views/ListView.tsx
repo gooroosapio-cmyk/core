@@ -6,7 +6,7 @@ import { SYSTEM_LIST_ID, type SortKey, type Task, type ViewPref } from '../data/
 import { fmtInstant, PERIOD_LABEL } from '../domain/dates';
 import { filterSmart, groupPlanned, isLive, myDayEntries, SMART_TITLES, sortTasks, SORT_LABEL, type SmartView } from '../domain/views';
 import { EmptyState, Icon, Menu, toast, type MenuItem } from '../ui/primitives';
-import { QuickAdd } from '../ui/QuickAdd';
+import { QuickAddDock } from '../ui/QuickAdd';
 import { TaskRow } from '../ui/TaskRow';
 import { useOpenTask, viewPath } from '../ui/nav';
 import { ListDialogs, listMenu, type ListDialog } from '../ui/ListDialogs';
@@ -158,7 +158,7 @@ export function ListView({ kind }: { kind: Kind }) {
         )}
       </div>
 
-      {kind !== 'completed' && kind !== 'overdue' && kind !== 'recurring' && <div className="byk-dock"><QuickAdd opts={quickOpts} placeholder={kind === 'planned' ? "Ajouter une tâche pour aujourd'hui" : kind === 'important' ? 'Ajouter une tâche importante' : 'Ajouter une tâche'} /></div>}
+      {kind !== 'completed' && kind !== 'overdue' && kind !== 'recurring' && <QuickAddDock opts={quickOpts} placeholder={kind === 'planned' ? "Ajouter une tâche pour aujourd'hui" : kind === 'important' ? 'Ajouter une tâche importante' : 'Ajouter une tâche'} />}
       <ListDialogs dialog={dialog} setDialog={setDialog} />
     </div>
   );

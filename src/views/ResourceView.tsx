@@ -151,7 +151,7 @@ function ResourceSheet({ r }: { r: Resource }) {
           )}
           {r.comment && <p className="byk-muted byk-prewrap">{r.comment}</p>}
           {!r.utility && !r.description && !r.website && !r.appUrl && !r.accountId && !r.email && !r.comment && <p className="byk-muted">Aucune information complémentaire. Elles restent facultatives.</p>}
-          <p className="byk-hint"><Icon name="lock" size={16} /> Jamais de mot de passe, phrase de récupération, code MFA ni clé API dans cette fiche.</p>
+          <p className="byk-hint"><Icon name="lock" size={16} /> Jamais de mot de passe, code ni clé API ici.</p>
         </section>
 
         {s && (
@@ -223,7 +223,7 @@ function ResourceSheet({ r }: { r: Resource }) {
             <h2 id="r-tasks" className="byk-hand byk-sheet__title">Tâches liées{linked.length ? ` (${linked.length})` : ''}</h2>
             <button type="button" className="byk-btn byk-btn--ghost" onClick={() => setDlg('link')}><Icon name="link" size={18} />Associer une tâche</button>
           </div>
-          {!linked.length && <p className="byk-muted">Aucune tâche n'utilise encore cette ressource. Une association ne copie jamais la tâche.</p>}
+          {!linked.length && <p className="byk-muted">Aucune tâche liée.</p>}
           <ul className="byk-tasks">{openTasks.map((t) => (
             <TaskRow key={t.id} task={t} ctx={{ today, onOpen: (id) => open(id), notesCount: noteCount.get(t.id), listName: listName.get(t.listId), inMyDay: myDayIds.has(t.id), menu: rowMenu(t) }} />
           ))}</ul>

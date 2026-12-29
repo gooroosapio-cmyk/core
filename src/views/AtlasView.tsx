@@ -10,7 +10,7 @@ import { relDay } from '../domain/dates';
 import { dueState, isDue, MASTERY_LABEL, STEP_LABEL } from '../domain/review';
 import { KnowledgeDialog } from '../ui/KnowledgeDialog';
 import { tagTone } from '../ui/tagTone';
-import { EmptyState, Icon } from '../ui/primitives';
+import { EmptyState, Icon, MainAction } from '../ui/primitives';
 
 const SORTS: Record<KnowledgeSort, string> = { learned: "Date d'apprentissage", next: 'Prochaine révision', title: 'Titre', updated: 'Dernière modification' };
 
@@ -97,7 +97,7 @@ export function AtlasView() {
         )}
         <ul className="byk-plain">{shown.map((k) => <KnowledgeRow key={k.id} k={k} today={today} onOpen={() => nav(`/savoirs/${k.id}`)} />)}</ul>
       </div>
-      <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={() => setCreating(true)}><Icon name="plus" size={20} />Nouvelle connaissance</button></div>
+      <MainAction label="Nouvelle connaissance" onClick={() => setCreating(true)} />
       {creating && <KnowledgeDialog heading="Nouvelle connaissance" initial={{ title: '', domain: f.domain === 'all' ? '' : f.domain, category: f.category }} onClose={() => setCreating(false)} onCreated={(k) => nav(`/savoirs/${k.id}`)} />}
     </div>
   );

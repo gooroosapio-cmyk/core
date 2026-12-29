@@ -198,3 +198,38 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
     </div>
   );
 }
+
+/** Écran compact (Fold7 plié : < 600 px). */
+export function useCompact() {
+  const q = '(max-width: 599px)';
+  const [c, setC] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia?.(q);
+    if (!m) return;
+    const on = () => setC(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return !!c;
+}
+
+/** Aide repliée derrière une petite icône « i » : une ligne au plus à l'écran. */
+export function InfoTip({ label = 'En savoir plus', children }: { label?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <span className="byk-infotip">
+      <button type="button" className="byk-iconbtn byk-infotip__btn" aria-expanded={open} aria-controls={id} aria-label={label} title={label} onClick={() => setOpen((o) => !o)}>
+        <Icon name="info" size={18} />
+      </button>
+      {open && <span id={id} className="byk-infotip__text" role="note">{children}</span>}
+    </span>
+  );
+}
+
+/** Action principale d'un écran : barre pleine largeur en écran large, bouton rond « + » de 56 px en écran compact. */
+export function MainAction({ label, onClick }: { label: string; onClick: () => void }) {
+  const compact = useCompact();
+  if (compact) return <button type="button" className="byk-fab" aria-label={label} title={label} onClick={onClick}><Icon name="plus" size={26} /></button>;
+  return <div className="byk-dock"><button type="button" className="byk-btn byk-btn--accent byk-wide" onClick={onClick}><Icon name="plus" size={20} />{label}</button></div>;
+}

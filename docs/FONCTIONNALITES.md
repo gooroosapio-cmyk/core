@@ -1,5 +1,21 @@
 # Fonctionnalités, limites et suite
 
+## v3.12.0 — écran fermé du Fold lisible (29 décembre 2026)
+
+D'après l'audit « rendre l'interface lisible sur l'écran fermé du Fold ». Règles chiffrées dans `docs/DESIGN.md`.
+
+- **Hauteur rendue au contenu** (écran compact, moins de 600 px) :
+  - la barre du haut (56 px) et l'en-tête se replient quand on fait défiler vers le bas, et reviennent en remontant ;
+  - la carte « Bonjour » fait une ligne (64 px) et défile avec les tâches au lieu de rester collée ;
+  - l'icône plein écran passe dans le menu (« Plein écran » en bas du tiroir) ;
+  - le coin de page corné ne recouvre plus les boutons.
+- **Texte** : titres d'écran en 22 px dans la police de lecture (le manuscrit est réservé au logo et au « Bonjour »), titres de tâche 16 px sur 2 lignes au plus, infos 14 px, pastilles 12 px sur une ligne coupées par « … ». Plus de titres de section en capitales.
+- **Lignes** : la tâche garde toute la largeur pour son titre ; les habitudes passent sur deux étages (nom et case à cocher, puis « Série 0 · 6 % (30 j) »).
+- **Ajout** : bouton rond « + » de 56 px en bas à droite. Dans Ma journée et les listes, il ouvre une feuille d'ajout rapide (titre seul). Ailleurs (habitude, ressource, journal, objectif, connaissance), il remplace la grande barre « Nouvelle … ».
+- **Aides raccourcies** : notifications (aide derrière « i »), suggestions, ressource, page de journal, habitudes. Une tâche en retard avec rappel n'apparaît plus qu'une fois dans les notifications, avec ses deux motifs.
+- **Bouton principal désactivé** : gris lisible au lieu de saumon pâle sous un texte blanc.
+- **Écran large** : rien ne change, sauf les titres de section sans capitales.
+
 ## v3.11.1 — déconnexion directe, compte de présentation (12 décembre 2026)
 
 - **Déconnexion** : un appui ramène à l'écran de connexion, sans dialogue ni téléchargement. Les dernières modifications sont envoyées au compte (10 s au plus). Si le réseau manque, la copie locale du compte est gardée fermée, invisible des autres comptes, et part à la prochaine connexion de ce même compte.
